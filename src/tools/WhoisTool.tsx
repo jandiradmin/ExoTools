@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, errText, WhoisStep } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RunButton } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory } from "../lib/ui";
 
 /** Pull the most useful fields out of a raw WHOIS response. */
 function highlights(text: string): [string, string][] {
@@ -33,16 +33,18 @@ function highlights(text: string): [string, string][] {
 
 export function WhoisTool() {
   const [target, setTarget] = useState("");
+  const history = useHistory("whois");
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [steps, setSteps] = useState<WhoisStep[]>([]);
   const [tab, setTab] = useState(0);
 
-  const run = async (e?: FormEvent) => {
+  const run = async (e?: FormEvent, override?: string) => {
     e?.preventDefault();
-    const q = cleanHost(target);
+    const q = cleanHost(override ?? target);
     if (!q) return;
     setTarget(q);
+    history.add(q);
     setRunning(true);
     setError(null);
     setSteps([]);
@@ -64,10 +66,11 @@ export function WhoisTool() {
     <div className="tool">
       <form className="toolbar form" onSubmit={run}>
         <Field label="Domain, IP or ASN" grow>
-          <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="e.g. example.com, 8.8.8.8, AS13335" spellCheck={false} data-main />
+          <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="e.g. example.com, 8.8.8.8, AS13335" spellCheck={false} data-main list={history.listId} />
         </Field>
         <RunButton running={running} onRun={() => {}} label="Whois" />
       </form>
+      <HistoryBar history={history} onPick={(q) => { setTarget(q); run(undefined, q); }} />
       <ErrorBox error={error} />
 
       {hl.length ? (

@@ -42,3 +42,13 @@ async fn icmp_ping_socket() {
     let (pkt, rtt) = p.ping(surge_ping::PingSequence(0), &[0u8; 56]).await.expect("ping");
     println!("ping ok {rtt:?} {:?}", matches!(pkt, surge_ping::IcmpPacket::V4(_)));
 }
+
+#[tokio::test]
+async fn ipconfig_dump() {
+    let c = crate::ipconfig::ip_config().await.unwrap();
+    let v = serde_json::to_value(&c).unwrap();
+    println!("host={} default={} gw={} dns={}", v["hostname"], v["defaultInterface"], v["gateway"], v["dnsServers"]);
+    for i in v["interfaces"].as_array().unwrap().iter().take(4) {
+        println!("  {} {} mac={} v4={} mtu={} up={} state={}", i["name"], i["kind"], i["mac"], i["ipv4"], i["mtu"], i["up"], i["state"]);
+    }
+}

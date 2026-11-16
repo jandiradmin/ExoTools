@@ -1,10 +1,13 @@
-import { ReactNode, useState } from "react";
+import { KeyboardEvent, ReactNode, useEffect, useState } from "react";
 import { copy } from "./api";
 
-export function Field({ label, children, grow }: { label: string; children: ReactNode; grow?: boolean }) {
+export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
   return (
-    <label className={"field" + (grow ? " grow" : "")}>
-      <span>{label}</span>
+    <label className={"field" + (grow ? " grow" : "")} title={hint}>
+      <span>
+        {label}
+        {hint ? <span className="hint-mark">?</span> : null}
+      </span>
       {children}
     </label>
   );
@@ -103,4 +106,118 @@ export function RttChart({ samples, height = 90 }: { samples: (number | null)[];
 export function LossBadge({ loss, sent }: { loss: number; sent: number }) {
   const tone = sent === 0 ? "" : loss === 0 ? "good" : loss < 20 ? "warn" : "bad";
   return <span className={"loss " + tone}>{sent === 0 ? "—" : loss.toFixed(loss < 10 && loss > 0 ? 1 : 0) + "%"}</span>;
+}
+
+/**
+ * Number input that can be cleared and retyped freely (no stuck leading zero,
+ * no browser step validation). The value is clamped when the field loses focus;
+ * Arrow Up/Down change it by `step`.
+ */
+export function NumInput({
+  value,
+  onChange,
+  min = 0,
+  max = Number.MAX_SAFE_INTEGER,
+  step = 1,
+  title,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  title?: string;
+}) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => {
+    if (Number(text) !== value) setText(String(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const commit = (raw: string) => {
+    const v = raw === "" ? min : clamp(parseInt(raw, 10));
+    setText(String(v));
+    onChange(v);
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    const base = text === "" ? value : parseInt(text, 10);
+    commit(String(clamp(base + (e.key === "ArrowUp" ? step : -step))));
+  };
+  return (
+    <input
+      className="num mono"
+      inputMode="numeric"
+      value={text}
+      title={title ?? `${min}–${max}`}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+        setText(digits);
+        if (digits !== "") {
+          const v = parseInt(digits, 10);
+          if (v >= min && v <= max) onChange(v);
+        }
+      }}
+      onBlur={() => commit(text)}
+      onKeyDown={onKey}
+    />
+  );
+}
+
+const HISTORY_MAX = 10;
+
+/** Last-N query history for one tool, persisted in localStorage. */
+export function useHistory(key: string) {
+  const storageKey = "exotools.history." + key;
+  const [items, setItems] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, HISTORY_MAX) : [];
+    } catch {
+      return [];
+    }
+  });
+  const save = (next: string[]) => {
+    setItems(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  return {
+    items,
+    add: (q: string) => q && save([q, ...items.filter((x) => x !== q)].slice(0, HISTORY_MAX)),
+    remove: (q: string) => save(items.filter((x) => x !== q)),
+    clear: () => save([]),
+    listId: "hist-" + key,
+  };
+}
+
+export function HistoryBar({ history, onPick }: { history: ReturnType<typeof useHistory>; onPick: (q: string) => void }) {
+  if (!history.items.length) return null;
+  return (
+    <div className="history">
+      <span className="muted">Recent:</span>
+      {history.items.map((q) => (
+        <span key={q} className="chip">
+          <button type="button" className="chip-main mono" onClick={() => onPick(q)} title="Run again">
+            {q}
+          </button>
+          <button type="button" className="chip-x" onClick={() => history.remove(q)} title="Remove from history">
+            ×
+          </button>
+        </span>
+      ))}
+      <button type="button" className="btn ghost small" onClick={history.clear}>
+        Clear
+      </button>
+      <datalist id={history.listId}>
+        {history.items.map((q) => (
+          <option key={q} value={q} />
+        ))}
+      </datalist>
+    </div>
+  );
 }

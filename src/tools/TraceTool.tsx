@@ -1,7 +1,7 @@
 import { FormEvent, useMemo, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, flag, HopView, Job, ms, place, TraceEvent } from "../lib/api";
 import { GeoMap, MapPoint } from "../lib/GeoMap";
-import { CopyButton, ErrorBox, Field, LossBadge, RunButton } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, LossBadge, RunButton, NumInput, HistoryBar, useHistory } from "../lib/ui";
 
 export type TraceMode = "traceroute" | "mtr" | "geomtr";
 
@@ -14,6 +14,7 @@ const PRESETS: Record<TraceMode, { count: number; geo: boolean; map: boolean; ti
 export function TraceTool({ mode }: { mode: TraceMode }) {
   const preset = PRESETS[mode];
   const [host, setHost] = useState("");
+  const history = useHistory("trace-" + mode);
   const [protocol, setProtocol] = useState<"icmp" | "udp" | "tcp">("icmp");
   const [port, setPort] = useState(443);
   const [count, setCount] = useState(preset.count);
@@ -30,12 +31,13 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
   const [reached, setReached] = useState(false);
   const job = useRef<Job | null>(null);
 
-  const start = async (e?: FormEvent) => {
+  const start = async (e?: FormEvent, override?: string) => {
     e?.preventDefault();
     if (running) return;
-    const target = cleanHost(host);
+    const target = cleanHost(override ?? host);
     if (!target) return;
     setHost(target);
+    history.add(target);
     setError(null);
     setHops([]);
     setRound(0);
@@ -105,7 +107,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
         <Field label="Host" grow>
-          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. google.com or 8.8.8.8" spellCheck={false} data-main />
+          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. google.com or 8.8.8.8" spellCheck={false} data-main list={history.listId} />
         </Field>
         <Field label="Protocol">
           <select value={protocol} onChange={(e) => setProtocol(e.target.value as "icmp" | "udp" | "tcp")}>
@@ -116,17 +118,17 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
         </Field>
         {protocol === "tcp" ? (
           <Field label="Port">
-            <input type="number" className="num" value={port} onChange={(e) => setPort(+e.target.value)} />
+            <NumInput value={port} onChange={setPort} min={1} max={65535} />
           </Field>
         ) : null}
         <Field label={mode === "traceroute" ? "Probes" : "Rounds (0 = ∞)"}>
-          <input type="number" className="num" value={count} min={0} onChange={(e) => setCount(+e.target.value)} />
+          <NumInput value={count} onChange={setCount} min={0} />
         </Field>
         <Field label="Interval ms">
-          <input type="number" className="num" value={interval} min={200} step={100} onChange={(e) => setIntervalMs(+e.target.value)} />
+          <NumInput value={interval} onChange={setIntervalMs} min={200} step={100} />
         </Field>
         <Field label="Max hops">
-          <input type="number" className="num" value={maxHops} min={1} max={64} onChange={(e) => setMaxHops(+e.target.value)} />
+          <NumInput value={maxHops} onChange={setMaxHops} min={1} max={64} />
         </Field>
         <Field label="IP">
           <select value={family} onChange={(e) => setFamily(e.target.value as Family)}>
@@ -145,6 +147,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
         </div>
         <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} />
       </form>
+      <HistoryBar history={history} onPick={(q) => { setHost(q); start(undefined, q); }} />
       <ErrorBox error={error} />
 
       <div className="statusline">

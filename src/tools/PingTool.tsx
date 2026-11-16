@@ -1,6 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, Job, ms, PingEvent } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RttChart, RunButton, Stat } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RttChart, RunButton, Stat, NumInput, HistoryBar, useHistory } from "../lib/ui";
 
 interface Line {
   seq: number;
@@ -10,6 +10,7 @@ interface Line {
 
 export function PingTool() {
   const [host, setHost] = useState("");
+  const history = useHistory("ping");
   const [mode, setMode] = useState<"icmp" | "tcp">("icmp");
   const [port, setPort] = useState(443);
   const [count, setCount] = useState(0);
@@ -24,12 +25,13 @@ export function PingTool() {
   const job = useRef<Job | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
-  const start = async (e?: FormEvent) => {
+  const start = async (e?: FormEvent, override?: string) => {
     e?.preventDefault();
     if (running) return;
-    const target = cleanHost(host);
+    const target = cleanHost(override ?? host);
     if (!target) return;
     setHost(target);
+    history.add(target);
     setError(null);
     setSamples([]);
     setLines([]);
@@ -92,7 +94,7 @@ export function PingTool() {
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
         <Field label="Host" grow>
-          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. 1.1.1.1 or google.com" spellCheck={false} data-main />
+          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. 1.1.1.1 or google.com" spellCheck={false} data-main list={history.listId} />
         </Field>
         <Field label="Mode">
           <select value={mode} onChange={(e) => setMode(e.target.value as "icmp" | "tcp")}>
@@ -102,18 +104,18 @@ export function PingTool() {
         </Field>
         {mode === "tcp" ? (
           <Field label="Port">
-            <input type="number" className="num" value={port} min={1} max={65535} onChange={(e) => setPort(+e.target.value)} />
+            <NumInput value={port} onChange={setPort} min={1} max={65535} />
           </Field>
         ) : (
           <Field label="Size">
-            <input type="number" className="num" value={size} min={0} max={65000} onChange={(e) => setSize(+e.target.value)} />
+            <NumInput value={size} onChange={setSize} min={0} max={65000} />
           </Field>
         )}
         <Field label="Count (0 = ∞)">
-          <input type="number" className="num" value={count} min={0} onChange={(e) => setCount(+e.target.value)} />
+          <NumInput value={count} onChange={setCount} min={0} />
         </Field>
         <Field label="Interval ms">
-          <input type="number" className="num" value={interval} min={100} step={100} onChange={(e) => setIntervalMs(+e.target.value)} />
+          <NumInput value={interval} onChange={setIntervalMs} min={100} step={100} />
         </Field>
         <Field label="IP">
           <select value={family} onChange={(e) => setFamily(e.target.value as Family)}>
@@ -124,6 +126,7 @@ export function PingTool() {
         </Field>
         <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} />
       </form>
+      <HistoryBar history={history} onPick={(q) => { setHost(q); start(undefined, q); }} />
       <ErrorBox error={error} />
 
       <div className="stats">

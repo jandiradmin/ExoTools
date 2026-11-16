@@ -116,6 +116,59 @@ export type SpeedEvent =
   | { kind: "error"; message: string }
   | { kind: "done" };
 
+export interface IfAddr {
+  ip: string;
+  prefix: number;
+  netmask: string;
+}
+export interface Iface {
+  index: number;
+  name: string;
+  friendlyName?: string | null;
+  description?: string | null;
+  kind: string;
+  mac?: string | null;
+  ipv4: IfAddr[];
+  ipv6: IfAddr[];
+  up: boolean;
+  running: boolean;
+  loopback: boolean;
+  physical: boolean;
+  state: string;
+  mtu?: number | null;
+  speedMbps?: number | null;
+  dhcp?: boolean | null;
+  gatewayIp: string[];
+  gatewayMac?: string | null;
+  dns: string[];
+  rxBytes?: number | null;
+  txBytes?: number | null;
+  default: boolean;
+}
+export interface IpConfig {
+  hostname: string;
+  os: string;
+  defaultInterface?: string | null;
+  gateway: string[];
+  dnsServers: string[];
+  searchDomains: string[];
+  interfaces: Iface[];
+}
+
+export interface ScanOpts {
+  host: string;
+  family: Family;
+  ports: string;
+  timeoutMs: number;
+  concurrency: number;
+  banner: boolean;
+}
+export type ScanEvent =
+  | { kind: "start"; ip: string; total: number }
+  | { kind: "open"; port: number; service: string; banner?: string | null; rttMs: number }
+  | { kind: "progress"; done: number; open: number; closed: number; filtered: number }
+  | { kind: "done"; elapsedMs: number; done: number; open: number; closed: number; filtered: number };
+
 let nextJob = 1;
 
 /** A cancellable streaming job. */
@@ -142,6 +195,8 @@ export const api = {
   ping: (opts: PingOpts, on: (e: PingEvent) => void) => stream("ping", { opts }, on),
   trace: (opts: TraceOpts, on: (e: TraceEvent) => void) => stream("trace", { opts }, on),
   speedtest: (on: (e: SpeedEvent) => void) => stream("speedtest", {}, on),
+  ipConfig: () => invoke<IpConfig>("ip_config"),
+  portScan: (opts: ScanOpts, on: (e: ScanEvent) => void) => stream("port_scan", { opts }, on),
 };
 
 export function errText(e: unknown): string {

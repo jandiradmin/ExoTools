@@ -1,7 +1,9 @@
 mod dns;
 mod geo;
+mod ipconfig;
 mod myip;
 mod ping;
+mod portscan;
 mod speedtest;
 mod trace;
 mod whois;
@@ -144,6 +146,8 @@ pub fn run() {
             trace::trace,
             speedtest::speedtest,
             geo::geo_lookup,
+            ipconfig::ip_config,
+            portscan::port_scan,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ExoTools");

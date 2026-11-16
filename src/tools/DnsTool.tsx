@@ -1,12 +1,13 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, DnsResult, errText } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RunButton } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory } from "../lib/ui";
 
 const TYPES = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "SRV", "CAA", "PTR", "HTTPS", "DS", "DNSKEY"];
 const ALL = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "CAA"];
 
 export function DnsTool() {
   const [name, setName] = useState("");
+  const history = useHistory("dns");
   const [type, setType] = useState("A");
   const [server, setServer] = useState("system");
   const [custom, setCustom] = useState("");
@@ -15,11 +16,12 @@ export function DnsTool() {
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<DnsResult[]>([]);
 
-  const run = async (e?: FormEvent) => {
+  const run = async (e?: FormEvent, override?: string) => {
     e?.preventDefault();
-    const q = cleanHost(name);
+    const q = cleanHost(override ?? name);
     if (!q) return;
     setName(q);
+    history.add(q);
     setRunning(true);
     setError(null);
     setResults([]);
@@ -53,7 +55,7 @@ export function DnsTool() {
     <div className="tool">
       <form className="toolbar form" onSubmit={run}>
         <Field label="Name" grow>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. example.com, or an IP for PTR" spellCheck={false} data-main />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. example.com, or an IP for PTR" spellCheck={false} data-main list={history.listId} />
         </Field>
         <Field label="Type">
           <select value={type} onChange={(e) => setType(e.target.value)}>
@@ -84,6 +86,7 @@ export function DnsTool() {
         </div>
         <RunButton running={running} onRun={() => {}} label="Lookup" />
       </form>
+      <HistoryBar history={history} onPick={(q) => { setName(q); run(undefined, q); }} />
       <ErrorBox error={error} />
 
       {results.length ? (

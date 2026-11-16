@@ -2,13 +2,16 @@ import { ReactNode, useEffect, useState } from "react";
 import "./App.css";
 import logo from "./assets/logo.svg";
 import { DnsTool } from "./tools/DnsTool";
+import { IpConfigTool } from "./tools/IpConfigTool";
+import { NslookupTool } from "./tools/NslookupTool";
+import { PortScanTool } from "./tools/PortScanTool";
 import { MyIpTool } from "./tools/MyIpTool";
 import { PingTool } from "./tools/PingTool";
 import { SpeedTool } from "./tools/SpeedTool";
 import { TraceTool } from "./tools/TraceTool";
 import { WhoisTool } from "./tools/WhoisTool";
 
-type ToolId = "myip" | "ping" | "traceroute" | "mtr" | "geomtr" | "dns" | "whois" | "speed";
+type ToolId = "myip" | "ipconfig" | "ping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "speed";
 
 const icon = (d: string) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -18,12 +21,15 @@ const icon = (d: string) => (
 
 const TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () => ReactNode }[] = [
   { id: "myip", label: "My IP", hint: "public IP, geo, interfaces", icon: icon("M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z M12 10.5a2 2 0 1 0 0-.01"), el: () => <MyIpTool /> },
+  { id: "ipconfig", label: "IP Config", hint: "interfaces, gateway, DNS", icon: icon("M3 6h18v10H3z M8 20h8 M12 16v4"), el: () => <IpConfigTool /> },
   { id: "ping", label: "Ping", hint: "ICMP / TCP", icon: icon("M3 12h4l3-8 4 16 3-8h4"), el: () => <PingTool /> },
   { id: "traceroute", label: "Traceroute", hint: "route to host", icon: icon("M4 19h4v-4h4v-4h4V7h4"), el: () => <TraceTool mode="traceroute" /> },
   { id: "mtr", label: "MTR", hint: "live per-hop stats", icon: icon("M4 6h16M4 12h10M4 18h6"), el: () => <TraceTool mode="mtr" /> },
   { id: "geomtr", label: "Geo MTR", hint: "MTR + map + ASN", icon: icon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3 3.5 3 14.5 0 18 M12 3c-3 3.5-3 14.5 0 18"), el: () => <TraceTool mode="geomtr" /> },
+  { id: "nslookup", label: "NSLookup", hint: "name ⇄ address", icon: icon("M7 7h10l-3-3 M17 17H7l3 3"), el: () => <NslookupTool /> },
   { id: "dns", label: "DNS (dig)", hint: "records, resolvers", icon: icon("M4 7h16M4 12h16M4 17h10"), el: () => <DnsTool /> },
   { id: "whois", label: "Whois", hint: "domain, IP, ASN", icon: icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4"), el: () => <WhoisTool /> },
+  { id: "portscan", label: "Port scan", hint: "nmap-style TCP scan", icon: icon("M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"), el: () => <PortScanTool /> },
   { id: "speed", label: "Speed test", hint: "down / up / ping", icon: icon("M12 14l4-6 M4.9 19a9 9 0 1 1 14.2 0"), el: () => <SpeedTool /> },
 ];
 
@@ -84,7 +90,7 @@ export default function App() {
       <main className="content">
         {TOOLS.filter((t) => visited.has(t.id)).map((t) => (
           <section key={t.id} data-tool={t.id} hidden={t.id !== active} className="panel">
-            {t.id !== "myip" && t.id !== "speed" ? <h1>{t.label}</h1> : null}
+            {!["myip", "speed", "ipconfig"].includes(t.id) ? <h1>{t.label}</h1> : null}
             {t.el()}
           </section>
         ))}

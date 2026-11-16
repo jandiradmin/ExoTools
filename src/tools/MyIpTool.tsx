@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, cleanHost, errText, flag, Geo, MyIp, place } from "../lib/api";
 import { GeoMap, MapPoint } from "../lib/GeoMap";
-import { CopyButton, ErrorBox, Field, RunButton } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory } from "../lib/ui";
 
 function GeoCard({ title, ip, geo }: { title: string; ip?: string | null; geo?: Geo | null }) {
   return (
@@ -44,6 +44,7 @@ export function MyIpTool() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
+  const history = useHistory("geo");
   const [lookup, setLookup] = useState<Geo | null>(null);
   const [lookupErr, setLookupErr] = useState<string | null>(null);
   const [looking, setLooking] = useState(false);
@@ -63,11 +64,12 @@ export function MyIpTool() {
     refresh();
   }, []);
 
-  const doLookup = async (e: FormEvent) => {
-    e.preventDefault();
-    const q = cleanHost(query);
+  const doLookup = async (e?: FormEvent, override?: string) => {
+    e?.preventDefault();
+    const q = cleanHost(override ?? query);
     if (!q) return;
     setQuery(q);
+    history.add(q);
     setLooking(true);
     setLookupErr(null);
     try {
@@ -99,10 +101,11 @@ export function MyIpTool() {
 
       <form className="toolbar form" onSubmit={doLookup}>
         <Field label="Look up any IP or host" grow>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. 8.8.8.8 or example.com" spellCheck={false} data-main />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. 8.8.8.8 or example.com" spellCheck={false} data-main list={history.listId} />
         </Field>
         <RunButton running={looking} onRun={() => {}} label="Geolocate" />
       </form>
+      <HistoryBar history={history} onPick={(q) => { setQuery(q); doLookup(undefined, q); }} />
       <ErrorBox error={lookupErr} />
       {lookup ? <GeoCard title={`Lookup: ${query}`} ip={lookup.query} geo={lookup} /> : null}
 

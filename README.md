@@ -6,12 +6,15 @@ Built with Tauri 2 (Rust backend) + React/TypeScript UI.
 | Tool | What it does | Backend |
 |---|---|---|
 | My IP | Public IPv4/IPv6, geolocation, ISP/ASN, map, local interfaces, lookup any IP | ipify + ip-api.com, `if-addrs` |
+| IP Config | Host name, interfaces (IP/mask, MAC, MTU, state, traffic), default gateway, DNS servers — like `ipconfig /all` | `netdev`, system resolver config |
 | Ping | ICMP or TCP-connect ping, live RTT chart, loss/jitter/stddev | `surge-ping`, tokio |
 | Traceroute | Route to host (ICMP/UDP/TCP), 3 probes per hop | `trippy-core` |
 | MTR | Continuous traceroute with per-hop loss and latency stats | `trippy-core` |
 | Geo MTR | MTR + city/country/ASN per hop + route map | `trippy-core` + ip-api.com + Leaflet |
+| NSLookup | Name → all IPv4/IPv6 + CNAME chain, or IP → name | `hickory-resolver` |
 | DNS (dig) | Any record type, system/Cloudflare/Google/Quad9/custom resolver, UDP/TCP, PTR | `hickory-resolver` |
 | Whois | Domains, IPs, ASNs; follows referrals IANA → registry → registrar / RIR | raw TCP/43 |
+| Port scan | nmap-style TCP connect scan: top-100 / common / 1–1024 / all / custom, open/closed/filtered, service names, banners | tokio |
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com |
 
 No root needed on macOS and most Linux distros (unprivileged ICMP sockets).
@@ -51,5 +54,5 @@ src/                 React UI
   tools/*.tsx        one component per tool
 src-tauri/src/       Rust backend
   lib.rs             command registration, job cancellation, host resolution
-  ping.rs trace.rs dns.rs whois.rs speedtest.rs myip.rs geo.rs
+  ping.rs trace.rs dns.rs whois.rs speedtest.rs myip.rs geo.rs ipconfig.rs portscan.rs
 ```
