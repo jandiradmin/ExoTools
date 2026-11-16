@@ -1,0 +1,44 @@
+//! Network integration tests (need internet). Run: cargo test --lib -- --nocapture
+use serde_json::json;
+
+#[tokio::test]
+async fn dns_a_and_mx() {
+    for (name, t, srv) in [("example.com", "A", "cloudflare"), ("gmail.com", "MX", "system"), ("1.1.1.1", "PTR", "google"), ("google.com", "TXT", "8.8.8.8")] {
+        let opts = serde_json::from_value(json!({"name": name, "recordType": t, "server": srv})).unwrap();
+        let r = crate::dns::dns_lookup(opts).await.expect("dns");
+        let v = serde_json::to_value(&r).unwrap();
+        println!("{name} {t} @{srv}: {} records, {:.1} ms, first={}", v["records"].as_array().unwrap().len(), v["elapsedMs"].as_f64().unwrap(), v["records"][0]["data"]);
+        assert!(!v["records"].as_array().unwrap().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn whois_domain_ip_asn() {
+    for q in ["github.com", "nic.ua", "8.8.8.8", "AS13335", "193.0.6.139"] {
+        let steps = crate::whois::whois(q.into()).await.expect("whois");
+        let v = serde_json::to_value(&steps).unwrap();
+        let servers: Vec<_> = v.as_array().unwrap().iter().map(|s| s["server"].as_str().unwrap().to_string()).collect();
+        println!("{q}: {servers:?} last len={}", v.as_array().unwrap().last().unwrap()["response"].as_str().unwrap().len());
+        assert!(servers.len() >= 2);
+    }
+}
+
+#[tokio::test]
+async fn geo_batch() {
+    let cache = crate::geo::GeoCache::default();
+    let ips = ["8.8.8.8".parse().unwrap(), "192.168.1.1".parse().unwrap(), "1.1.1.1".parse().unwrap()];
+    let r = cache.lookup(&ips).await;
+    for (ip, g) in &r {
+        println!("{ip}: {} {} {} {:?}", g.city, g.country_code, g.asn, g.special);
+    }
+    assert_eq!(r.len(), 3);
+}
+
+#[tokio::test]
+async fn icmp_ping_socket() {
+    let c = surge_ping::Client::new(&surge_ping::Config::default()).expect("icmp socket");
+    let mut p = c.pinger("1.1.1.1".parse().unwrap(), surge_ping::PingIdentifier(7)).await;
+    p.timeout(std::time::Duration::from_secs(2));
+    let (pkt, rtt) = p.ping(surge_ping::PingSequence(0), &[0u8; 56]).await.expect("ping");
+    println!("ping ok {rtt:?} {:?}", matches!(pkt, surge_ping::IcmpPacket::V4(_)));
+}

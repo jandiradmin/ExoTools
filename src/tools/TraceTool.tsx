@@ -1,0 +1,253 @@
+import { FormEvent, useMemo, useRef, useState } from "react";
+import { api, cleanHost, errText, Family, flag, HopView, Job, ms, place, TraceEvent } from "../lib/api";
+import { GeoMap, MapPoint } from "../lib/GeoMap";
+import { CopyButton, ErrorBox, Field, LossBadge, RunButton } from "../lib/ui";
+
+export type TraceMode = "traceroute" | "mtr" | "geomtr";
+
+const PRESETS: Record<TraceMode, { count: number; geo: boolean; map: boolean; title: string }> = {
+  traceroute: { count: 3, geo: false, map: false, title: "Traceroute" },
+  mtr: { count: 0, geo: false, map: false, title: "MTR" },
+  geomtr: { count: 0, geo: true, map: true, title: "Geo MTR" },
+};
+
+export function TraceTool({ mode }: { mode: TraceMode }) {
+  const preset = PRESETS[mode];
+  const [host, setHost] = useState("");
+  const [protocol, setProtocol] = useState<"icmp" | "udp" | "tcp">("icmp");
+  const [port, setPort] = useState(443);
+  const [count, setCount] = useState(preset.count);
+  const [interval, setIntervalMs] = useState(1000);
+  const [maxHops, setMaxHops] = useState(30);
+  const [family, setFamily] = useState<Family>("any");
+  const [rdns, setRdns] = useState(true);
+  const [geo, setGeo] = useState(preset.geo);
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<{ ip: string; privileged: boolean } | null>(null);
+  const [hops, setHops] = useState<HopView[]>([]);
+  const [round, setRound] = useState(0);
+  const [reached, setReached] = useState(false);
+  const job = useRef<Job | null>(null);
+
+  const start = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (running) return;
+    const target = cleanHost(host);
+    if (!target) return;
+    setHost(target);
+    setError(null);
+    setHops([]);
+    setRound(0);
+    setInfo(null);
+    setReached(false);
+    setRunning(true);
+    const onEvent = (ev: TraceEvent) => {
+      if (ev.kind === "start") setInfo({ ip: ev.ip, privileged: ev.privileged });
+      else if (ev.kind === "update") {
+        setHops(ev.hops);
+        setRound(ev.round);
+        setReached(ev.reached);
+      }
+    };
+    const j = api.trace(
+      { host: target, family, maxHops, count, intervalMs: interval, timeoutMs: 2000, protocol, port, geo, rdns },
+      onEvent,
+    );
+    job.current = j;
+    try {
+      await j.done;
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setRunning(false);
+      job.current = null;
+    }
+  };
+
+  const points: MapPoint[] = useMemo(
+    () =>
+      hops
+        .filter((h) => h.geo?.lat != null && h.geo?.lon != null)
+        .map((h) => ({
+          lat: h.geo!.lat!,
+          lon: h.geo!.lon!,
+          tag: String(h.ttl),
+          label: `<b>${h.ttl}. ${h.host ?? h.ip}</b><br>${place(h.geo)}<br>${h.geo!.asn}`,
+          final: h.ip === info?.ip,
+        })),
+    [hops, info],
+  );
+
+  const report = () => {
+    const rows = hops.map((h) =>
+      [
+        String(h.ttl).padStart(2),
+        (h.host ? `${h.host} (${h.ip})` : h.ip ?? "???").padEnd(48),
+        h.sent ? h.loss.toFixed(1).padStart(5) + "%" : "     -",
+        String(h.sent).padStart(4),
+        ms(h.last).padStart(7),
+        ms(h.avg).padStart(7),
+        ms(h.best).padStart(7),
+        ms(h.worst).padStart(7),
+        ms(h.stdev).padStart(7),
+        geo ? "  " + [place(h.geo), h.geo?.asn].filter(Boolean).join(" | ") : "",
+      ].join(" "),
+    );
+    return [
+      `${preset.title} to ${host} (${info?.ip ?? ""}), ${round} rounds, ${protocol.toUpperCase()}`,
+      ` # ${"Host".padEnd(48)}  Loss%  Snt    Last     Avg    Best    Wrst   StDev`,
+      ...rows,
+    ].join("\n");
+  };
+
+  return (
+    <div className="tool">
+      <form className="toolbar form" onSubmit={start}>
+        <Field label="Host" grow>
+          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. google.com or 8.8.8.8" spellCheck={false} data-main />
+        </Field>
+        <Field label="Protocol">
+          <select value={protocol} onChange={(e) => setProtocol(e.target.value as "icmp" | "udp" | "tcp")}>
+            <option value="icmp">ICMP</option>
+            <option value="udp">UDP</option>
+            <option value="tcp">TCP</option>
+          </select>
+        </Field>
+        {protocol === "tcp" ? (
+          <Field label="Port">
+            <input type="number" className="num" value={port} onChange={(e) => setPort(+e.target.value)} />
+          </Field>
+        ) : null}
+        <Field label={mode === "traceroute" ? "Probes" : "Rounds (0 = ∞)"}>
+          <input type="number" className="num" value={count} min={0} onChange={(e) => setCount(+e.target.value)} />
+        </Field>
+        <Field label="Interval ms">
+          <input type="number" className="num" value={interval} min={200} step={100} onChange={(e) => setIntervalMs(+e.target.value)} />
+        </Field>
+        <Field label="Max hops">
+          <input type="number" className="num" value={maxHops} min={1} max={64} onChange={(e) => setMaxHops(+e.target.value)} />
+        </Field>
+        <Field label="IP">
+          <select value={family} onChange={(e) => setFamily(e.target.value as Family)}>
+            <option value="any">Auto</option>
+            <option value="v4">IPv4</option>
+            <option value="v6">IPv6</option>
+          </select>
+        </Field>
+        <div className="checks">
+          <label>
+            <input type="checkbox" checked={rdns} onChange={(e) => setRdns(e.target.checked)} /> DNS names
+          </label>
+          <label>
+            <input type="checkbox" checked={geo} onChange={(e) => setGeo(e.target.checked)} /> Geo / ASN
+          </label>
+        </div>
+        <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} />
+      </form>
+      <ErrorBox error={error} />
+
+      <div className="statusline">
+        {info ? (
+          <>
+            <span>
+              → <b className="mono">{info.ip}</b>
+            </span>
+            <span>round {round}</span>
+            <span className={reached ? "good" : "muted"}>{reached ? "destination reached" : "destination not reached yet"}</span>
+            {!info.privileged ? <span className="muted">unprivileged sockets</span> : null}
+          </>
+        ) : running ? (
+          <span className="muted">Resolving and sending first probes…</span>
+        ) : (
+          <span className="muted">
+            {mode === "traceroute"
+              ? "Traces the route hop by hop."
+              : mode === "mtr"
+                ? "Continuous traceroute with per-hop loss and latency statistics."
+                : "MTR with city, country and AS for every hop, plus a route map."}
+          </span>
+        )}
+        <span className="spacer" />
+        {hops.length ? <CopyButton text={report} label="Copy report" /> : null}
+      </div>
+
+      <div className="card table-wrap">
+        <table className="table hops">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Host</th>
+              <th>IP</th>
+              {geo ? <th>Location</th> : null}
+              {geo ? <th>AS / ISP</th> : null}
+              <th className="r">Loss</th>
+              <th className="r">Snt</th>
+              <th className="r">Last</th>
+              <th className="r">Avg</th>
+              <th className="r">Best</th>
+              <th className="r">Wrst</th>
+              <th className="r">StDev</th>
+            </tr>
+          </thead>
+          <tbody>
+            {hops.map((h) => {
+              const full = h.geo ? place(h.geo) : "";
+              const short = h.geo?.special ?? [h.geo?.city, h.geo?.countryCode].filter(Boolean).join(", ");
+              const asNum = h.geo?.asn?.split(" ")[0] ?? "";
+              return (
+                <tr key={h.ttl} className={h.ip ? "" : "muted"}>
+                  <td className="mono">{h.ttl}</td>
+                  <td>
+                    <div className="ellip host" title={[h.host, ...h.alt.map((a) => "also: " + a)].filter(Boolean).join("\n")}>
+                      {h.ip ? h.host ?? <span className="muted">—</span> : "* * *"}
+                      {h.alt.length ? <span className="ecmp">+{h.alt.length}</span> : null}
+                    </div>
+                  </td>
+                  <td className="mono ip">{h.ip ?? ""}</td>
+                  {geo ? (
+                    <td>
+                      <div className="ellip loc" title={full}>
+                        {h.geo ? (
+                          <>
+                            <span className="flag">{flag(h.geo.countryCode)}</span> {short}
+                          </>
+                        ) : h.ip ? (
+                          <span className="muted">…</span>
+                        ) : null}
+                      </div>
+                    </td>
+                  ) : null}
+                  {geo ? (
+                    <td>
+                      <div className="ellip isp" title={h.geo ? `${h.geo.asn}\n${h.geo.isp}` : ""}>
+                        {asNum ? <span className="mono">{asNum}</span> : null} {h.geo?.isp ?? ""}
+                      </div>
+                    </td>
+                  ) : null}
+                  <td className="r">
+                    <LossBadge loss={h.loss} sent={h.sent} />
+                  </td>
+                  <td className="r mono">{h.sent}</td>
+                  <td className="r mono">{ms(h.last)}</td>
+                  <td className="r mono b">{ms(h.avg)}</td>
+                  <td className="r mono">{ms(h.best)}</td>
+                  <td className="r mono">{ms(h.worst)}</td>
+                  <td className="r mono">{ms(h.stdev)}</td>
+                </tr>
+              );
+            })}
+            {hops.length === 0 ? (
+              <tr>
+                <td colSpan={geo ? 12 : 10} className="empty">
+                  {running ? "Waiting for the first round…" : "Enter a host and press Start."}
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+      {preset.map && geo ? <GeoMap points={points} height={420} /> : null}
+    </div>
+  );
+}

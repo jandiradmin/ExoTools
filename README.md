@@ -1,0 +1,55 @@
+# ExoTools — Exo Network Tools
+
+Cross-platform (macOS / Windows / Linux) desktop app with network utilities in one window.
+Built with Tauri 2 (Rust backend) + React/TypeScript UI.
+
+| Tool | What it does | Backend |
+|---|---|---|
+| My IP | Public IPv4/IPv6, geolocation, ISP/ASN, map, local interfaces, lookup any IP | ipify + ip-api.com, `if-addrs` |
+| Ping | ICMP or TCP-connect ping, live RTT chart, loss/jitter/stddev | `surge-ping`, tokio |
+| Traceroute | Route to host (ICMP/UDP/TCP), 3 probes per hop | `trippy-core` |
+| MTR | Continuous traceroute with per-hop loss and latency stats | `trippy-core` |
+| Geo MTR | MTR + city/country/ASN per hop + route map | `trippy-core` + ip-api.com + Leaflet |
+| DNS (dig) | Any record type, system/Cloudflare/Google/Quad9/custom resolver, UDP/TCP, PTR | `hickory-resolver` |
+| Whois | Domains, IPs, ASNs; follows referrals IANA → registry → registrar / RIR | raw TCP/43 |
+| Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com |
+
+No root needed on macOS and most Linux distros (unprivileged ICMP sockets).
+On Windows, ICMP ping and traceroute need "Run as administrator"; TCP ping works without it.
+
+## Develop
+
+Requirements: Rust (stable), Node.js 20+.
+
+```bash
+npm install
+npm run tauri dev        # run with hot reload
+```
+
+Backend network tests (need internet):
+
+```bash
+cd src-tauri && cargo test --lib -- --nocapture --test-threads 1
+```
+
+## Build installers
+
+```bash
+npm run tauri build
+```
+
+Output goes to `src-tauri/target/release/bundle/` (`.app`/`.dmg` on macOS, `.msi`/`.exe` on Windows,
+`.deb`/`.rpm`/`.AppImage` on Linux). Each platform must be built on that platform.
+
+## Layout
+
+```
+src/                 React UI
+  App.tsx            sidebar + tool panels
+  lib/api.ts         typed wrappers around Tauri commands / streaming channels
+  lib/GeoMap.tsx     Leaflet map
+  tools/*.tsx        one component per tool
+src-tauri/src/       Rust backend
+  lib.rs             command registration, job cancellation, host resolution
+  ping.rs trace.rs dns.rs whois.rs speedtest.rs myip.rs geo.rs
+```

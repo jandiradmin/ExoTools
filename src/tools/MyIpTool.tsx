@@ -1,0 +1,136 @@
+import { FormEvent, useEffect, useState } from "react";
+import { api, cleanHost, errText, flag, Geo, MyIp, place } from "../lib/api";
+import { GeoMap, MapPoint } from "../lib/GeoMap";
+import { CopyButton, ErrorBox, Field, RunButton } from "../lib/ui";
+
+function GeoCard({ title, ip, geo }: { title: string; ip?: string | null; geo?: Geo | null }) {
+  return (
+    <div className="card ip-card">
+      <div className="card-title">
+        {title}
+        {ip ? <CopyButton text={() => ip} /> : null}
+      </div>
+      <div className="ip-big mono">{ip ?? <span className="muted">not available</span>}</div>
+      {geo ? (
+        <dl className="kv">
+          <dt>Location</dt>
+          <dd>
+            {flag(geo.countryCode)} {place(geo) || "—"}
+          </dd>
+          <dt>ISP</dt>
+          <dd>{geo.isp || "—"}</dd>
+          <dt>Org</dt>
+          <dd>{geo.org || "—"}</dd>
+          <dt>AS</dt>
+          <dd className="mono">{geo.asn || "—"}</dd>
+          <dt>Timezone</dt>
+          <dd>{geo.timezone || "—"}</dd>
+          {geo.lat != null ? (
+            <>
+              <dt>Coordinates</dt>
+              <dd className="mono">
+                {geo.lat.toFixed(4)}, {geo.lon?.toFixed(4)}
+              </dd>
+            </>
+          ) : null}
+        </dl>
+      ) : null}
+    </div>
+  );
+}
+
+export function MyIpTool() {
+  const [data, setData] = useState<MyIp | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState("");
+  const [lookup, setLookup] = useState<Geo | null>(null);
+  const [lookupErr, setLookupErr] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
+
+  const refresh = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setData(await api.myIp());
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  const doLookup = async (e: FormEvent) => {
+    e.preventDefault();
+    const q = cleanHost(query);
+    if (!q) return;
+    setQuery(q);
+    setLooking(true);
+    setLookupErr(null);
+    try {
+      setLookup(await api.geo(q));
+    } catch (err) {
+      setLookupErr(errText(err));
+    } finally {
+      setLooking(false);
+    }
+  };
+
+  const points: MapPoint[] = [];
+  const g = lookup ?? data?.geo ?? data?.geo6;
+  if (g?.lat != null && g.lon != null) points.push({ lat: g.lat, lon: g.lon, label: `${g.query}<br>${place(g)}`, final: true });
+
+  return (
+    <div className="tool">
+      <div className="toolbar">
+        <h2>My IP</h2>
+        <button className="btn ghost" onClick={refresh} disabled={loading}>
+          {loading ? <span className="spinner" /> : null} Refresh
+        </button>
+      </div>
+      <ErrorBox error={error} />
+      <div className="grid2">
+        <GeoCard title="Public IPv4" ip={data?.ipv4} geo={data?.geo} />
+        <GeoCard title="Public IPv6" ip={data?.ipv6} geo={data?.geo6} />
+      </div>
+
+      <form className="toolbar form" onSubmit={doLookup}>
+        <Field label="Look up any IP or host" grow>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. 8.8.8.8 or example.com" spellCheck={false} data-main />
+        </Field>
+        <RunButton running={looking} onRun={() => {}} label="Geolocate" />
+      </form>
+      <ErrorBox error={lookupErr} />
+      {lookup ? <GeoCard title={`Lookup: ${query}`} ip={lookup.query} geo={lookup} /> : null}
+
+      <GeoMap points={points} path={false} height={260} />
+
+      <div className="card">
+        <div className="card-title">Local interfaces</div>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Interface</th>
+              <th>Family</th>
+              <th>Address</th>
+              <th>Netmask</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data?.interfaces.map((i, n) => (
+              <tr key={n} className={i.loopback ? "muted" : ""}>
+                <td>{i.name}</td>
+                <td>{i.family}</td>
+                <td className="mono">{i.ip}</td>
+                <td className="mono">{i.netmask}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

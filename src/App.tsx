@@ -1,0 +1,94 @@
+import { ReactNode, useEffect, useState } from "react";
+import "./App.css";
+import logo from "./assets/logo.svg";
+import { DnsTool } from "./tools/DnsTool";
+import { MyIpTool } from "./tools/MyIpTool";
+import { PingTool } from "./tools/PingTool";
+import { SpeedTool } from "./tools/SpeedTool";
+import { TraceTool } from "./tools/TraceTool";
+import { WhoisTool } from "./tools/WhoisTool";
+
+type ToolId = "myip" | "ping" | "traceroute" | "mtr" | "geomtr" | "dns" | "whois" | "speed";
+
+const icon = (d: string) => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+
+const TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () => ReactNode }[] = [
+  { id: "myip", label: "My IP", hint: "public IP, geo, interfaces", icon: icon("M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z M12 10.5a2 2 0 1 0 0-.01"), el: () => <MyIpTool /> },
+  { id: "ping", label: "Ping", hint: "ICMP / TCP", icon: icon("M3 12h4l3-8 4 16 3-8h4"), el: () => <PingTool /> },
+  { id: "traceroute", label: "Traceroute", hint: "route to host", icon: icon("M4 19h4v-4h4v-4h4V7h4"), el: () => <TraceTool mode="traceroute" /> },
+  { id: "mtr", label: "MTR", hint: "live per-hop stats", icon: icon("M4 6h16M4 12h10M4 18h6"), el: () => <TraceTool mode="mtr" /> },
+  { id: "geomtr", label: "Geo MTR", hint: "MTR + map + ASN", icon: icon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3 3.5 3 14.5 0 18 M12 3c-3 3.5-3 14.5 0 18"), el: () => <TraceTool mode="geomtr" /> },
+  { id: "dns", label: "DNS (dig)", hint: "records, resolvers", icon: icon("M4 7h16M4 12h16M4 17h10"), el: () => <DnsTool /> },
+  { id: "whois", label: "Whois", hint: "domain, IP, ASN", icon: icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4"), el: () => <WhoisTool /> },
+  { id: "speed", label: "Speed test", hint: "down / up / ping", icon: icon("M12 14l4-6 M4.9 19a9 9 0 1 1 14.2 0"), el: () => <SpeedTool /> },
+];
+
+const savedTool: ToolId = (() => {
+  try {
+    const t = localStorage.getItem("exotools.tool") as ToolId | null;
+    return t && TOOLS.some((x) => x.id === t) ? t : "myip";
+  } catch {
+    return "myip";
+  }
+})();
+
+export default function App() {
+  const [active, setActive] = useState<ToolId>(savedTool);
+  // Tools stay mounted after the first visit so running jobs and results survive tab switches.
+  const [visited, setVisited] = useState<Set<ToolId>>(new Set([savedTool]));
+  const select = (id: ToolId) => {
+    setActive(id);
+    setVisited((v) => new Set(v).add(id));
+    try {
+      localStorage.setItem("exotools.tool", id);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  // Put the cursor into the active tool's main input whenever a tool is opened.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const el = document.querySelector<HTMLInputElement>(`section[data-tool="${active}"] input[data-main]`);
+      el?.focus();
+      el?.select();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [active]);
+
+  return (
+    <div className="app">
+      <nav className="sidebar">
+        <div className="brand">
+          <img className="logo" src={logo} alt="" width={40} height={40} />
+          <div>
+            <div className="brand-name">ExoTools</div>
+            <div className="brand-sub">Exo Network Tools</div>
+          </div>
+        </div>
+        {TOOLS.map((t) => (
+          <button key={t.id} className={"nav" + (active === t.id ? " active" : "")} onClick={() => select(t.id)}>
+            {t.icon}
+            <span>
+              <span className="nav-label">{t.label}</span>
+              <span className="nav-hint">{t.hint}</span>
+            </span>
+          </button>
+        ))}
+        <div className="sidebar-foot">v0.1.0</div>
+      </nav>
+      <main className="content">
+        {TOOLS.filter((t) => visited.has(t.id)).map((t) => (
+          <section key={t.id} data-tool={t.id} hidden={t.id !== active} className="panel">
+            {t.id !== "myip" && t.id !== "speed" ? <h1>{t.label}</h1> : null}
+            {t.el()}
+          </section>
+        ))}
+      </main>
+    </div>
+  );
+}
