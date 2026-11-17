@@ -66,6 +66,32 @@ export default function App() {
     return () => clearTimeout(t);
   }, [active]);
 
+  // Screenshot build only (VITE_SHOTS=1): walk through the tools on a fixed schedule.
+  useEffect(() => {
+    if (!import.meta.env.VITE_SHOTS) return;
+    const plan: [ToolId, string, number][] = JSON.parse(import.meta.env.VITE_SHOTS);
+    let t = 2000;
+    const timers = plan.map(([id, query]) => {
+      const at = t;
+      t += plan.find((p) => p[0] === id)![2] * 1000;
+      return setTimeout(() => {
+        select(id);
+        setTimeout(() => {
+          const sec = document.querySelector(`section[data-tool="${id}"]`);
+          const el = sec?.querySelector<HTMLInputElement>("input[data-main]");
+          if (el && query) {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, query);
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            setTimeout(() => el.form?.requestSubmit(), 100);
+          } else sec?.querySelector<HTMLButtonElement>(".btn.primary")?.click();
+          el?.blur();
+        }, 300);
+      }, at);
+    });
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="app">
       <nav className="sidebar">

@@ -1,6 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, Job, ms, PingEvent } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RttChart, RunButton, Stat, NumInput, HistoryBar, useHistory } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RttChart, RunButton, Stat, NumInput, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 interface Line {
   seq: number;
@@ -94,7 +94,7 @@ export function PingTool() {
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
         <Field label="Host" grow>
-          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. 1.1.1.1 or google.com" spellCheck={false} data-main list={history.listId} />
+          <ClearableInput value={host} onValue={setHost} placeholder="e.g. 1.1.1.1 or google.com" spellCheck={false} data-main list={history.listId} />
         </Field>
         <Field label="Mode">
           <select value={mode} onChange={(e) => setMode(e.target.value as "icmp" | "tcp")}>

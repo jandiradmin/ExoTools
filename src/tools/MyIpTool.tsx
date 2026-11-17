@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, cleanHost, errText, flag, Geo, MyIp, place } from "../lib/api";
 import { GeoMap, MapPoint } from "../lib/GeoMap";
-import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 function GeoCard({ title, ip, geo }: { title: string; ip?: string | null; geo?: Geo | null }) {
   return (
@@ -101,7 +101,7 @@ export function MyIpTool() {
 
       <form className="toolbar form" onSubmit={doLookup}>
         <Field label="Look up any IP or host" grow>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. 8.8.8.8 or example.com" spellCheck={false} data-main list={history.listId} />
+          <ClearableInput value={query} onValue={setQuery} placeholder="e.g. 8.8.8.8 or example.com" spellCheck={false} data-main list={history.listId} />
         </Field>
         <RunButton running={looking} onRun={() => {}} label="Geolocate" />
       </form>

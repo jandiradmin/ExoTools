@@ -1,6 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, Job, ScanEvent } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RunButton, Stat, NumInput, HistoryBar, useHistory } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, Stat, NumInput, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 interface OpenPort {
   port: number;
@@ -91,7 +91,7 @@ export function PortScanTool() {
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
         <Field label="Host" grow>
-          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. 192.168.1.1 or scanme.nmap.org" spellCheck={false} data-main list={history.listId} />
+          <ClearableInput value={host} onValue={setHost} placeholder="e.g. 192.168.1.1 or scanme.nmap.org" spellCheck={false} data-main list={history.listId} />
         </Field>
         <Field label="Ports">
           <select value={preset} onChange={(e) => setPreset(e.target.value)}>

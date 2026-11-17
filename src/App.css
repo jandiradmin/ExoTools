@@ -806,3 +806,37 @@ input.num {
 .chip-x:hover {
   color: var(--bad) !important;
 }
+
+/* Text input with a clear (×) button */
+.clearable {
+  position: relative;
+  display: flex;
+}
+.clearable > input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 30px;
+}
+.clear-x {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.clear-x:hover {
+  background: var(--muted);
+  color: var(--panel);
+}

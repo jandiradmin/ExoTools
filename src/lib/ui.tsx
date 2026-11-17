@@ -1,4 +1,4 @@
-import { KeyboardEvent, ReactNode, useEffect, useState } from "react";
+import { InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { copy } from "./api";
 
 export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
@@ -31,17 +31,64 @@ export function RunButton({
   label?: string;
   disabled?: boolean;
 }) {
-  if (running && onStop)
-    return (
-      <button type="button" className="btn stop" onClick={onStop}>
-        Stop
-      </button>
-    );
+  if (running && onStop) return <StopButton onStop={onStop} />;
   return (
     <button type="submit" className="btn primary" disabled={running || disabled} onClick={running ? undefined : onRun}>
       {running ? <span className="spinner" /> : null}
       {label}
     </button>
+  );
+}
+
+/** Stop button that also reacts to Esc while its tool is the visible one. */
+export function StopButton({ onStop }: { onStop: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const cb = useRef(onStop);
+  cb.current = onStop;
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      // Hidden tool panels have no layout box (offsetParent === null) — ignore them.
+      if (e.key === "Escape" && ref.current?.offsetParent) {
+        e.preventDefault();
+        cb.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <button ref={ref} type="button" className="btn stop" onClick={onStop} title="Stop (Esc)">
+      Stop
+    </button>
+  );
+}
+
+/** Text input with a × button that clears it and keeps focus in the field. */
+export function ClearableInput({
+  value,
+  onValue,
+  ...rest
+}: { value: string; onValue: (v: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <span className="clearable">
+      <input ref={ref} value={value} onChange={(e) => onValue(e.target.value)} {...rest} />
+      {value ? (
+        <button
+          type="button"
+          className="clear-x"
+          tabIndex={-1}
+          title="Clear"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onValue("");
+            ref.current?.focus();
+          }}
+        >
+          ×
+        </button>
+      ) : null}
+    </span>
   );
 }
 
@@ -165,38 +212,66 @@ export function NumInput({
   );
 }
 
-const HISTORY_MAX = 10;
+const HISTORY_MAX = 15;
+const HISTORY_KEY = "exotools.history";
 
-/** Last-N query history for one tool, persisted in localStorage. */
-export function useHistory(key: string) {
-  const storageKey = "exotools.history." + key;
-  const [items, setItems] = useState<string[]>(() => {
+/** One query history shared by every tool (hosts, IPs, domains), persisted in localStorage. */
+const historyStore = (() => {
+  const load = (k: string): string[] => {
     try {
-      const v = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-      return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, HISTORY_MAX) : [];
+      const v = JSON.parse(localStorage.getItem(k) ?? "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
     } catch {
       return [];
     }
-  });
-  const save = (next: string[]) => {
-    setItems(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      /* storage unavailable */
-    }
   };
+  let items = load(HISTORY_KEY);
+  // One-time merge of the old per-tool lists ("exotools.history.<tool>").
+  try {
+    const old = Object.keys(localStorage).filter((k) => k.startsWith(HISTORY_KEY + "."));
+    if (old.length) {
+      for (const k of old) {
+        items = [...items, ...load(k).filter((x) => !items.includes(x))];
+        localStorage.removeItem(k);
+      }
+      items = items.slice(0, HISTORY_MAX);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  const subs = new Set<() => void>();
+  return {
+    get: () => items,
+    subscribe: (f: () => void) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    set: (next: string[]) => {
+      items = next.slice(0, HISTORY_MAX);
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+      } catch {
+        /* storage unavailable */
+      }
+      subs.forEach((f) => f());
+    },
+  };
+})();
+
+export function useHistory(_tool?: string) {
+  const items = useSyncExternalStore(historyStore.subscribe, historyStore.get);
   return {
     items,
-    add: (q: string) => q && save([q, ...items.filter((x) => x !== q)].slice(0, HISTORY_MAX)),
-    remove: (q: string) => save(items.filter((x) => x !== q)),
-    clear: () => save([]),
-    listId: "hist-" + key,
+    add: (q: string) => q && historyStore.set([q, ...historyStore.get().filter((x) => x !== q)]),
+    remove: (q: string) => historyStore.set(historyStore.get().filter((x) => x !== q)),
+    clear: () => historyStore.set([]),
+    listId: "hist-shared",
   };
 }
 
 export function HistoryBar({ history, onPick }: { history: ReturnType<typeof useHistory>; onPick: (q: string) => void }) {
-  if (!history.items.length) return null;
+  if (!history.items.length || import.meta.env.VITE_SHOTS) return null;
   return (
     <div className="history">
       <span className="muted">Recent:</span>

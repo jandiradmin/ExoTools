@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, errText, WhoisStep } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 /** Pull the most useful fields out of a raw WHOIS response. */
 function highlights(text: string): [string, string][] {
@@ -66,7 +66,7 @@ export function WhoisTool() {
     <div className="tool">
       <form className="toolbar form" onSubmit={run}>
         <Field label="Domain, IP or ASN" grow>
-          <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="e.g. example.com, 8.8.8.8, AS13335" spellCheck={false} data-main list={history.listId} />
+          <ClearableInput value={target} onValue={setTarget} placeholder="e.g. example.com, 8.8.8.8, AS13335" spellCheck={false} data-main list={history.listId} />
         </Field>
         <RunButton running={running} onRun={() => {}} label="Whois" />
       </form>

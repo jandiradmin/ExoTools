@@ -1,7 +1,7 @@
 import { FormEvent, useMemo, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, flag, HopView, Job, ms, place, TraceEvent } from "../lib/api";
 import { GeoMap, MapPoint } from "../lib/GeoMap";
-import { CopyButton, ErrorBox, Field, LossBadge, RunButton, NumInput, HistoryBar, useHistory } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, LossBadge, RunButton, NumInput, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 export type TraceMode = "traceroute" | "mtr" | "geomtr";
 
@@ -107,7 +107,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
         <Field label="Host" grow>
-          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. google.com or 8.8.8.8" spellCheck={false} data-main list={history.listId} />
+          <ClearableInput value={host} onValue={setHost} placeholder="e.g. google.com or 8.8.8.8" spellCheck={false} data-main list={history.listId} />
         </Field>
         <Field label="Protocol">
           <select value={protocol} onChange={(e) => setProtocol(e.target.value as "icmp" | "udp" | "tcp")}>

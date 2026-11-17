@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { api, errText, Job, SpeedEvent } from "../lib/api";
-import { ErrorBox } from "../lib/ui";
+import { ErrorBox, StopButton } from "../lib/ui";
 
 type Phase = "idle" | "latency" | "download" | "upload" | "done";
 
@@ -100,9 +100,7 @@ export function SpeedTool() {
         <span className="muted">Cloudflare edge · 4 parallel streams · 10 s per direction</span>
         <span className="spacer" />
         {running ? (
-          <button className="btn stop" onClick={() => job.current?.cancel()}>
-            Stop
-          </button>
+          <StopButton onStop={() => job.current?.cancel()} />
         ) : (
           <button className="btn primary big" onClick={start}>
             {phase === "done" ? "Run again" : "Start test"}

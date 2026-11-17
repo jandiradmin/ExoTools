@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, DnsResult, errText } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 const TYPES = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "SRV", "CAA", "PTR", "HTTPS", "DS", "DNSKEY"];
 const ALL = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "CAA"];
@@ -55,7 +55,7 @@ export function DnsTool() {
     <div className="tool">
       <form className="toolbar form" onSubmit={run}>
         <Field label="Name" grow>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. example.com, or an IP for PTR" spellCheck={false} data-main list={history.listId} />
+          <ClearableInput value={name} onValue={setName} placeholder="e.g. example.com, or an IP for PTR" spellCheck={false} data-main list={history.listId} />
         </Field>
         <Field label="Type">
           <select value={type} onChange={(e) => setType(e.target.value)}>

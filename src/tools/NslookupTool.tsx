@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, DnsResult, errText } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 interface Answer {
   query: string;
@@ -76,7 +76,7 @@ export function NslookupTool() {
     <div className="tool">
       <form className="toolbar form" onSubmit={run}>
         <Field label="Name or IP" grow>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. google.com or 8.8.8.8" spellCheck={false} data-main list={history.listId} />
+          <ClearableInput value={name} onValue={setName} placeholder="e.g. google.com or 8.8.8.8" spellCheck={false} data-main list={history.listId} />
         </Field>
         <Field label="Server">
           <select value={server} onChange={(e) => setServer(e.target.value)}>
