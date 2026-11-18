@@ -39,12 +39,14 @@ pub struct DnsResult {
     records: Vec<DnsRecord>,
 }
 
-fn server_config(server: &str, tcp: bool) -> Result<(ResolverConfig, ResolverOpts, String), String> {
+async fn server_config(server: &str, tcp: bool) -> Result<(ResolverConfig, ResolverOpts, String), String> {
     let mut opts = ResolverOpts::default();
     opts.timeout = Duration::from_secs(4);
     opts.attempts = 2;
     opts.cache_size = 0; // always ask the server, like dig
     opts.use_hosts_file = false;
+    let mut name_label: Option<String> = None;
+    let mut port = 53u16;
     let ips: Vec<IpAddr> = match server.trim().to_lowercase().as_str() {
         "" | "system" => {
             let (cfg, mut sys) =
@@ -60,25 +62,59 @@ fn server_config(server: &str, tcp: bool) -> Result<(ResolverConfig, ResolverOpt
         "cloudflare" => vec!["1.1.1.1".parse().unwrap(), "1.0.0.1".parse().unwrap()],
         "google" => vec!["8.8.8.8".parse().unwrap(), "8.8.4.4".parse().unwrap()],
         "quad9" => vec!["9.9.9.9".parse().unwrap(), "149.112.112.112".parse().unwrap()],
-        other => vec![other
-            .parse()
-            .map_err(|_| format!("Invalid DNS server address: {other}"))?],
+        other => {
+            // "1.2.3.4", "2001:db8::1", "[2001:db8::1]:5353", "1.2.3.4:5353", or a host name
+            // such as "hydrogen.ns.hetzner.com" (like `dig @server`), optionally with ":port".
+            if let Ok(ip) = other.parse::<IpAddr>() {
+                vec![ip]
+            } else if let Ok(sa) = other.parse::<std::net::SocketAddr>() {
+                port = sa.port();
+                vec![sa.ip()]
+            } else {
+                let (host, p) = match other.rsplit_once(':') {
+                    Some((h, p)) if !h.contains(':') => {
+                        (h, p.parse::<u16>().map_err(|_| format!("Invalid port in DNS server: {other}"))?)
+                    }
+                    _ => (other, 53),
+                };
+                let host = host.trim_end_matches('.');
+                port = p;
+                let addrs: Vec<IpAddr> = tokio::net::lookup_host((host, p))
+                    .await
+                    .map_err(|e| format!("Cannot resolve DNS server {host}: {e}"))?
+                    .map(|a| a.ip())
+                    .collect();
+                // Prefer IPv4: it works on more networks.
+                let mut addrs = addrs;
+                addrs.sort_by_key(|ip| ip.is_ipv6());
+                addrs.dedup();
+                if addrs.is_empty() {
+                    return Err(format!("Cannot resolve DNS server {host}"));
+                }
+                name_label = Some(host.to_string());
+                addrs
+            }
+        }
     };
     let group = if tcp {
         NameServerConfigGroup::from(
             ips.iter()
                 .map(|ip| {
                     hickory_resolver::config::NameServerConfig::new(
-                        std::net::SocketAddr::new(*ip, 53),
+                        std::net::SocketAddr::new(*ip, port),
                         hickory_resolver::config::Protocol::Tcp,
                     )
                 })
                 .collect::<Vec<_>>(),
         )
     } else {
-        NameServerConfigGroup::from_ips_clear(&ips, 53, true)
+        NameServerConfigGroup::from_ips_clear(&ips, port, true)
     };
-    let label = ips[0].to_string();
+    let addr = if port == 53 { ips[0].to_string() } else { std::net::SocketAddr::new(ips[0], port).to_string() };
+    let label = match name_label {
+        Some(n) => format!("{n} ({addr})"),
+        None => addr,
+    };
     Ok((ResolverConfig::from_parts(None, vec![], group), opts, label))
 }
 
@@ -89,7 +125,7 @@ pub async fn dns_lookup(opts: DnsOpts) -> Result<DnsResult, String> {
         return Err("Enter a domain name".into());
     }
     let rtype_str = opts.record_type.to_uppercase();
-    let (cfg, ropts, label) = server_config(&opts.server, opts.tcp)?;
+    let (cfg, ropts, label) = server_config(&opts.server, opts.tcp).await?;
     let resolver = TokioAsyncResolver::tokio(cfg, ropts);
 
     let start = Instant::now();

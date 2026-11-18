@@ -52,3 +52,20 @@ async fn ipconfig_dump() {
         println!("  {} {} mac={} v4={} mtu={} up={} state={}", i["name"], i["kind"], i["mac"], i["ipv4"], i["mtu"], i["up"], i["state"]);
     }
 }
+
+#[tokio::test]
+async fn dns_server_by_name() {
+    for (name, t) in [("exocrm.top", "NS"), ("exocrm.top", "A"), ("exokey.top", "SOA")] {
+        let opts: crate::dns::DnsOpts = serde_json::from_value(serde_json::json!({
+            "name": name, "recordType": t, "server": "hydrogen.ns.hetzner.com", "tcp": false
+        }))
+        .unwrap();
+        match crate::dns::dns_lookup(opts).await {
+            Ok(r) => {
+                let v = serde_json::to_value(&r).unwrap();
+                println!("{name} {t} @{}: {}", v["server"], v["records"]);
+            }
+            Err(e) => println!("{name} {t}: ERROR {e}"),
+        }
+    }
+}

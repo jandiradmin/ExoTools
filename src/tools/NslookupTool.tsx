@@ -88,8 +88,8 @@ export function NslookupTool() {
           </select>
         </Field>
         {server === "custom" ? (
-          <Field label="Server IP">
-            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="e.g. 192.168.1.1" className="mono" />
+          <Field label="Server" hint="IP or name, optional :port — e.g. hydrogen.ns.hetzner.com">
+            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="IP or ns1.example.com" className="mono" />
           </Field>
         ) : null}
         <RunButton running={running} onRun={() => {}} label="Lookup" />
