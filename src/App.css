@@ -793,11 +793,33 @@ input.num {
   cursor: pointer;
 }
 .chip-main {
-  padding: 3px 4px 3px 10px;
+  padding: 3px 4px 3px 4px;
   font-size: 12px;
 }
 .chip-main:hover {
   color: var(--accent);
+}
+.chip-star {
+  padding: 3px 0 3px 8px;
+  color: var(--muted) !important;
+  font-size: 13px !important;
+  line-height: 1;
+}
+.chip-star:hover,
+.chip.fav .chip-star {
+  color: #f5b301 !important;
+}
+.chip.fav {
+  border-color: color-mix(in srgb, #f5b301 55%, var(--border));
+}
+.chip.fav .chip-main {
+  padding-right: 10px;
+}
+.history-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 4px;
 }
 .chip-x {
   padding: 3px 9px 3px 4px;

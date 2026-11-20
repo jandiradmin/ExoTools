@@ -259,37 +259,101 @@ const historyStore = (() => {
   };
 })();
 
+/** Starred queries: shown first in every tool, survive "Clear". */
+const FAV_KEY = "exotools.favorites";
+const favStore = (() => {
+  let items: string[] = [];
+  try {
+    const v = JSON.parse(localStorage.getItem(FAV_KEY) ?? "[]");
+    if (Array.isArray(v)) items = v.filter((x) => typeof x === "string");
+  } catch {
+    /* storage unavailable */
+  }
+  const subs = new Set<() => void>();
+  return {
+    get: () => items,
+    subscribe: (f: () => void) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    set: (next: string[]) => {
+      items = next;
+      try {
+        localStorage.setItem(FAV_KEY, JSON.stringify(items));
+      } catch {
+        /* storage unavailable */
+      }
+      subs.forEach((f) => f());
+    },
+  };
+})();
+
 export function useHistory(_tool?: string) {
   const items = useSyncExternalStore(historyStore.subscribe, historyStore.get);
+  const favorites = useSyncExternalStore(favStore.subscribe, favStore.get);
   return {
     items,
+    favorites,
     add: (q: string) => q && historyStore.set([q, ...historyStore.get().filter((x) => x !== q)]),
     remove: (q: string) => historyStore.set(historyStore.get().filter((x) => x !== q)),
+    /** Clears the recent list; favorites stay. */
     clear: () => historyStore.set([]),
+    toggleFavorite: (q: string) => {
+      const f = favStore.get();
+      if (f.includes(q)) {
+        favStore.set(f.filter((x) => x !== q));
+        // Un-starred item goes back to the top of the recent list.
+        historyStore.set([q, ...historyStore.get().filter((x) => x !== q)]);
+      } else favStore.set([...f, q]);
+    },
     listId: "hist-shared",
   };
 }
 
 export function HistoryBar({ history, onPick }: { history: ReturnType<typeof useHistory>; onPick: (q: string) => void }) {
-  if (!history.items.length || import.meta.env.VITE_SHOTS) return null;
+  const favs = history.favorites;
+  const recent = history.items.filter((q) => !favs.includes(q));
+  if ((!favs.length && !recent.length) || import.meta.env.VITE_SHOTS) return null;
+  const chip = (q: string, fav: boolean) => (
+    <span key={q} className={"chip" + (fav ? " fav" : "")}>
+      <button
+        type="button"
+        className="chip-star"
+        onClick={() => history.toggleFavorite(q)}
+        title={fav ? "Remove from favorites" : "Add to favorites (kept when history is cleared)"}
+      >
+        {fav ? "★" : "☆"}
+      </button>
+      <button type="button" className="chip-main mono" onClick={() => onPick(q)} title="Run again">
+        {q}
+      </button>
+      {fav ? null : (
+        <button type="button" className="chip-x" onClick={() => history.remove(q)} title="Remove from history">
+          ×
+        </button>
+      )}
+    </span>
+  );
   return (
     <div className="history">
-      <span className="muted">Recent:</span>
-      {history.items.map((q) => (
-        <span key={q} className="chip">
-          <button type="button" className="chip-main mono" onClick={() => onPick(q)} title="Run again">
-            {q}
+      {favs.length ? (
+        <>
+          <span className="muted">Favorites:</span>
+          {favs.map((q) => chip(q, true))}
+          {recent.length ? <span className="history-sep" /> : null}
+        </>
+      ) : null}
+      {recent.length ? (
+        <>
+          <span className="muted">Recent:</span>
+          {recent.map((q) => chip(q, false))}
+          <button type="button" className="btn ghost small" onClick={history.clear} title="Clear recent (favorites stay)">
+            Clear
           </button>
-          <button type="button" className="chip-x" onClick={() => history.remove(q)} title="Remove from history">
-            ×
-          </button>
-        </span>
-      ))}
-      <button type="button" className="btn ghost small" onClick={history.clear}>
-        Clear
-      </button>
+        </>
+      ) : null}
       <datalist id={history.listId}>
-        {history.items.map((q) => (
+        {[...favs, ...recent].map((q) => (
           <option key={q} value={q} />
         ))}
       </datalist>
