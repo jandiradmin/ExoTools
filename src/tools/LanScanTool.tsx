@@ -1,0 +1,209 @@
+import { FormEvent, useRef, useState } from "react";
+import { api, errText, Job, LanEvent, LanHost } from "../lib/api";
+import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat } from "../lib/ui";
+
+const ipNum = (ip: string) => ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
+
+function merge(a: LanHost | undefined, b: LanHost): LanHost {
+  if (!a) return b;
+  return {
+    ...a,
+    mac: b.mac ?? a.mac,
+    vendor: b.vendor ?? a.vendor,
+    randomMac: b.mac ? b.randomMac : a.randomMac,
+    hostname: b.hostname ?? a.hostname,
+    rttMs: b.rttMs ?? a.rttMs,
+    isSelf: a.isSelf || b.isSelf,
+    isGateway: a.isGateway || b.isGateway,
+  };
+}
+
+export function LanScanTool() {
+  const [network, setNetwork] = useState("");
+  const [timeout, setTimeoutMs] = useState(1000);
+  const [names, setNames] = useState(true);
+  const [filter, setFilter] = useState("");
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [info, setInfo] = useState<{ network: string; iface: string; method: string; icmp: boolean } | null>(null);
+  const [total, setTotal] = useState(0);
+  const [done, setDone] = useState(0);
+  const [elapsed, setElapsed] = useState<number | null>(null);
+  const [hosts, setHosts] = useState<Record<string, LanHost>>({});
+  const job = useRef<Job | null>(null);
+
+  const start = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (running) return;
+    setError(null);
+    setBlocked(false);
+    setHosts({});
+    setInfo(null);
+    setTotal(0);
+    setDone(0);
+    setElapsed(null);
+    setRunning(true);
+    const onEvent = (ev: LanEvent) => {
+      if (ev.kind === "start") {
+        setInfo({ network: ev.network, iface: ev.interface, method: ev.method, icmp: ev.icmp });
+        setTotal(ev.total);
+      } else if (ev.kind === "host") {
+        const { kind: _k, ...h } = ev;
+        setHosts((m) => ({ ...m, [h.ip]: merge(m[h.ip], h) }));
+      } else if (ev.kind === "progress") {
+        setDone(ev.done);
+      } else if (ev.kind === "done") {
+        setDone(ev.done);
+        setElapsed(ev.elapsedMs);
+        setBlocked(ev.blocked);
+      }
+    };
+    const j = api.lanScan({ network: network.trim(), timeoutMs: timeout, names }, onEvent);
+    job.current = j;
+    try {
+      await j.done;
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setRunning(false);
+      job.current = null;
+    }
+  };
+
+  const all = Object.values(hosts).sort((a, b) => ipNum(a.ip) - ipNum(b.ip));
+  const q = filter.trim().toLowerCase();
+  const list = q
+    ? all.filter((h) => [h.ip, h.mac, h.vendor, h.hostname].some((v) => v?.toLowerCase().includes(q)))
+    : all;
+  const pct = total ? Math.round((100 * done) / total) : 0;
+  const vendorText = (h: LanHost) => h.vendor ?? (h.randomMac ? "private (random) MAC" : "");
+
+  const report = () =>
+    [
+      `LAN scan of ${info?.network ?? network} (${info?.iface ?? ""}): ${all.length} devices`,
+      "",
+      "IP               MAC                VENDOR                          NAME",
+      ...all.map(
+        (h) =>
+          `${h.ip.padEnd(16)} ${(h.mac ?? "—").padEnd(18)} ${vendorText(h).slice(0, 30).padEnd(31)} ${h.hostname ?? ""}${
+            h.isSelf ? " (this computer)" : h.isGateway ? " (router)" : ""
+          }`,
+      ),
+    ].join("\n");
+
+  return (
+    <div className="tool">
+      <form className="toolbar form" onSubmit={start}>
+        <Field label="Network" grow hint="Leave empty to scan the network this computer is on. Or type a range like 192.168.1.0/24 (up to /20).">
+          <ClearableInput
+            value={network}
+            onValue={setNetwork}
+            placeholder={info?.network ? `auto (${info.network})` : "auto — e.g. 192.168.1.0/24"}
+            spellCheck={false}
+            data-main
+          />
+        </Field>
+        <Field label="Timeout ms" hint="How long to wait for each address to answer the ping.">
+          <NumInput value={timeout} onChange={setTimeoutMs} min={200} max={5000} step={100} />
+        </Field>
+        <div className="checks">
+          <label title="Look up device names (DNS, mDNS/Bonjour, NetBIOS)">
+            <input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> Names
+          </label>
+        </div>
+        <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} label="Scan" />
+      </form>
+      <ErrorBox error={error} />
+      {blocked ? (
+        <div className="error">
+          macOS is blocking ExoTools from the local network, so only the router and this computer show up.
+          Turn on ExoTools in System Settings → Privacy &amp; Security → Local Network, then scan again
+          (restart ExoTools if it does not help).
+        </div>
+      ) : null}
+
+      <div className="stats">
+        <Stat label="Devices" value={all.length || (running ? "…" : "—")} tone={all.length ? "good" : ""} />
+        <Stat label="Scanned" value={`${done}/${total || "—"}`} />
+        <Stat label="With MAC" value={all.filter((h) => h.mac).length} />
+        <Stat label="Time" value={elapsed != null ? (elapsed / 1000).toFixed(1) : running ? "…" : "—"} unit="s" />
+      </div>
+      {running || elapsed != null ? (
+        <div className="progress">
+          <div style={{ width: `${pct}%` }} />
+        </div>
+      ) : null}
+
+      <div className="statusline">
+        {info ? (
+          <span>
+            <b className="mono">{info.network}</b>
+            {info.iface ? <span className="muted"> on {info.iface}</span> : null}
+            <span className="muted">
+              {" "}
+              · {info.method}
+              {info.icmp ? " + ping" : ""}
+            </span>
+          </span>
+        ) : (
+          <span className="muted">Finds every device on your local network by ARP — like arp-scan. No admin rights needed.</span>
+        )}
+        <span className="spacer" />
+        {all.length > 5 ? (
+          <input className="filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter…" spellCheck={false} />
+        ) : null}
+        {all.length ? <CopyButton text={report} label="Copy list" /> : null}
+      </div>
+
+      <div className="card table-wrap">
+        <table className="table hops">
+          <thead>
+            <tr>
+              <th>IP address</th>
+              <th>Name</th>
+              <th>MAC address · vendor</th>
+              <th className="r">Ping</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((h) => (
+              <tr key={h.ip}>
+                <td className="mono b nowrap">
+                  {h.ip}
+                  {h.isSelf ? <span className="pill">this computer</span> : null}
+                  {h.isGateway ? <span className="pill">router</span> : null}
+                </td>
+                <td>{h.hostname ?? <span className="muted">—</span>}</td>
+                <td>
+                  <div className="mono nowrap">{h.mac ?? <span className="muted">—</span>}</div>
+                  {h.mac ? (
+                    <div className="ellip vendor muted" title={vendorText(h)}>
+                      {vendorText(h) || "unknown vendor"}
+                    </div>
+                  ) : null}
+                </td>
+                <td className="r mono nowrap">
+                  {h.isSelf ? <span className="muted">—</span> : h.rttMs != null ? `${h.rttMs.toFixed(1)} ms` : <span className="muted" title="Answers ARP but not ping">no reply</span>}
+                </td>
+              </tr>
+            ))}
+            {list.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="empty">
+                  {running
+                    ? "Scanning… devices appear here as they answer."
+                    : q && all.length
+                      ? "Nothing matches the filter."
+                      : elapsed != null
+                        ? "No devices found."
+                        : "Press Scan to find the devices on your network."}
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

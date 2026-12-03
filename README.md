@@ -15,7 +15,11 @@ Built with Tauri 2 (Rust backend) + React/TypeScript UI.
 | DNS (dig) | Any record type, system/Cloudflare/Google/Quad9/custom resolver, UDP/TCP, PTR | `hickory-resolver` |
 | Whois | Domains, IPs, ASNs; follows referrals IANA → registry → registrar / RIR | raw TCP/43 |
 | Port scan | nmap-style TCP connect scan: top-100 / common / 1–1024 / all / custom, open/closed/filtered, service names, banners | tokio |
+| LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), ping — like arp-scan / Angry IP Scanner, no admin rights | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
+| Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com |
+
+On macOS, LAN scan needs the Local Network permission (System Settings → Privacy & Security → Local Network); macOS asks on the first scan.
 
 No root needed on macOS and most Linux distros (unprivileged ICMP sockets).
 On Windows, ICMP ping and traceroute need "Run as administrator"; TCP ping works without it.

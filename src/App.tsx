@@ -3,6 +3,8 @@ import "./App.css";
 import logo from "./assets/logo.svg";
 import { DnsTool } from "./tools/DnsTool";
 import { IpConfigTool } from "./tools/IpConfigTool";
+import { LanScanTool } from "./tools/LanScanTool";
+import { NetMonTool } from "./tools/NetMonTool";
 import { NslookupTool } from "./tools/NslookupTool";
 import { PortScanTool } from "./tools/PortScanTool";
 import { MyIpTool } from "./tools/MyIpTool";
@@ -11,7 +13,7 @@ import { SpeedTool } from "./tools/SpeedTool";
 import { TraceTool } from "./tools/TraceTool";
 import { WhoisTool } from "./tools/WhoisTool";
 
-type ToolId = "myip" | "ipconfig" | "ping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "speed";
+type ToolId = "myip" | "ipconfig" | "ping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "lanscan" | "netmon" | "speed";
 
 const icon = (d: string) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -30,6 +32,8 @@ const TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () 
   { id: "dns", label: "DNS (dig)", hint: "records, resolvers", icon: icon("M4 7h16M4 12h16M4 17h10"), el: () => <DnsTool /> },
   { id: "whois", label: "Whois", hint: "domain, IP, ASN", icon: icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4"), el: () => <WhoisTool /> },
   { id: "portscan", label: "Port scan", hint: "nmap-style TCP scan", icon: icon("M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"), el: () => <PortScanTool /> },
+  { id: "lanscan", label: "LAN scan", hint: "devices on LAN (ARP)", icon: icon("M10 3h4v4h-4z M3 17h4v4H3z M17 17h4v4h-4z M12 7v5 M5 17v-5h14v5"), el: () => <LanScanTool /> },
+  { id: "netmon", label: "Net monitor", hint: "apps using the network", icon: icon("M3 20h18 M6 16v-4 M10 16V8 M14 16v-6 M18 16V5"), el: () => <NetMonTool /> },
   { id: "speed", label: "Speed test", hint: "down / up / ping", icon: icon("M12 14l4-6 M4.9 19a9 9 0 1 1 14.2 0"), el: () => <SpeedTool /> },
 ];
 
@@ -66,6 +70,32 @@ export default function App() {
     return () => clearTimeout(t);
   }, [active]);
 
+  /** Open a tool and run it on `query` (or press its main button when there is none). */
+  const runIn = (id: ToolId, query: string) => {
+    select(id);
+    setTimeout(() => {
+      const sec = document.querySelector(`section[data-tool="${id}"]`);
+      const el = sec?.querySelector<HTMLInputElement>("input[data-main]");
+      if (el && query) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, query);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        setTimeout(() => el.form?.requestSubmit(), 100);
+      } else sec?.querySelector<HTMLButtonElement>(".btn.primary")?.click();
+      el?.blur();
+    }, 300);
+  };
+
+  // Other tools ask to open one (e.g. Net monitor → Whois for an IP).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { tool, query } = (e as CustomEvent<{ tool: ToolId; query: string }>).detail;
+      if (TOOLS.some((t) => t.id === tool)) runIn(tool, query);
+    };
+    window.addEventListener("exotools:open", on);
+    return () => window.removeEventListener("exotools:open", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Screenshot build only (VITE_SHOTS=1): walk through the tools on a fixed schedule.
   useEffect(() => {
     if (!import.meta.env.VITE_SHOTS) return;
@@ -74,19 +104,7 @@ export default function App() {
     const timers = plan.map(([id, query]) => {
       const at = t;
       t += plan.find((p) => p[0] === id)![2] * 1000;
-      return setTimeout(() => {
-        select(id);
-        setTimeout(() => {
-          const sec = document.querySelector(`section[data-tool="${id}"]`);
-          const el = sec?.querySelector<HTMLInputElement>("input[data-main]");
-          if (el && query) {
-            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, query);
-            el.dispatchEvent(new Event("input", { bubbles: true }));
-            setTimeout(() => el.form?.requestSubmit(), 100);
-          } else sec?.querySelector<HTMLButtonElement>(".btn.primary")?.click();
-          el?.blur();
-        }, 300);
-      }, at);
+      return setTimeout(() => runIn(id, query), at);
     });
     return () => timers.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps

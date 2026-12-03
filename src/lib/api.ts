@@ -169,6 +169,68 @@ export type ScanEvent =
   | { kind: "progress"; done: number; open: number; closed: number; filtered: number }
   | { kind: "done"; elapsedMs: number; done: number; open: number; closed: number; filtered: number };
 
+export interface LanOpts {
+  network: string;
+  timeoutMs: number;
+  names: boolean;
+}
+export interface LanHost {
+  ip: string;
+  mac?: string | null;
+  vendor?: string | null;
+  randomMac: boolean;
+  hostname?: string | null;
+  rttMs?: number | null;
+  isSelf: boolean;
+  isGateway: boolean;
+}
+export type LanEvent =
+  | { kind: "start"; network: string; interface: string; total: number; method: string; icmp: boolean }
+  | ({ kind: "host" } & LanHost)
+  | { kind: "progress"; done: number; found: number }
+  | { kind: "done"; elapsedMs: number; done: number; found: number; blocked: boolean };
+
+export type NetClass = "inet" | "lan" | "lo";
+export interface NetConn {
+  proto: string;
+  local: string;
+  remote: string;
+  state: string;
+  class: NetClass;
+  rx: number;
+  tx: number;
+  dRx: number;
+  dTx: number;
+}
+export interface NetApp {
+  key: string;
+  name: string;
+  path?: string | null;
+  procs: string[];
+  pids: number[];
+  /** Bytes during the tick, [rx, tx]. */
+  inet: [number, number];
+  lan: [number, number];
+  lo: [number, number];
+  conns: NetConn[];
+}
+export type NetMonEvent =
+  | { kind: "start"; source: string }
+  | { kind: "tick"; t: number; dtMs: number; apps: NetApp[] }
+  | { kind: "error"; message: string };
+
+export interface Signing {
+  kind: "apple" | "appstore" | "devid" | "development" | "unknown" | "adhoc" | "unsigned" | "invalid";
+  publisher: string;
+  authority: string[];
+  teamId?: string | null;
+  identifier?: string | null;
+  notarized: boolean;
+  hardenedRuntime: boolean;
+  timestamp?: string | null;
+  error?: string | null;
+}
+
 let nextJob = 1;
 
 /** A cancellable streaming job. */
@@ -197,6 +259,10 @@ export const api = {
   speedtest: (on: (e: SpeedEvent) => void) => stream("speedtest", {}, on),
   ipConfig: () => invoke<IpConfig>("ip_config"),
   portScan: (opts: ScanOpts, on: (e: ScanEvent) => void) => stream("port_scan", { opts }, on),
+  lanScan: (opts: LanOpts, on: (e: LanEvent) => void) => stream("lan_scan", { opts }, on),
+  appSigning: (paths: string[]) => invoke<Record<string, Signing>>("app_signing", { paths }),
+  geoBatch: (ips: string[]) => invoke<Record<string, Geo>>("geo_batch", { ips }),
+  netMonitor: (intervalMs: number, on: (e: NetMonEvent) => void) => stream("net_monitor", { intervalMs }, on),
 };
 
 export function errText(e: unknown): string {
@@ -242,4 +308,9 @@ export function cleanHost(input: string): string {
     .replace(/\.$/, "")
     .toLowerCase()
     .replace(/^as(\d+)$/, "AS$1");
+}
+
+/** Switch to another tool and run it on `query` (handled by App). */
+export function openTool(tool: string, query: string) {
+  window.dispatchEvent(new CustomEvent("exotools:open", { detail: { tool, query } }));
 }

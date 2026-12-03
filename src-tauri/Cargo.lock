@@ -1051,18 +1051,21 @@ dependencies = [
 
 [[package]]
 name = "exotools"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "bytes",
+ "flate2",
  "futures-util",
  "gethostname",
  "hickory-resolver",
  "if-addrs",
+ "libc",
  "netdev",
  "reqwest",
  "serde",
  "serde_json",
+ "socket2 0.6.5",
  "surge-ping",
  "tauri",
  "tauri-build",
@@ -1070,6 +1073,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tokio",
  "trippy-core",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

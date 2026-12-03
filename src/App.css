@@ -862,3 +862,297 @@ input.num {
   background: var(--muted);
   color: var(--panel);
 }
+
+/* LAN scan */
+.nowrap {
+  white-space: nowrap;
+}
+td .pill {
+  margin-left: 8px;
+  font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
+  font-size: 11px;
+}
+.statusline .filter {
+  width: 160px;
+  padding: 4px 8px;
+}
+.ellip.vendor {
+  max-width: 240px;
+  font-size: 12px;
+}
+
+/* Net monitor */
+.seg {
+  display: flex;
+  gap: 2px;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+}
+.seg .tab {
+  padding: 4px 10px;
+}
+.chart.traffic {
+  height: 160px;
+  cursor: crosshair;
+}
+.area.dl {
+  fill: color-mix(in srgb, var(--accent) 18%, transparent);
+  stroke: none;
+}
+.chart .cursor {
+  stroke: var(--muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 3 3;
+}
+.chart-tip {
+  position: absolute;
+  top: 16px;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin-top: 2px;
+}
+.app-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  flex: none;
+}
+.app-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.app-name {
+  max-width: 260px;
+}
+.where {
+  display: inline-flex;
+  gap: 4px;
+}
+.cls {
+  font-size: 11px;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-weight: 600;
+}
+.cls.inet {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.cls.lan {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 14%, transparent);
+}
+.cls.lo {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.table th.sorted {
+  color: var(--text);
+}
+.table tr.clickable {
+  cursor: pointer;
+}
+.table tr.selected td {
+  background: var(--accent-soft);
+}
+.pad-x {
+  padding: 10px 12px 0;
+}
+.small-text {
+  font-size: 12px;
+  font-weight: 400;
+  margin-left: auto;
+  max-width: 60%;
+}
+.sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  font-size: 12.5px;
+}
+.sign svg {
+  flex: none;
+}
+.sign.apple svg {
+  color: var(--accent);
+}
+.sign.ok svg {
+  color: var(--good);
+}
+.sign.bad svg {
+  color: var(--bad);
+}
+.sign-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  font-size: 12.5px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.sign-info .sign {
+  font-weight: 600;
+  max-width: none;
+}
+.chain {
+  font-size: 11.5px;
+}
+.owner-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.owner {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.owner-org {
+  max-width: 220px;
+}
+.owner-sub {
+  font-size: 11px;
+}
+.sign.warn svg {
+  color: var(--warn);
+}
+.table tr.idle td {
+  opacity: 0.55;
+}
+.table tr.open td {
+  border-bottom-color: transparent;
+}
+.caret {
+  width: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+}
+.table tr.sub-row > td {
+  padding: 0 10px 12px 36px;
+  background: var(--row-hover);
+}
+.table tr.sub-row:hover {
+  background: transparent;
+}
+.sub-info {
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  padding: 8px 0 4px;
+  min-width: 0;
+}
+.sub-row .sign-info {
+  padding: 4px 0 8px;
+}
+.table.conns {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+.table.conns td,
+.table.conns th {
+  padding: 5px 8px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+/* Fixed-size chart card: selecting an app must not move anything below it. */
+.chart-card {
+  height: 236px;
+  flex: none;
+  overflow: hidden;
+}
+.chart-card .card-title {
+  height: 26px;
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.chart-card .card-title .btn.small {
+  padding-top: 1px;
+  padding-bottom: 1px;
+  line-height: 18px;
+}
+.chart-card .chart-box {
+  height: 176px;
+}
+.chart-card .chart.traffic {
+  height: 158px;
+}
+/* Net monitor tables: fixed layout so live updates never shift columns. */
+.table.apps,
+.table.conns {
+  table-layout: fixed;
+  width: 100%;
+}
+.table.apps > tbody > tr:not(.sub-row) > td,
+.table.apps > thead th,
+.table.conns td,
+.table.conns th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table.apps .app-cell {
+  display: flex;
+  min-width: 0;
+}
+.table.apps .app-name {
+  max-width: none;
+  min-width: 0;
+}
+.table.apps .sign {
+  max-width: 100%;
+  min-width: 0;
+}
+.table.conns .owner-cell {
+  display: flex;
+  min-width: 0;
+}
+.table.conns .owner {
+  min-width: 0;
+  overflow: hidden;
+}
+.table.conns .owner-cell .btn {
+  flex: none;
+}

@@ -1,7 +1,9 @@
 mod dns;
 mod geo;
 mod ipconfig;
+mod lanscan;
 mod myip;
+mod netmon;
 mod ping;
 mod portscan;
 mod speedtest;
@@ -137,6 +139,7 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(Jobs::default())
         .manage(geo::GeoCache::default())
+        .manage(netmon::SigningCache::default())
         .invoke_handler(tauri::generate_handler![
             cancel_job,
             myip::my_ip,
@@ -148,6 +151,10 @@ pub fn run() {
             geo::geo_lookup,
             ipconfig::ip_config,
             portscan::port_scan,
+            lanscan::lan_scan,
+            netmon::net_monitor,
+            netmon::app_signing,
+            netmon::geo_batch,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ExoTools");

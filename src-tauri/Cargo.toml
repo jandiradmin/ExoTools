@@ -1,6 +1,6 @@
 [package]
 name = "exotools"
-version = "0.1.0"
+version = "0.2.0"
 description = "Exo Network Tools"
 authors = ["Yan Hordashevskyy"]
 edition = "2024"
@@ -34,6 +34,14 @@ bytes = "1.12.1"
 tauri-plugin-window-state = "2.5.0"
 netdev = "0.47.0"
 gethostname = "1.1.0"
+flate2 = "1"
+socket2 = "0.6"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
