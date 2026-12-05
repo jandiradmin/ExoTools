@@ -1344,3 +1344,35 @@ tr:hover .copy-ico,
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* LAN scan: per-device quick actions */
+.row-acts {
+  display: inline-flex;
+  gap: 4px;
+}
+.row-acts button {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.row-acts button:hover,
+.row-acts button:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+@media (max-width: 700px) {
+  .row-acts {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .row-acts button {
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+}

@@ -1,5 +1,5 @@
 import { InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { addrKind, copy, HIDDEN_ON_IOS, IOS, isLocalAddr, openTool } from "./api";
+import { addrKind, copy, HIDDEN_ON_IOS, IOS, isLocalAddr, openInBrowser, openTool } from "./api";
 
 export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
   return (
@@ -111,10 +111,12 @@ export function CopyButton({ text, label = "Copy" }: { text: () => string; label
 
 /** Tools an address can be sent to, by kind of address. */
 function actionsFor(v: string): { tool: string; label: string }[] {
+  // "web" is not a tool: it opens http://<address>/ in the default browser.
   const k = addrKind(v);
   if (!k) return [];
   const local = isLocalAddr(v);
   const all: { tool: string; label: string; when: boolean }[] = [
+    { tool: "web", label: "Open in browser", when: k !== "asn" },
     { tool: "ping", label: "Ping", when: k !== "asn" },
     { tool: "traceroute", label: "Traceroute", when: k !== "asn" },
     { tool: "mtr", label: "MTR", when: k !== "asn" },
@@ -188,7 +190,8 @@ function ActionMenu({ value }: { value: string }) {
               onClick={(e) => {
                 e.stopPropagation();
                 setAt(null);
-                openTool(a.tool, value);
+                if (a.tool === "web") openInBrowser(value).catch(() => {});
+                else openTool(a.tool, value);
               }}
             >
               {a.label}

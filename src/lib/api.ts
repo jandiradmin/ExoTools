@@ -314,6 +314,13 @@ export function cleanHost(input: string): string {
 }
 
 /** Switch to another tool and run it on `query` (handled by App). */
+/** Open a device's web page (router, printer, camera…) in the default browser. */
+export async function openInBrowser(addr: string) {
+  const host = addr.includes(":") && !addr.startsWith("[") ? `[${addr}]` : addr;
+  const { openUrl } = await import("@tauri-apps/plugin-opener");
+  await openUrl(`http://${host}/`);
+}
+
 export function openTool(tool: string, query: string) {
   window.dispatchEvent(new CustomEvent("exotools:open", { detail: { tool, query } }));
 }

@@ -1,5 +1,5 @@
 import { FormEvent, useRef, useState } from "react";
-import { api, errText, IOS, Job, LanEvent, LanHost } from "../lib/api";
+import { api, errText, IOS, Job, LanEvent, LanHost, openTool, openInBrowser } from "../lib/api";
 import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
 
 const ipNum = (ip: string) => ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
@@ -171,6 +171,7 @@ export function LanScanTool() {
               <th>Name</th>
               <th>MAC address · vendor</th>
               <th className="r">Ping</th>
+              <th className="r">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -206,11 +207,29 @@ export function LanScanTool() {
                 <td className="r mono nowrap">
                   {h.isSelf ? <span className="muted">—</span> : h.rttMs != null ? `${h.rttMs.toFixed(1)} ms` : <span className="muted" title="Answers ARP but not ping">no reply</span>}
                 </td>
+                <td className="r nowrap">
+                  <div className="row-acts">
+                    <button type="button" title={`Open http://${h.ip} in the browser`} onClick={() => openInBrowser(h.ip)}>
+                      Web
+                    </button>
+                    <button type="button" title={`Ping ${h.ip}`} onClick={() => openTool("ping", h.ip)}>
+                      Ping
+                    </button>
+                    {IOS ? null : (
+                      <button type="button" title={`Traceroute to ${h.ip}`} onClick={() => openTool("traceroute", h.ip)}>
+                        Trace
+                      </button>
+                    )}
+                    <button type="button" title={`Scan TCP ports on ${h.ip}`} onClick={() => openTool("portscan", h.ip)}>
+                      Ports
+                    </button>
+                  </div>
+                </td>
               </tr>
             ))}
             {list.length === 0 ? (
               <tr>
-                <td colSpan={4} className="empty">
+                <td colSpan={5} className="empty">
                   {running
                     ? "Scanning… devices appear here as they answer."
                     : q && all.length
