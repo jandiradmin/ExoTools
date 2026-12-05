@@ -21,7 +21,7 @@ const icon = (d: string) => (
   </svg>
 );
 
-const TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () => ReactNode }[] = [
+const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () => ReactNode }[] = [
   { id: "myip", label: "My IP", hint: "public IP, geo, interfaces", icon: icon("M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z M12 10.5a2 2 0 1 0 0-.01"), el: () => <MyIpTool /> },
   { id: "ipconfig", label: "IP Config", hint: "interfaces, gateway, DNS", icon: icon("M3 6h18v10H3z M8 20h8 M12 16v4"), el: () => <IpConfigTool /> },
   { id: "ping", label: "Ping", hint: "ICMP / TCP", icon: icon("M3 12h4l3-8 4 16 3-8h4"), el: () => <PingTool /> },
@@ -37,6 +37,10 @@ const TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () 
   { id: "speed", label: "Speed test", hint: "down / up / ping", icon: icon("M12 14l4-6 M4.9 19a9 9 0 1 1 14.2 0"), el: () => <SpeedTool /> },
 ];
 
+/** iPhone/iPad: no traceroute engine yet (needs raw sockets) and no per-app traffic monitor (macOS only). */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const TOOLS = IOS ? ALL_TOOLS.filter((t) => !["traceroute", "mtr", "geomtr", "netmon"].includes(t.id)) : ALL_TOOLS;
+
 const savedTool: ToolId = (() => {
   try {
     const t = localStorage.getItem("exotools.tool") as ToolId | null;
@@ -50,7 +54,10 @@ export default function App() {
   const [active, setActive] = useState<ToolId>(savedTool);
   // Tools stay mounted after the first visit so running jobs and results survive tab switches.
   const [visited, setVisited] = useState<Set<ToolId>>(new Set([savedTool]));
+  // Phones: the tool list is a screen of its own, opened from the top bar.
+  const [menu, setMenu] = useState(false);
   const select = (id: ToolId) => {
+    setMenu(false);
     setActive(id);
     setVisited((v) => new Set(v).add(id));
     try {
@@ -111,7 +118,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app">
+    <div className={"app" + (menu ? " menu-open" : "")}>
       <nav className="sidebar">
         <div className="brand">
           <img className="logo" src={logo} alt="" width={40} height={40} />
@@ -129,9 +136,18 @@ export default function App() {
             </span>
           </button>
         ))}
-        <div className="sidebar-foot">v0.1.0</div>
+        <div className="sidebar-foot">v{__APP_VERSION__}</div>
       </nav>
       <main className="content">
+        <header className="mobile-bar">
+          <button type="button" className="mobile-menu" onClick={() => setMenu(true)} aria-label="All tools">
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+              <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </button>
+          <span className="mobile-title">{TOOLS.find((t) => t.id === active)?.label}</span>
+          <img className="logo" src={logo} alt="" width={28} height={28} />
+        </header>
         {TOOLS.filter((t) => visited.has(t.id)).map((t) => (
           <section key={t.id} data-tool={t.id} hidden={t.id !== active} className="panel">
             {!["myip", "speed", "ipconfig"].includes(t.id) ? <h1>{t.label}</h1> : null}

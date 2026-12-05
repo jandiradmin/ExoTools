@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Only standard HTTPS/TLS: exempt from export-compliance questions in App Store Connect. -->
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>ExoTools scans your local network to list devices (LAN scan) and pings and port-scans hosts on it.</string>
+</dict>
+</plist>

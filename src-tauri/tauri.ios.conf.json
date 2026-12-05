@@ -1,0 +1,9 @@
+{
+  "identifier": "top.exokey.exotools",
+  "bundle": {
+    "iOS": {
+      "developmentTeam": "RU5B5M38AJ",
+      "minimumSystemVersion": "15.0"
+    }
+  }
+}

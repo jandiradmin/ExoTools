@@ -1197,3 +1197,79 @@ tr:hover .copy-ico,
 .copy-ico.done {
   color: var(--good);
 }
+
+/* Phones (iOS): one screen at a time — the tool list, or a tool with a top bar. */
+.mobile-bar {
+  display: none;
+}
+@media (max-width: 700px) {
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  .sidebar {
+    display: none;
+  }
+  .app.menu-open .sidebar {
+    display: flex;
+    flex: 1;
+    border-right: 0;
+    padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  }
+  .app.menu-open .content {
+    display: none;
+  }
+  .nav {
+    padding: 12px;
+  }
+  .nav-label {
+    font-size: 16px;
+  }
+  .nav-hint {
+    font-size: 12px;
+  }
+  .content {
+    flex: 1;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding: calc(env(safe-area-inset-top) + 6px) 12px 8px;
+    background: var(--sidebar);
+    border-bottom: 1px solid var(--border);
+  }
+  .mobile-menu {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-left: -6px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  .mobile-title {
+    flex: 1;
+    font-weight: 700;
+    font-size: 17px;
+  }
+  .panel {
+    padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px);
+  }
+  .panel > h1,
+  .panel > .tool > .toolbar > h2 {
+    display: none;
+  }
+  /* Touch: copy icons are always visible (there is no hover). */
+  .copy-ico {
+    opacity: 0.6;
+  }
+}

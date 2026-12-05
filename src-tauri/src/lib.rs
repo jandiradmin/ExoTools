@@ -7,6 +7,8 @@ mod netmon;
 mod ping;
 mod portscan;
 mod speedtest;
+// iOS: traceroute/MTR need a new engine (trippy uses raw sockets); a stub answers for now.
+#[cfg_attr(target_os = "ios", path = "trace_ios.rs")]
 mod trace;
 mod whois;
 #[cfg(test)]
@@ -133,10 +135,11 @@ mod clean_tests {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
-        // Restores window position and size from the previous session.
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    // Restores window position and size from the previous session.
+    #[cfg(not(target_os = "ios"))]
+    let builder = builder.plugin(tauri_plugin_window_state::Builder::default().build());
+    builder
         .manage(Jobs::default())
         .manage(geo::GeoCache::default())
         .manage(netmon::SigningCache::default())
