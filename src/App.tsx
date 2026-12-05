@@ -1,3 +1,4 @@
+import { IOS, HIDDEN_ON_IOS } from "./lib/api";
 import { ReactNode, useEffect, useState } from "react";
 import "./App.css";
 import logo from "./assets/logo.svg";
@@ -37,9 +38,7 @@ const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el:
   { id: "speed", label: "Speed test", hint: "down / up / ping", icon: icon("M12 14l4-6 M4.9 19a9 9 0 1 1 14.2 0"), el: () => <SpeedTool /> },
 ];
 
-/** iPhone/iPad: no traceroute engine yet (needs raw sockets) and no per-app traffic monitor (macOS only). */
-const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-const TOOLS = IOS ? ALL_TOOLS.filter((t) => !["traceroute", "mtr", "geomtr", "netmon"].includes(t.id)) : ALL_TOOLS;
+const TOOLS = IOS ? ALL_TOOLS.filter((t) => !HIDDEN_ON_IOS.includes(t.id)) : ALL_TOOLS;
 
 const savedTool: ToolId = (() => {
   try {

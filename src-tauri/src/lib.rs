@@ -1,6 +1,7 @@
 mod dns;
 mod geo;
 mod ipconfig;
+mod lanid;
 mod lanscan;
 mod myip;
 mod netmon;

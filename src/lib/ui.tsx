@@ -1,5 +1,5 @@
 import { InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { copy } from "./api";
+import { addrKind, copy, HIDDEN_ON_IOS, IOS, isLocalAddr, openTool } from "./api";
 
 export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
   return (
@@ -109,13 +109,108 @@ export function CopyButton({ text, label = "Copy" }: { text: () => string; label
   );
 }
 
-/** A value with a small copy icon next to it (shown on hover): one click puts `value` on the clipboard. */
+/** Tools an address can be sent to, by kind of address. */
+function actionsFor(v: string): { tool: string; label: string }[] {
+  const k = addrKind(v);
+  if (!k) return [];
+  const local = isLocalAddr(v);
+  const all: { tool: string; label: string; when: boolean }[] = [
+    { tool: "ping", label: "Ping", when: k !== "asn" },
+    { tool: "traceroute", label: "Traceroute", when: k !== "asn" },
+    { tool: "mtr", label: "MTR", when: k !== "asn" },
+    { tool: "geomtr", label: "Geo MTR", when: k !== "asn" && !local },
+    { tool: "portscan", label: "Port scan", when: k !== "asn" },
+    { tool: "nslookup", label: k === "host" ? "NSLookup (addresses)" : "NSLookup (name)", when: k !== "asn" },
+    { tool: "dns", label: "DNS records", when: k === "host" && !local },
+    { tool: "whois", label: "Whois", when: !local },
+    { tool: "myip", label: "Geolocate", when: k !== "asn" && !local },
+  ];
+  return all.filter((a) => a.when && !(IOS && HIDDEN_ON_IOS.includes(a.tool)));
+}
+
+/** "Open in…" menu: send an address to another tool and run it there. */
+function ActionMenu({ value }: { value: string }) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const items = actionsFor(value);
+  useEffect(() => {
+    if (!at) return;
+    const close = (e: Event) => {
+      if (e.type === "keydown" && (e as globalThis.KeyboardEvent).key !== "Escape") return;
+      if (e.type === "mousedown" && (e.target as HTMLElement).closest(".act-menu")) return;
+      setAt(null);
+    };
+    window.addEventListener("mousedown", close, true);
+    window.addEventListener("keydown", close, true);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("mousedown", close, true);
+      window.removeEventListener("keydown", close, true);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [at]);
+  if (!items.length) return null;
+  return (
+    <>
+      <button
+        ref={btn}
+        type="button"
+        className={"copy-ico act-ico" + (at ? " open" : "")}
+        title={`Open ${value} in another tool`}
+        aria-label={`Open ${value} in another tool`}
+        aria-haspopup="menu"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (at) return setAt(null);
+          const r = btn.current!.getBoundingClientRect();
+          const w = 190;
+          const h = items.length * 34 + 40;
+          setAt({
+            x: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)),
+            y: r.bottom + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4,
+          });
+        }}
+      >
+        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <path d="M9 3h4v4M13 3L7 9M11 9.5V12.5A1.5 1.5 0 0 1 9.5 14h-6A1.5 1.5 0 0 1 2 12.5v-6A1.5 1.5 0 0 1 3.5 5H6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {at ? (
+        <div className="act-menu" role="menu" style={{ left: at.x, top: at.y }}>
+          <div className="act-head mono">{value}</div>
+          {items.map((a) => (
+            <button
+              key={a.tool}
+              type="button"
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation();
+                setAt(null);
+                openTool(a.tool, value);
+              }}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A value with small icons next to it (shown on hover): copy it to the clipboard, and — for IPs,
+ * host names and ASNs — open it in another tool (Ping, Port scan, Whois…).
+ */
 export function Copyable({ value, children, className }: { value?: string | null; children?: ReactNode; className?: string }) {
   const [done, setDone] = useState(false);
   if (!value) return <>{children ?? null}</>;
   return (
     <span className={"copyable" + (className ? " " + className : "")}>
       {children ?? value}
+      <ActionMenu value={value} />
       <button
         type="button"
         className={"copy-ico" + (done ? " done" : "")}

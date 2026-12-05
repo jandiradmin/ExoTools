@@ -47,6 +47,12 @@ pub struct Host {
     /// Locally administered MAC: phones and laptops use random "private" addresses per network.
     pub random_mac: bool,
     pub hostname: Option<String>,
+    /// What the device calls itself (AirPlay / Chromecast / UPnP / printer name).
+    pub friendly: Option<String>,
+    /// Model or manufacturer reported by the device (Bonjour, UPnP).
+    pub model: Option<String>,
+    /// What it offers: "AirPlay", "Printer", "File sharing"…
+    pub services: Vec<String>,
     pub rtt_ms: Option<f64>,
     pub is_self: bool,
     pub is_gateway: bool,
@@ -308,7 +314,13 @@ fn parse_rt_dump(buf: &[u8]) -> Vec<(Ipv4Addr, [u8; 6])> {
     out
 }
 
-#[cfg(all(not(windows), not(target_os = "macos")))]
+/// iOS gives apps no access to the ARP table: devices are found by ping, TCP and their own answers.
+#[cfg(target_os = "ios")]
+async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
+    Vec::new()
+}
+
+#[cfg(all(not(windows), not(target_os = "macos"), not(target_os = "ios")))]
 async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
     match tokio::process::Command::new("/usr/sbin/arp").arg("-an").output().await {
         Ok(o) => parse_arp_table(&String::from_utf8_lossy(&o.stdout)),
@@ -357,6 +369,31 @@ fn system_name(ip: Ipv4Addr) -> Option<String> {
     };
     let name = name.trim_end_matches('.').to_string();
     (!name.is_empty() && name.parse::<IpAddr>().is_err()).then_some(name)
+}
+
+/// Ports that phones, computers, TVs, printers and routers commonly listen on (62078: every
+/// iPhone/iPad; 7000: AirPlay; 8008/8009: Chromecast; 9100: printers). A connection that is
+/// accepted or refused means the host is up; returns the time it took.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+async fn tcp_alive(ip: Ipv4Addr, timeout: Duration) -> Option<f64> {
+    const PORTS: [u16; 12] = [62078, 80, 443, 22, 445, 7000, 8008, 8009, 9100, 554, 5000, 8080];
+    let t0 = Instant::now();
+    let tries = PORTS.iter().map(|&p| {
+        Box::pin(async move {
+            match tokio::time::timeout(timeout, tokio::net::TcpStream::connect((ip, p))).await {
+                Ok(Ok(_)) => Some(()),
+                Ok(Err(e)) if e.kind() == std::io::ErrorKind::ConnectionRefused => Some(()),
+                _ => None,
+            }
+        })
+    });
+    let mut set: futures_util::stream::FuturesUnordered<_> = tries.collect();
+    while let Some(r) = set.next().await {
+        if r.is_some() {
+            return Some(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+    }
+    None
 }
 
 // ---------------------------------------------------------------- scan
@@ -421,7 +458,13 @@ pub async fn scan(
         network: format!("{net}/{prefix}"),
         interface: local.iface.clone(),
         total,
-        method: if cfg!(windows) { "ARP (SendARP)".into() } else { "ARP table + UDP sweep".into() },
+        method: if cfg!(windows) {
+            "ARP (SendARP) · Bonjour, UPnP, NetBIOS".into()
+        } else if cfg!(target_os = "ios") {
+            "ping + TCP sweep · Bonjour, UPnP, NetBIOS".into()
+        } else {
+            "ARP table + UDP sweep · Bonjour, UPnP, NetBIOS".into()
+        },
         icmp: icmp.is_some(),
     });
     let st = Arc::new(State { hosts: Mutex::new(HashMap::new()), emit: Box::new(emit) });
@@ -463,18 +506,35 @@ pub async fn scan(
             let sem = sem.clone();
             tasks.lock().unwrap().push(tokio::spawn(async move {
                 let _permit = sem.acquire().await;
-                let r = tokio::time::timeout(
-                    Duration::from_secs(5),
-                    tokio::task::spawn_blocking(move || system_name(ip)),
-                )
-                .await;
-                if let Ok(Ok(Some(name))) = r {
-                    st.update(ip, |h| {
-                        if h.hostname.is_none() {
-                            h.hostname = Some(name)
+                let (r, id) = tokio::join!(
+                    tokio::time::timeout(Duration::from_secs(5), tokio::task::spawn_blocking(move || system_name(ip))),
+                    crate::lanid::identify(ip),
+                );
+                let sys = match r {
+                    Ok(Ok(n)) => n,
+                    _ => None,
+                };
+                st.update(ip, |h| {
+                    if h.hostname.is_none() {
+                        h.hostname = sys.or(id.hostname);
+                    }
+                    if h.mac.is_none() {
+                        if let Some(m) = id.mac {
+                            fill_mac(h, m);
                         }
-                    });
-                }
+                    }
+                    if h.friendly.is_none() {
+                        h.friendly = id.friendly.filter(|f| Some(f) != h.hostname.as_ref());
+                    }
+                    if h.model.is_none() {
+                        h.model = id.model;
+                    }
+                    for s in id.services {
+                        if !h.services.contains(&s) {
+                            h.services.push(s);
+                        }
+                    }
+                });
             }));
         }
     };
@@ -554,7 +614,9 @@ pub async fn scan(
                 let (mac, rtt) = tokio::join!(arp_request(ip), ping);
                 #[cfg(not(windows))]
                 let (mac, rtt): (Option<[u8; 6]>, _) = (None, ping.await);
-                (ip, mac, rtt)
+                // No ARP table on iOS: a device that ignores ping still answers (or refuses) TCP.
+                let tcp = if cfg!(target_os = "ios") && rtt.is_none() { tcp_alive(ip, timeout).await } else { None };
+                (ip, mac, rtt.or(tcp))
             }
         })
         .buffer_unordered(if cfg!(windows) { 128 } else { 256 });

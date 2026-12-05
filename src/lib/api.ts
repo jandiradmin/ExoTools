@@ -180,6 +180,9 @@ export interface LanHost {
   vendor?: string | null;
   randomMac: boolean;
   hostname?: string | null;
+  friendly?: string | null;
+  model?: string | null;
+  services: string[];
   rttMs?: number | null;
   isSelf: boolean;
   isGateway: boolean;
@@ -313,4 +316,30 @@ export function cleanHost(input: string): string {
 /** Switch to another tool and run it on `query` (handled by App). */
 export function openTool(tool: string, query: string) {
   window.dispatchEvent(new CustomEvent("exotools:open", { detail: { tool, query } }));
+}
+
+/** iPhone/iPad: no traceroute engine yet (needs raw sockets) and no per-app traffic monitor (macOS only). */
+export const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+export const HIDDEN_ON_IOS = ["traceroute", "mtr", "geomtr", "netmon"];
+
+export type AddrKind = "ip4" | "ip6" | "host" | "asn";
+/** What kind of address a string is, for the "open in another tool" menu (MACs and other text: null). */
+export function addrKind(v: string): AddrKind | null {
+  const s = v.trim();
+  if (/^(\d{1,3}\.){3}\d{1,3}$/.test(s)) return "ip4";
+  if (s.includes(":") && /^[0-9a-f:.]+(%\w+)?$/i.test(s) && !/^([0-9a-f]{1,2}[:-]){5}[0-9a-f]{1,2}$/i.test(s)) return "ip6";
+  if (/^as\d+$/i.test(s)) return "asn";
+  if (/^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}\.?$/i.test(s)) return "host";
+  return null;
+}
+/** Private / local addresses: no point in whois or geolocation. */
+export function isLocalAddr(v: string): boolean {
+  const s = v.trim().toLowerCase();
+  return (
+    /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(s) ||
+    /^(fe80|fc|fd|::1$)/.test(s) ||
+    s.endsWith(".local") ||
+    s.endsWith(".lan") ||
+    s.endsWith(".home")
+  );
 }

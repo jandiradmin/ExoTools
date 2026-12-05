@@ -1,5 +1,5 @@
 import { FormEvent, useRef, useState } from "react";
-import { api, errText, Job, LanEvent, LanHost } from "../lib/api";
+import { api, errText, IOS, Job, LanEvent, LanHost } from "../lib/api";
 import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
 
 const ipNum = (ip: string) => ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
@@ -12,6 +12,9 @@ function merge(a: LanHost | undefined, b: LanHost): LanHost {
     vendor: b.vendor ?? a.vendor,
     randomMac: b.mac ? b.randomMac : a.randomMac,
     hostname: b.hostname ?? a.hostname,
+    friendly: b.friendly ?? a.friendly,
+    model: b.model ?? a.model,
+    services: b.services?.length ? b.services : a.services,
     rttMs: b.rttMs ?? a.rttMs,
     isSelf: a.isSelf || b.isSelf,
     isGateway: a.isGateway || b.isGateway,
@@ -74,7 +77,7 @@ export function LanScanTool() {
   const all = Object.values(hosts).sort((a, b) => ipNum(a.ip) - ipNum(b.ip));
   const q = filter.trim().toLowerCase();
   const list = q
-    ? all.filter((h) => [h.ip, h.mac, h.vendor, h.hostname].some((v) => v?.toLowerCase().includes(q)))
+    ? all.filter((h) => [h.ip, h.mac, h.vendor, h.hostname, h.friendly, h.model, ...(h.services ?? [])].some((v) => v?.toLowerCase().includes(q)))
     : all;
   const pct = total ? Math.round((100 * done) / total) : 0;
   const vendorText = (h: LanHost) => h.vendor ?? (h.randomMac ? "private (random) MAC" : "");
@@ -86,7 +89,7 @@ export function LanScanTool() {
       "IP               MAC                VENDOR                          NAME",
       ...all.map(
         (h) =>
-          `${h.ip.padEnd(16)} ${(h.mac ?? "—").padEnd(18)} ${vendorText(h).slice(0, 30).padEnd(31)} ${h.hostname ?? ""}${
+          `${h.ip.padEnd(16)} ${(h.mac ?? "—").padEnd(18)} ${vendorText(h).slice(0, 30).padEnd(31)} ${[h.hostname, h.friendly, h.model].filter(Boolean).join(" · ")}${
             h.isSelf ? " (this computer)" : h.isGateway ? " (router)" : ""
           }`,
       ),
@@ -147,7 +150,11 @@ export function LanScanTool() {
             </span>
           </span>
         ) : (
-          <span className="muted">Finds every device on your local network by ARP — like arp-scan. No admin rights needed.</span>
+          <span className="muted">
+            {IOS
+              ? "Finds the devices on your Wi-Fi network and asks each one who it is (Bonjour, UPnP, NetBIOS) — like Fing."
+              : "Finds every device on your local network by ARP and asks each one who it is (Bonjour, UPnP, NetBIOS). No admin rights needed."}
+          </span>
         )}
         <span className="spacer" />
         {all.length > 5 ? (
@@ -174,7 +181,20 @@ export function LanScanTool() {
                   {h.isSelf ? <span className="pill">this computer</span> : null}
                   {h.isGateway ? <span className="pill">router</span> : null}
                 </td>
-                <td>{h.hostname ? <Copyable value={h.hostname} /> : <span className="muted">—</span>}</td>
+                <td>
+                  {h.hostname ? <Copyable value={h.hostname} /> : h.friendly ? null : <span className="muted">—</span>}
+                  {h.friendly ? <div className={h.hostname ? "muted" : ""}>{h.friendly}</div> : null}
+                  {h.model ? <div className="muted small-text">{h.model}</div> : null}
+                  {h.services?.length ? (
+                    <div className="svc-row">
+                      {h.services.map((s) => (
+                        <span key={s} className="svc">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </td>
                 <td>
                   <div className="mono nowrap">{h.mac ? <Copyable value={h.mac} /> : <span className="muted">—</span>}</div>
                   {h.mac ? (

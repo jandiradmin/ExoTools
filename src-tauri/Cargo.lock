@@ -1058,6 +1058,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "gethostname",
+ "hickory-proto",
  "hickory-resolver",
  "if-addrs",
  "libc",
