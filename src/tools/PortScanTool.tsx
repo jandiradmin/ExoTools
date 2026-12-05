@@ -1,6 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, Job, ScanEvent } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RunButton, Stat, NumInput, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, Stat, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 interface OpenPort {
   port: number;
@@ -146,7 +146,7 @@ export function PortScanTool() {
       <div className="statusline">
         {ip ? (
           <span>
-            → <b className="mono">{ip}</b>
+            → <b className="mono"><Copyable value={ip} /></b>
           </span>
         ) : (
           <span className="muted">TCP connect scan (like nmap -sT). Only scan hosts you own or are allowed to test.</span>

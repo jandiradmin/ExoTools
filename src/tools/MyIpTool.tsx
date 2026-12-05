@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, cleanHost, errText, flag, Geo, MyIp, place } from "../lib/api";
 import { GeoMap, MapPoint } from "../lib/GeoMap";
-import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 function GeoCard({ title, ip, geo }: { title: string; ip?: string | null; geo?: Geo | null }) {
   return (
@@ -22,7 +22,7 @@ function GeoCard({ title, ip, geo }: { title: string; ip?: string | null; geo?: 
           <dt>Org</dt>
           <dd>{geo.org || "—"}</dd>
           <dt>AS</dt>
-          <dd className="mono">{geo.asn || "—"}</dd>
+          <dd className="mono">{geo.asn ? <Copyable value={geo.asn.split(" ")[0]}>{geo.asn}</Copyable> : "—"}</dd>
           <dt>Timezone</dt>
           <dd>{geo.timezone || "—"}</dd>
           {geo.lat != null ? (
@@ -127,7 +127,9 @@ export function MyIpTool() {
               <tr key={n} className={i.loopback ? "muted" : ""}>
                 <td>{i.name}</td>
                 <td>{i.family}</td>
-                <td className="mono">{i.ip}</td>
+                <td className="mono">
+                  <Copyable value={i.ip} />
+                </td>
                 <td className="mono">{i.netmask}</td>
               </tr>
             ))}

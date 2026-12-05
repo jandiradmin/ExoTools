@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, DnsResult, errText } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 interface Answer {
   query: string;
@@ -110,7 +110,7 @@ export function NslookupTool() {
             {a.reverse ? (
               <>
                 <dt>Name</dt>
-                <dd className="mono">{a.names.length ? a.names.join(", ") : <span className="muted">no PTR record</span>}</dd>
+                <dd className="mono">{a.names.length ? a.names.map((x) => <div key={x}><Copyable value={x} /></div>) : <span className="muted">no PTR record</span>}</dd>
               </>
             ) : (
               <>
@@ -119,15 +119,17 @@ export function NslookupTool() {
                     <dt>Aliases</dt>
                     <dd className="mono">
                       {a.aliases.map((x) => (
-                        <div key={x}>{x}</div>
+                        <div key={x}>
+                          <Copyable value={x} />
+                        </div>
                       ))}
                     </dd>
                   </>
                 ) : null}
                 <dt>IPv4</dt>
-                <dd className="mono">{a.v4.length ? a.v4.map((x) => <div key={x}>{x}</div>) : <span className="muted">none</span>}</dd>
+                <dd className="mono">{a.v4.length ? a.v4.map((x) => <div key={x}><Copyable value={x} /></div>) : <span className="muted">none</span>}</dd>
                 <dt>IPv6</dt>
-                <dd className="mono">{a.v6.length ? a.v6.map((x) => <div key={x}>{x}</div>) : <span className="muted">none</span>}</dd>
+                <dd className="mono">{a.v6.length ? a.v6.map((x) => <div key={x}><Copyable value={x} /></div>) : <span className="muted">none</span>}</dd>
               </>
             )}
           </dl>

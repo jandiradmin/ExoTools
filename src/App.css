@@ -1156,3 +1156,44 @@ td .pill {
 .table.conns .owner-cell .btn {
   flex: none;
 }
+
+/* One-click copy next to IPs, MACs, names */
+.copyable {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: baseline;
+}
+.copyable > .ellip {
+  min-width: 0;
+}
+.copy-ico {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s, color 0.12s;
+}
+tr:hover .copy-ico,
+.copyable:hover .copy-ico,
+.copy-ico:focus-visible,
+.copy-ico.done {
+  opacity: 1;
+}
+.copy-ico:hover {
+  background: color-mix(in srgb, var(--accent, #0a84ff) 14%, transparent);
+  color: var(--accent, #0a84ff);
+}
+.copy-ico.done {
+  color: var(--good);
+}

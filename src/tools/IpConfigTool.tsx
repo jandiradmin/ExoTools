@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errText, Iface, IpConfig } from "../lib/api";
-import { CopyButton, ErrorBox } from "../lib/ui";
+import { CopyButton, ErrorBox, Copyable } from "../lib/ui";
 
 function bytes(n?: number | null) {
   if (n == null) return "—";
@@ -35,7 +35,10 @@ function IfaceCard({ i }: { i: Iface }) {
           <div key={a.ip} style={{ display: "contents" }}>
             <dt>IPv4</dt>
             <dd className="mono">
-              {a.ip}/{a.prefix} <span className="muted">mask {a.netmask}</span>
+              <Copyable value={a.ip}>
+                {a.ip}/{a.prefix}
+              </Copyable>{" "}
+              <span className="muted">mask {a.netmask}</span>
             </dd>
           </div>
         ))}
@@ -43,29 +46,50 @@ function IfaceCard({ i }: { i: Iface }) {
           <div key={a.ip} style={{ display: "contents" }}>
             <dt>IPv6</dt>
             <dd className="mono">
-              {a.ip}/{a.prefix}
+              <Copyable value={a.ip}>
+                {a.ip}/{a.prefix}
+              </Copyable>
             </dd>
           </div>
         ))}
         {i.mac ? (
           <>
             <dt>MAC</dt>
-            <dd className="mono">{i.mac}</dd>
+            <dd className="mono">
+              <Copyable value={i.mac} />
+            </dd>
           </>
         ) : null}
         {i.gatewayIp.length ? (
           <>
             <dt>Gateway</dt>
             <dd className="mono">
-              {i.gatewayIp.join(", ")}
-              {i.gatewayMac ? <span className="muted"> ({i.gatewayMac})</span> : null}
+              {i.gatewayIp.map((g, n) => (
+                <span key={g}>
+                  {n ? ", " : ""}
+                  <Copyable value={g} />
+                </span>
+              ))}
+              {i.gatewayMac ? (
+                <span className="muted">
+                  {" "}
+                  (<Copyable value={i.gatewayMac} />)
+                </span>
+              ) : null}
             </dd>
           </>
         ) : null}
         {i.dns.length ? (
           <>
             <dt>DNS</dt>
-            <dd className="mono">{i.dns.join(", ")}</dd>
+            <dd className="mono">
+              {i.dns.map((d, n) => (
+                <span key={d}>
+                  {n ? ", " : ""}
+                  <Copyable value={d} />
+                </span>
+              ))}
+            </dd>
           </>
         ) : null}
         <dt>State</dt>
@@ -156,7 +180,9 @@ export function IpConfigTool() {
         <div className="stats">
           <div className="stat">
             <div className="stat-label">Host name</div>
-            <div className="stat-value small mono">{cfg.hostname}</div>
+            <div className="stat-value small mono">
+              <Copyable value={cfg.hostname} />
+            </div>
           </div>
           <div className="stat">
             <div className="stat-label">Default interface</div>

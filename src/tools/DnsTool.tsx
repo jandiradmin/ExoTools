@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, DnsResult, errText } from "../lib/api";
-import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 const TYPES = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "SRV", "CAA", "PTR", "HTTPS", "DS", "DNSKEY"];
 const ALL = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "CAA"];
@@ -120,10 +120,14 @@ export function DnsTool() {
               <tbody>
                 {r.records.map((x, i) => (
                   <tr key={i}>
-                    <td className="mono">{x.name}</td>
+                    <td className="mono">
+                      <Copyable value={x.name} />
+                    </td>
                     <td className="r mono">{x.ttl}</td>
                     <td>{x.recordType}</td>
-                    <td className="mono wrap">{x.data}</td>
+                    <td className="mono wrap">
+                      <Copyable value={x.data} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

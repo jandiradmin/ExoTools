@@ -1,6 +1,6 @@
 import { Fragment, MouseEvent, useEffect, useRef, useState } from "react";
 import { api, errText, flag, Geo, Job, NetApp, NetClass, NetConn, NetMonEvent, openTool, place, Signing } from "../lib/api";
-import { CopyButton, ErrorBox, Stat } from "../lib/ui";
+import { CopyButton, ErrorBox, Stat, Copyable } from "../lib/ui";
 
 /** Bytes per class in one tick: [rx inet, tx inet, rx lan, tx lan, rx lo, tx lo]. */
 type Vec = number[];
@@ -682,7 +682,9 @@ export function NetMonTool() {
                           <tbody>
                             {withKeys(conns).map(([c, key]) => (
                               <tr key={key}>
-                                <td className="mono" title={c.remote}>{c.remote}</td>
+                                <td className="mono" title={c.remote}>
+                                  <Copyable value={ipOf(c.remote) ? c.remote : null}>{c.remote}</Copyable>
+                                </td>
                                 <td>
                                   {c.class === "inet" ? (
                                     <span className="owner-cell">
@@ -700,7 +702,9 @@ export function NetMonTool() {
                                 </td>
                                 <td className="mono">{c.proto}</td>
                                 <td className="muted">{c.state || "—"}</td>
-                                <td className="mono muted" title={c.local}>{c.local}</td>
+                                <td className="mono muted" title={c.local}>
+                                  <Copyable value={c.local} />
+                                </td>
                                 <td className="r mono">{c.dRx ? rate(c.dRx / sec) : <span className="muted">—</span>}</td>
                                 <td className="r mono">{c.dTx ? rate(c.dTx / sec) : <span className="muted">—</span>}</td>
                                 <td className="r mono">{bytes(c.rx)}</td>

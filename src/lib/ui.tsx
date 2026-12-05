@@ -109,6 +109,40 @@ export function CopyButton({ text, label = "Copy" }: { text: () => string; label
   );
 }
 
+/** A value with a small copy icon next to it (shown on hover): one click puts `value` on the clipboard. */
+export function Copyable({ value, children, className }: { value?: string | null; children?: ReactNode; className?: string }) {
+  const [done, setDone] = useState(false);
+  if (!value) return <>{children ?? null}</>;
+  return (
+    <span className={"copyable" + (className ? " " + className : "")}>
+      {children ?? value}
+      <button
+        type="button"
+        className={"copy-ico" + (done ? " done" : "")}
+        title={done ? "Copied" : `Copy ${value}`}
+        aria-label={`Copy ${value}`}
+        onClick={async (e) => {
+          e.stopPropagation();
+          await copy(value);
+          setDone(true);
+          setTimeout(() => setDone(false), 1200);
+        }}
+      >
+        {done ? (
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        )}
+      </button>
+    </span>
+  );
+}
+
 export function Stat({ label, value, unit, tone }: { label: string; value: ReactNode; unit?: string; tone?: string }) {
   return (
     <div className={"stat" + (tone ? " " + tone : "")}>

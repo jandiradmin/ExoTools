@@ -1,6 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { api, errText, Job, LanEvent, LanHost } from "../lib/api";
-import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat } from "../lib/ui";
+import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
 
 const ipNum = (ip: string) => ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
 
@@ -170,13 +170,13 @@ export function LanScanTool() {
             {list.map((h) => (
               <tr key={h.ip}>
                 <td className="mono b nowrap">
-                  {h.ip}
+                  <Copyable value={h.ip} />
                   {h.isSelf ? <span className="pill">this computer</span> : null}
                   {h.isGateway ? <span className="pill">router</span> : null}
                 </td>
-                <td>{h.hostname ?? <span className="muted">—</span>}</td>
+                <td>{h.hostname ? <Copyable value={h.hostname} /> : <span className="muted">—</span>}</td>
                 <td>
-                  <div className="mono nowrap">{h.mac ?? <span className="muted">—</span>}</div>
+                  <div className="mono nowrap">{h.mac ? <Copyable value={h.mac} /> : <span className="muted">—</span>}</div>
                   {h.mac ? (
                     <div className="ellip vendor muted" title={vendorText(h)}>
                       {vendorText(h) || "unknown vendor"}

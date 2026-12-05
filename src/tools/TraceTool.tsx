@@ -1,7 +1,7 @@
 import { FormEvent, useMemo, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, flag, HopView, Job, ms, place, TraceEvent } from "../lib/api";
 import { GeoMap, MapPoint } from "../lib/GeoMap";
-import { CopyButton, ErrorBox, Field, LossBadge, RunButton, NumInput, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, LossBadge, RunButton, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 export type TraceMode = "traceroute" | "mtr" | "geomtr";
 
@@ -154,7 +154,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
         {info ? (
           <>
             <span>
-              → <b className="mono">{info.ip}</b>
+              → <b className="mono"><Copyable value={info.ip} /></b>
             </span>
             <span>round {round}</span>
             <span className={reached ? "good" : "muted"}>{reached ? "destination reached" : "destination not reached yet"}</span>
@@ -202,12 +202,16 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
                 <tr key={h.ttl} className={h.ip ? "" : "muted"}>
                   <td className="mono">{h.ttl}</td>
                   <td>
-                    <div className="ellip host" title={[h.host, ...h.alt.map((a) => "also: " + a)].filter(Boolean).join("\n")}>
-                      {h.ip ? h.host ?? <span className="muted">—</span> : "* * *"}
-                      {h.alt.length ? <span className="ecmp">+{h.alt.length}</span> : null}
-                    </div>
+                    <Copyable value={h.ip ? h.host : null}>
+                      <div className="ellip host" title={[h.host, ...h.alt.map((a) => "also: " + a)].filter(Boolean).join("\n")}>
+                        {h.ip ? h.host ?? <span className="muted">—</span> : "* * *"}
+                        {h.alt.length ? <span className="ecmp">+{h.alt.length}</span> : null}
+                      </div>
+                    </Copyable>
                   </td>
-                  <td className="mono ip">{h.ip ?? ""}</td>
+                  <td className="mono ip">
+                    <Copyable value={h.ip} />
+                  </td>
                   {geo ? (
                     <td>
                       <div className="ellip loc" title={full}>
