@@ -1,6 +1,6 @@
 [package]
 name = "exotools"
-version = "0.2.1"
+version = "0.2.2"
 description = "Exo Network Tools"
 authors = ["Yan Hordashevskyy"]
 edition = "2024"
@@ -40,6 +40,8 @@ socket2 = "0.6"
 [target.'cfg(not(target_os = "ios"))'.dependencies]
 trippy-core = "0.13.0"
 tauri-plugin-window-state = "2.5.0"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

@@ -1,6 +1,7 @@
 import { IOS, HIDDEN_ON_IOS } from "./lib/api";
 import { ReactNode, useEffect, useState } from "react";
 import "./App.css";
+import { UpdateBox } from "./lib/updates";
 import logo from "./assets/logo.svg";
 import { DnsTool } from "./tools/DnsTool";
 import { IpConfigTool } from "./tools/IpConfigTool";
@@ -135,7 +136,7 @@ export default function App() {
             </span>
           </button>
         ))}
-        <div className="sidebar-foot">v{__APP_VERSION__}</div>
+        <UpdateBox />
       </nav>
       <main className="content">
         <header className="mobile-bar">

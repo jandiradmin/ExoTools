@@ -139,7 +139,11 @@ pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     // Restores window position and size from the previous session.
     #[cfg(not(target_os = "ios"))]
-    let builder = builder.plugin(tauri_plugin_window_state::Builder::default().build());
+    let builder = builder
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // In-app updates from GitHub Releases (latest.json, signed with ~/.tauri/exotools-updater.key).
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
     builder
         .manage(Jobs::default())
         .manage(geo::GeoCache::default())
