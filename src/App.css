@@ -1412,11 +1412,13 @@ tr:hover .copy-ico,
 }
 .upd-panel {
   text-align: left;
-  position: absolute;
-  left: 4px;
-  bottom: calc(100% + 6px);
-  width: 280px;
-  z-index: 50;
+  /* Fixed, not absolute: the sidebar scrolls (overflow: auto) and would clip the panel. */
+  position: fixed;
+  left: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 64px);
+  width: min(320px, calc(100vw - 24px));
+  box-sizing: border-box;
+  z-index: 1000;
   padding: 12px;
   background: var(--panel);
   border: 1px solid var(--border);
