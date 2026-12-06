@@ -1,5 +1,5 @@
-import { IOS, HIDDEN_ON_IOS } from "./lib/api";
-import { ReactNode, useEffect, useState } from "react";
+import { MOBILE, HIDDEN_ON_MOBILE } from "./lib/api";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { UpdateBox } from "./lib/updates";
 import logo from "./assets/logo.svg";
@@ -39,7 +39,7 @@ const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el:
   { id: "speed", label: "Speed test", hint: "down / up / ping", icon: icon("M12 14l4-6 M4.9 19a9 9 0 1 1 14.2 0"), el: () => <SpeedTool /> },
 ];
 
-const TOOLS = IOS ? ALL_TOOLS.filter((t) => !HIDDEN_ON_IOS.includes(t.id)) : ALL_TOOLS;
+const TOOLS = MOBILE ? ALL_TOOLS.filter((t) => !HIDDEN_ON_MOBILE.includes(t.id)) : ALL_TOOLS;
 
 const savedTool: ToolId = (() => {
   try {
@@ -56,8 +56,22 @@ export default function App() {
   const [visited, setVisited] = useState<Set<ToolId>>(new Set([savedTool]));
   // Phones: the tool list is a screen of its own, opened from the top bar.
   const [menu, setMenu] = useState(false);
-  const select = (id: ToolId) => {
+  // Back / forward through the tools you opened (Backspace, mouse side buttons, ⌘[ ⌘]).
+  const activeRef = useRef(active);
+  const backStack = useRef<ToolId[]>([]);
+  const fwdStack = useRef<ToolId[]>([]);
+  const select = (id: ToolId, how: "go" | "back" | "forward" = "go") => {
     setMenu(false);
+    const cur = activeRef.current;
+    if (id !== cur) {
+      if (how === "go") {
+        backStack.current.push(cur);
+        if (backStack.current.length > 50) backStack.current.shift();
+        fwdStack.current = [];
+      } else if (how === "back") fwdStack.current.push(cur);
+      else backStack.current.push(cur);
+    }
+    activeRef.current = id;
     setActive(id);
     setVisited((v) => new Set(v).add(id));
     try {
@@ -76,6 +90,57 @@ export default function App() {
     }, 0);
     return () => clearTimeout(t);
   }, [active]);
+
+  useEffect(() => {
+    const go = (dir: "back" | "forward") => {
+      const stack = dir === "back" ? backStack : fwdStack;
+      const id = stack.current.pop();
+      if (id) select(id, dir);
+      return !!id;
+    };
+    const editable = (t: EventTarget | null) => {
+      const el = t as HTMLElement | null;
+      if (!el) return null;
+      if (el.isContentEditable) return el;
+      if (el instanceof HTMLTextAreaElement) return el;
+      if (el instanceof HTMLInputElement && !["checkbox", "radio", "button", "submit", "range"].includes(el.type)) return el;
+      return null;
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if ((mod && e.key === "[") || (e.altKey && e.key === "ArrowLeft")) {
+        if (go("back")) e.preventDefault();
+        return;
+      }
+      if ((mod && e.key === "]") || (e.altKey && e.key === "ArrowRight")) {
+        if (go("forward")) e.preventDefault();
+        return;
+      }
+      if (e.key !== "Backspace" || mod || e.altKey || e.shiftKey) return;
+      // In a text field Backspace deletes text; it goes back only once the field is empty
+      // (and not on key auto-repeat, so holding Backspace to clear a field does not jump away).
+      const el = editable(e.target);
+      if (el && ((el as HTMLInputElement).value ?? el.textContent ?? "") !== "") return;
+      if (el && e.repeat) return;
+      if (go("back")) e.preventDefault();
+    };
+    // Mouse side buttons: 3 = Back, 4 = Forward.
+    const onMouse = (e: MouseEvent) => {
+      if (e.button === 3 || e.button === 4) {
+        e.preventDefault();
+        if (e.type === "mouseup") go(e.button === 3 ? "back" : "forward");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onMouse);
+    window.addEventListener("mouseup", onMouse);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onMouse);
+      window.removeEventListener("mouseup", onMouse);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Open a tool and run it on `query` (or press its main button when there is none). */
   const runIn = (id: ToolId, query: string) => {

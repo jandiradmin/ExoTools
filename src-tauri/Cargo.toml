@@ -1,6 +1,6 @@
 [package]
 name = "exotools"
-version = "0.2.2"
+version = "0.2.3"
 description = "Exo Network Tools"
 authors = ["Yan Hordashevskyy"]
 edition = "2024"
@@ -36,8 +36,8 @@ gethostname = "1.1.0"
 flate2 = "1"
 socket2 = "0.6"
 
-# Desktop only: trippy's raw-socket engine and window state do not build for iOS.
-[target.'cfg(not(target_os = "ios"))'.dependencies]
+# Desktop only: trippy's raw-socket engine, window state and the updater do not build for iOS/Android.
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
 trippy-core = "0.13.0"
 tauri-plugin-window-state = "2.5.0"
 tauri-plugin-updater = "2"

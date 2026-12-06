@@ -9,7 +9,7 @@ mod ping;
 mod portscan;
 mod speedtest;
 // iOS: traceroute/MTR need a new engine (trippy uses raw sockets); a stub answers for now.
-#[cfg_attr(target_os = "ios", path = "trace_ios.rs")]
+#[cfg_attr(any(target_os = "ios", target_os = "android"), path = "trace_ios.rs")]
 mod trace;
 mod whois;
 #[cfg(test)]
@@ -138,7 +138,7 @@ mod clean_tests {
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     // Restores window position and size from the previous session.
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
     let builder = builder
         .plugin(tauri_plugin_window_state::Builder::default().build())
         // In-app updates from GitHub Releases (latest.json, signed with ~/.tauri/exotools-updater.key).

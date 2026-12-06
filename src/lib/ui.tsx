@@ -1,5 +1,5 @@
 import { InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { addrKind, copy, HIDDEN_ON_IOS, IOS, isLocalAddr, openInBrowser, openTool } from "./api";
+import { addrKind, copy, HIDDEN_ON_MOBILE, MOBILE, isLocalAddr, openInBrowser, openTool } from "./api";
 
 export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
   return (
@@ -127,7 +127,7 @@ function actionsFor(v: string): { tool: string; label: string }[] {
     { tool: "whois", label: "Whois", when: !local },
     { tool: "myip", label: "Geolocate", when: k !== "asn" && !local },
   ];
-  return all.filter((a) => a.when && !(IOS && HIDDEN_ON_IOS.includes(a.tool)));
+  return all.filter((a) => a.when && !(MOBILE && HIDDEN_ON_MOBILE.includes(a.tool)));
 }
 
 /** "Open in…" menu: send an address to another tool and run it there. */

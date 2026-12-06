@@ -326,8 +326,9 @@ export function openTool(tool: string, query: string) {
 }
 
 /** iPhone/iPad: no traceroute engine yet (needs raw sockets) and no per-app traffic monitor (macOS only). */
-export const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-export const HIDDEN_ON_IOS = ["traceroute", "mtr", "geomtr", "netmon"];
+/** Phones and tablets (iOS, Android): no traceroute/MTR/net monitor, no in-app updater. */
+export const MOBILE = /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
+export const HIDDEN_ON_MOBILE = ["traceroute", "mtr", "geomtr", "netmon"];
 
 export type AddrKind = "ip4" | "ip6" | "host" | "asn";
 /** What kind of address a string is, for the "open in another tool" menu (MACs and other text: null). */

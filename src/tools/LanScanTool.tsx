@@ -1,5 +1,5 @@
 import { FormEvent, useRef, useState } from "react";
-import { api, errText, IOS, Job, LanEvent, LanHost, openTool, openInBrowser } from "../lib/api";
+import { api, errText, MOBILE, Job, LanEvent, LanHost, openTool, openInBrowser } from "../lib/api";
 import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
 
 const ipNum = (ip: string) => ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
@@ -151,7 +151,7 @@ export function LanScanTool() {
           </span>
         ) : (
           <span className="muted">
-            {IOS
+            {MOBILE
               ? "Finds the devices on your Wi-Fi network and asks each one who it is (Bonjour, UPnP, NetBIOS) — like Fing."
               : "Finds every device on your local network by ARP and asks each one who it is (Bonjour, UPnP, NetBIOS). No admin rights needed."}
           </span>
@@ -171,7 +171,7 @@ export function LanScanTool() {
               <th>Name</th>
               <th>MAC address · vendor</th>
               <th className="r">Ping</th>
-              <th className="r">Actions</th>
+              <th className="r acts-col">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -181,6 +181,9 @@ export function LanScanTool() {
                   <Copyable value={h.ip} />
                   {h.isSelf ? <span className="pill">this computer</span> : null}
                   {h.isGateway ? <span className="pill">router</span> : null}
+                  <div className="acts-inline">
+                    <RowActions ip={h.ip} />
+                  </div>
                 </td>
                 <td>
                   {h.hostname ? <Copyable value={h.hostname} /> : h.friendly ? null : <span className="muted">—</span>}
@@ -207,23 +210,8 @@ export function LanScanTool() {
                 <td className="r mono nowrap">
                   {h.isSelf ? <span className="muted">—</span> : h.rttMs != null ? `${h.rttMs.toFixed(1)} ms` : <span className="muted" title="Answers ARP but not ping">no reply</span>}
                 </td>
-                <td className="r nowrap">
-                  <div className="row-acts">
-                    <button type="button" title={`Open http://${h.ip} in the browser`} onClick={() => openInBrowser(h.ip)}>
-                      Web
-                    </button>
-                    <button type="button" title={`Ping ${h.ip}`} onClick={() => openTool("ping", h.ip)}>
-                      Ping
-                    </button>
-                    {IOS ? null : (
-                      <button type="button" title={`Traceroute to ${h.ip}`} onClick={() => openTool("traceroute", h.ip)}>
-                        Trace
-                      </button>
-                    )}
-                    <button type="button" title={`Scan TCP ports on ${h.ip}`} onClick={() => openTool("portscan", h.ip)}>
-                      Ports
-                    </button>
-                  </div>
+                <td className="r nowrap acts-col">
+                  <RowActions ip={h.ip} />
                 </td>
               </tr>
             ))}
@@ -243,6 +231,28 @@ export function LanScanTool() {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Quick actions for one device: its web page, ping, traceroute, port scan. */
+function RowActions({ ip }: { ip: string }) {
+  return (
+    <div className="row-acts">
+      <button type="button" title={`Open http://${ip} in the browser`} onClick={() => openInBrowser(ip)}>
+        Web
+      </button>
+      <button type="button" title={`Ping ${ip}`} onClick={() => openTool("ping", ip)}>
+        Ping
+      </button>
+      {MOBILE ? null : (
+        <button type="button" title={`Traceroute to ${ip}`} onClick={() => openTool("traceroute", ip)}>
+          Trace
+        </button>
+      )}
+      <button type="button" title={`Scan TCP ports on ${ip}`} onClick={() => openTool("portscan", ip)}>
+        Ports
+      </button>
     </div>
   );
 }

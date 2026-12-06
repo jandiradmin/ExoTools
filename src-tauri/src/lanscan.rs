@@ -314,13 +314,13 @@ fn parse_rt_dump(buf: &[u8]) -> Vec<(Ipv4Addr, [u8; 6])> {
     out
 }
 
-/// iOS gives apps no access to the ARP table: devices are found by ping, TCP and their own answers.
-#[cfg(target_os = "ios")]
+/// iOS and Android (10+) give apps no access to the ARP table: devices are found by ping, TCP and their own answers.
+#[cfg(any(target_os = "ios", target_os = "android"))]
 async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
     Vec::new()
 }
 
-#[cfg(all(not(windows), not(target_os = "macos"), not(target_os = "ios")))]
+#[cfg(all(not(windows), not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
 async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
     match tokio::process::Command::new("/usr/sbin/arp").arg("-an").output().await {
         Ok(o) => parse_arp_table(&String::from_utf8_lossy(&o.stdout)),
@@ -374,7 +374,7 @@ fn system_name(ip: Ipv4Addr) -> Option<String> {
 /// Ports that phones, computers, TVs, printers and routers commonly listen on (62078: every
 /// iPhone/iPad; 7000: AirPlay; 8008/8009: Chromecast; 9100: printers). A connection that is
 /// accepted or refused means the host is up; returns the time it took.
-#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
 async fn tcp_alive(ip: Ipv4Addr, timeout: Duration) -> Option<f64> {
     const PORTS: [u16; 12] = [62078, 80, 443, 22, 445, 7000, 8008, 8009, 9100, 554, 5000, 8080];
     let t0 = Instant::now();
@@ -460,7 +460,7 @@ pub async fn scan(
         total,
         method: if cfg!(windows) {
             "ARP (SendARP) · Bonjour, UPnP, NetBIOS".into()
-        } else if cfg!(target_os = "ios") {
+        } else if cfg!(any(target_os = "ios", target_os = "android")) {
             "ping + TCP sweep · Bonjour, UPnP, NetBIOS".into()
         } else {
             "ARP table + UDP sweep · Bonjour, UPnP, NetBIOS".into()
@@ -615,7 +615,7 @@ pub async fn scan(
                 #[cfg(not(windows))]
                 let (mac, rtt): (Option<[u8; 6]>, _) = (None, ping.await);
                 // No ARP table on iOS: a device that ignores ping still answers (or refuses) TCP.
-                let tcp = if cfg!(target_os = "ios") && rtt.is_none() { tcp_alive(ip, timeout).await } else { None };
+                let tcp = if cfg!(any(target_os = "ios", target_os = "android")) && rtt.is_none() { tcp_alive(ip, timeout).await } else { None };
                 (ip, mac, rtt.or(tcp))
             }
         })

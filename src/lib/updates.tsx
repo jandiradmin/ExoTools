@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Update } from "@tauri-apps/plugin-updater";
-import { IOS } from "./api";
+import { MOBILE } from "./api";
 
 const RELEASES = "https://github.com/jandiradmin/ExoTools/releases/latest";
 const RECHECK_MS = 6 * 60 * 60 * 1000;
@@ -22,7 +22,7 @@ async function openReleases() {
 /**
  * Sidebar footer: version, "Check for updates", and the update panel.
  * Checks quietly on launch and every 6 hours; installs in place and restarts.
- * Not on iPhone: the App Store updates it.
+ * Not on phones: the App Store / Play Store updates them.
  */
 export function UpdateBox() {
   const [st, setSt] = useState<State>({ s: "idle" });
@@ -51,7 +51,7 @@ export function UpdateBox() {
   }, []);
 
   useEffect(() => {
-    if (IOS) return;
+    if (MOBILE) return;
     const first = setTimeout(() => check(false), 4000);
     const every = setInterval(() => check(false), RECHECK_MS);
     return () => {
@@ -82,7 +82,7 @@ export function UpdateBox() {
   }
 
   const ver = <span>v{__APP_VERSION__}</span>;
-  if (IOS) return <div className="sidebar-foot">{ver}</div>;
+  if (MOBILE) return <div className="sidebar-foot">{ver}</div>;
 
   const upd = st.s === "available" || st.s === "downloading" ? st.update : null;
 
