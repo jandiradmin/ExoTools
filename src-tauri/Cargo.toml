@@ -1,6 +1,6 @@
 [package]
 name = "exotools"
-version = "0.2.4"
+version = "0.2.5"
 description = "Exo Network Tools"
 authors = ["Yan Hordashevskyy"]
 edition = "2024"

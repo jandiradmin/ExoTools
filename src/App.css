@@ -1410,6 +1410,7 @@ tr:hover .copy-ico,
   font-weight: 600;
 }
 .upd-panel {
+  text-align: left;
   position: absolute;
   left: 4px;
   bottom: calc(100% + 6px);

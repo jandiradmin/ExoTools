@@ -3,14 +3,42 @@ import type { Update } from "@tauri-apps/plugin-updater";
 import { MOBILE } from "./api";
 
 const RELEASES = "https://github.com/jandiradmin/ExoTools/releases/latest";
+const LATEST_API = "https://api.github.com/repos/jandiradmin/ExoTools/releases/latest";
+/** Android installs from an APK, so "update" = download the new APK; the system installer takes over. */
+const ANDROID = /Android/.test(navigator.userAgent);
+
+/** An available update: desktop has the Tauri updater object, Android a link to the new APK. */
+type Upd = { version: string; body?: string | null; native?: Update; apk?: string };
+
+/** 0.2.10 > 0.2.9 */
+function newer(a: string, b: string) {
+  const x = a.split(".").map(Number);
+  const y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  }
+  return false;
+}
+
+async function checkAndroid(): Promise<Upd | null> {
+  const r = await fetch(LATEST_API, { headers: { Accept: "application/vnd.github+json" } });
+  if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+  const j = (await r.json()) as { tag_name: string; body?: string; assets: { name: string; browser_download_url: string }[] };
+  const version = j.tag_name.replace(/^v/, "");
+  const apk = j.assets.find((a) => a.name.endsWith(".apk"))?.browser_download_url;
+  if (!apk || !newer(version, __APP_VERSION__)) return null;
+  // Release notes are Markdown; show them as plain text.
+  const body = j.body?.replace(/\*\*|`/g, "").replace(/\r/g, "");
+  return { version, body, apk };
+}
 const RECHECK_MS = 6 * 60 * 60 * 1000;
 
 type State =
   | { s: "idle" }
   | { s: "checking" }
   | { s: "latest" }
-  | { s: "available"; update: Update }
-  | { s: "downloading"; update: Update; pct: number | null }
+  | { s: "available"; update: Upd }
+  | { s: "downloading"; update: Upd; pct: number | null }
   | { s: "restarting" }
   | { s: "error"; msg: string };
 
@@ -22,7 +50,7 @@ async function openReleases() {
 /**
  * Sidebar footer: version, "Check for updates", and the update panel.
  * Checks quietly on launch and every 6 hours; installs in place and restarts.
- * Not on phones: the App Store / Play Store updates them.
+ * Android: finds a newer APK on GitHub and downloads it. iPhone: the App Store updates it.
  */
 export function UpdateBox() {
   const [st, setSt] = useState<State>({ s: "idle" });
@@ -34,8 +62,13 @@ export function UpdateBox() {
     busy.current = true;
     if (manual) setSt({ s: "checking" });
     try {
-      const { check } = await import("@tauri-apps/plugin-updater");
-      const update = await check({ timeout: 20000 });
+      let update: Upd | null;
+      if (ANDROID) update = await checkAndroid();
+      else {
+        const { check } = await import("@tauri-apps/plugin-updater");
+        const native = await check({ timeout: 20000 });
+        update = native ? { version: native.version, body: native.body, native } : null;
+      }
       if (update) {
         setSt({ s: "available", update });
         if (manual) setOpen(true);
@@ -51,7 +84,7 @@ export function UpdateBox() {
   }, []);
 
   useEffect(() => {
-    if (MOBILE) return;
+    if (MOBILE && !ANDROID) return;
     const first = setTimeout(() => check(false), 4000);
     const every = setInterval(() => check(false), RECHECK_MS);
     return () => {
@@ -60,12 +93,19 @@ export function UpdateBox() {
     };
   }, [check]);
 
-  async function install(update: Update) {
+  async function install(update: Upd) {
+    if (update.apk) {
+      const { openUrl } = await import("@tauri-apps/plugin-opener");
+      await openUrl(update.apk).catch((e) => setSt({ s: "error", msg: String(e) }));
+      setOpen(false);
+      return;
+    }
+    const native = update.native!;
     let total = 0;
     let got = 0;
     setSt({ s: "downloading", update, pct: null });
     try {
-      await update.downloadAndInstall((ev) => {
+      await native.downloadAndInstall((ev) => {
         if (ev.event === "Started") total = ev.data.contentLength ?? 0;
         else if (ev.event === "Progress") {
           got += ev.data.chunkLength;
@@ -82,7 +122,7 @@ export function UpdateBox() {
   }
 
   const ver = <span>v{__APP_VERSION__}</span>;
-  if (MOBILE) return <div className="sidebar-foot">{ver}</div>;
+  if (MOBILE && !ANDROID) return <div className="sidebar-foot">{ver}</div>;
 
   const upd = st.s === "available" || st.s === "downloading" ? st.update : null;
 
@@ -113,6 +153,9 @@ export function UpdateBox() {
               <div className="upd-notes muted">{st.s === "error" ? st.msg : ""}</div>
             </>
           )}
+          {ANDROID && st.s === "available" ? (
+            <div className="muted small-text">The APK downloads in the browser; open it to install over this version.</div>
+          ) : null}
           {st.s === "downloading" ? (
             <div className="upd-progress">
               <div style={{ width: `${st.pct ?? 30}%` }} className={st.pct == null ? "indet" : ""} />
@@ -121,7 +164,7 @@ export function UpdateBox() {
           <div className="upd-btns">
             {st.s === "available" ? (
               <button type="button" className="btn primary small" onClick={() => install(st.update)}>
-                Update and restart
+                {st.update.apk ? "Download update" : "Update and restart"}
               </button>
             ) : null}
             {st.s === "downloading" ? <span className="muted small-text">Downloading{st.pct != null ? ` ${st.pct}%` : "…"}</span> : null}
