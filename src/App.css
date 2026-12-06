@@ -91,7 +91,8 @@ body,
 .sidebar {
   background: var(--sidebar);
   border-right: 1px solid var(--border);
-  padding: 14px 10px;
+  /* iPad: keep clear of the status bar / home indicator (0 on Mac and Windows). */
+  padding: calc(env(safe-area-inset-top) + 14px) 10px calc(env(safe-area-inset-bottom) + 14px);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -158,7 +159,7 @@ body,
   min-width: 0;
 }
 .panel {
-  padding: 18px 22px 28px;
+  padding: calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 28px);
 }
 h1 {
   font-size: 20px;
@@ -1480,4 +1481,13 @@ tr:hover .copy-ico,
 .row-acts button {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", sans-serif;
   font-weight: 500;
+}
+
+/* iOS zooms the page when a focused field's text is under 16px: keep fields at 16px on phones. */
+@media (max-width: 700px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }

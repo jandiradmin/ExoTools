@@ -129,6 +129,7 @@ async fn transfer(
         let counter = counter.clone();
         let stop = stop.clone();
         workers.push(tokio::spawn(async move {
+            let mut down_size: u64 = 25_000_000;
             while !stop.load(Ordering::Relaxed) {
                 if upload {
                     // Stream the body in 64 KiB chunks so progress is counted as it is sent.
@@ -155,11 +156,15 @@ async fn transfer(
                         tokio::time::sleep(Duration::from_millis(200)).await;
                     }
                 } else {
+                    // Cloudflare refuses (403) anything above 25 MB per request and rate-limits (429)
+                    // heavy users: start with 25 MB and step down to 1 MB requests when refused.
                     let r = http
-                        .get(format!("{BASE}/__down?bytes={}", 100_000_000))
+                        .get(format!("{BASE}/__down?bytes={down_size}"))
                         .send()
-                        .await;
+                        .await
+                        .and_then(|r| r.error_for_status());
                     let Ok(r) = r else {
+                        down_size = (down_size / 5).max(1_000_000);
                         tokio::time::sleep(Duration::from_millis(200)).await;
                         continue;
                     };

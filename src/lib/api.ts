@@ -327,7 +327,10 @@ export function openTool(tool: string, query: string) {
 
 /** iPhone/iPad: no traceroute engine yet (needs raw sockets) and no per-app traffic monitor (macOS only). */
 /** Phones and tablets (iOS, Android): no traceroute/MTR/net monitor, no in-app updater. */
-export const MOBILE = /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
+export const MOBILE =
+  /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ||
+  // iPadOS reports itself as a Mac; a touch screen gives it away.
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 export const HIDDEN_ON_MOBILE = ["traceroute", "mtr", "geomtr", "netmon"];
 
 export type AddrKind = "ip4" | "ip6" | "host" | "asn";
