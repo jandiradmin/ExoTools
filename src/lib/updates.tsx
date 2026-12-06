@@ -143,7 +143,7 @@ export function UpdateBox() {
         <div className="upd-panel" role="dialog" aria-label="Update">
           {upd ? (
             <>
-              <div className="upd-title">ExoTools v{upd.version} is available</div>
+              <div className="upd-title">ExoIPtools v{upd.version} is available</div>
               <div className="muted small-text">You have v{__APP_VERSION__}.</div>
               {upd.body ? <div className="upd-notes">{upd.body}</div> : null}
             </>

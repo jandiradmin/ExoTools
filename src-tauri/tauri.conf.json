@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ExoTools",
-  "version": "0.2.6",
+  "productName": "ExoIPtools",
+  "version": "0.3.0",
   "identifier": "com.exotools.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "ExoTools — Exo Network Tools",
+        "title": "ExoIPtools — Exo Network Tools",
         "width": 1280,
         "height": 820,
         "minWidth": 900,
@@ -34,7 +34,7 @@
       "icons/icon.ico"
     ],
     "shortDescription": "Exo Network Tools",
-    "longDescription": "Network utilities: ping, traceroute, MTR, Geo MTR, DNS (dig), whois, port scan, LAN scan, net monitor, speed test and My IP.",
+    "longDescription": "Network utilities: ping, LED ping (blink a switch port), traceroute, MTR, Geo MTR, DNS (dig), whois, port scan, LAN scan, net monitor, speed test and My IP.",
     "category": "Utility",
     "macOS": {
       "signingIdentity": "-"

@@ -5,6 +5,7 @@ mod lanid;
 mod lanscan;
 mod myip;
 mod netmon;
+mod ledping;
 mod ping;
 mod portscan;
 mod speedtest;
@@ -119,7 +120,7 @@ pub fn http_builder() -> reqwest::ClientBuilder {
 
 pub fn http_client() -> reqwest::Client {
     http_builder()
-        .user_agent(concat!("ExoTools/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("ExoIPtools/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(30))
         .build()
         .expect("http client")
@@ -165,6 +166,7 @@ pub fn run() {
             cancel_job,
             myip::my_ip,
             ping::ping,
+            ledping::led_ping,
             dns::dns_lookup,
             whois::whois,
             trace::trace,
@@ -178,5 +180,5 @@ pub fn run() {
             netmon::geo_batch,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running ExoTools");
+        .expect("error while running ExoIPtools");
 }

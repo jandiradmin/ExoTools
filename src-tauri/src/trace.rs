@@ -207,7 +207,7 @@ async fn run(
             }
             Err(e) => {
                 return Err(if !started {
-                    format!("{e}. Traceroute needs raw socket access: run ExoTools as administrator, or try ICMP mode.")
+                    format!("{e}. Traceroute needs raw socket access: run ExoIPtools as administrator, or try ICMP mode.")
                 } else {
                     e
                 })

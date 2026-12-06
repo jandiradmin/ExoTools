@@ -23,6 +23,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		003F0CA9ED0D51EB9827A053 /* ledping.rs */ = {isa = PBXFileReference; path = ledping.rs; sourceTree = "<group>"; };
 		059CF251F54FDB83E08A3B3E /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		0618254529C5D0471E477743 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		0AFE141CB23CEFA84C395EE4 /* geo.rs */ = {isa = PBXFileReference; path = geo.rs; sourceTree = "<group>"; };
@@ -142,6 +143,7 @@
 				431FF0181D80683DDCEACD18 /* ipconfig.rs */,
 				8FCBDFAC24EDBEB985BBD78E /* lanid.rs */,
 				B25C5706F24BBDE635A81776 /* lanscan.rs */,
+				003F0CA9ED0D51EB9827A053 /* ledping.rs */,
 				1CFE73FD5B33D2C561616C05 /* lib.rs */,
 				631F7E92ACD66B2FEAB4D4B4 /* main.rs */,
 				A9C556D0B7AA48B9E26150BE /* myip.rs */,
@@ -184,18 +186,18 @@
 			path = bindings;
 			sourceTree = "<group>";
 		};
-		"TEMP_48F21A32-4D77-45B2-B923-FFA9B665AC28" /* x86_64 */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = x86_64;
-			sourceTree = "<group>";
-		};
-		"TEMP_F14CCE05-848C-4C1D-B859-70CE39ACA063" /* arm64 */ = {
+		"TEMP_3DF2B6FC-34EB-4391-9DE7-4AE31A82B637" /* arm64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
 			path = arm64;
+			sourceTree = "<group>";
+		};
+		"TEMP_BA1027D5-0DB6-4698-A352-D90237597777" /* x86_64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = x86_64;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -315,7 +317,7 @@
 				CODE_SIGN_ENTITLEMENTS = exotools_iOS/exotools_iOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = "RU5B5M38AJ";
+				DEVELOPMENT_TEAM = RU5B5M38AJ;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -330,7 +332,7 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = top.exokey.exoiptools;
-				PRODUCT_NAME = "ExoTools";
+				PRODUCT_NAME = ExoIPtools;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
@@ -411,7 +413,7 @@
 				CODE_SIGN_ENTITLEMENTS = exotools_iOS/exotools_iOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = "RU5B5M38AJ";
+				DEVELOPMENT_TEAM = RU5B5M38AJ;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -426,7 +428,7 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = top.exokey.exoiptools;
-				PRODUCT_NAME = "ExoTools";
+				PRODUCT_NAME = ExoIPtools;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;

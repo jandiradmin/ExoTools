@@ -251,6 +251,23 @@ function stream<E>(cmd: string, args: Record<string, unknown>, onEvent: (e: E) =
   return { id, done, cancel: () => invoke("cancel_job", { jobId: id }) };
 }
 
+export interface LedOpts {
+  host: string;
+  family: Family;
+  /** ms, alternating on, off, on… */
+  steps: number[];
+  rate: number;
+  size: number;
+  mode: "icmp" | "udp";
+  port: number;
+  repeat: boolean;
+}
+export type LedEvent =
+  | { kind: "start"; ip: string; mode: string }
+  | { kind: "led"; on: boolean; step: number; cycle: number }
+  | { kind: "stats"; sent: number; received: number | null }
+  | { kind: "done" };
+
 export const api = {
   myIp: () => invoke<MyIp>("my_ip"),
   geo: (host: string) => invoke<Geo>("geo_lookup", { host }),
@@ -258,6 +275,7 @@ export const api = {
     invoke<DnsResult>("dns_lookup", { opts: { name, recordType, server, tcp } }),
   whois: (target: string) => invoke<WhoisStep[]>("whois", { target }),
   ping: (opts: PingOpts, on: (e: PingEvent) => void) => stream("ping", { opts }, on),
+  ledPing: (opts: LedOpts, on: (e: LedEvent) => void) => stream("led_ping", { opts }, on),
   trace: (opts: TraceOpts, on: (e: TraceEvent) => void) => stream("trace", { opts }, on),
   speedtest: (on: (e: SpeedEvent) => void) => stream("speedtest", {}, on),
   ipConfig: () => invoke<IpConfig>("ip_config"),

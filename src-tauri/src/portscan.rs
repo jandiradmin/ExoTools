@@ -140,7 +140,7 @@ async fn grab_banner(s: &mut TcpStream, ip: IpAddr, port: u16) -> Option<String>
         Ok(Ok(n)) if n > 0 => n,
         _ => {
             // Silent service: try HTTP.
-            let req = format!("HEAD / HTTP/1.0\r\nHost: {ip}\r\nUser-Agent: ExoTools\r\n\r\n");
+            let req = format!("HEAD / HTTP/1.0\r\nHost: {ip}\r\nUser-Agent: ExoIPtools\r\n\r\n");
             s.write_all(req.as_bytes()).await.ok()?;
             match tokio::time::timeout(Duration::from_millis(1500), s.read(&mut buf)).await {
                 Ok(Ok(n)) if n > 0 => n,

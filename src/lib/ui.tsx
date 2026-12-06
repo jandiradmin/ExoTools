@@ -118,6 +118,7 @@ function actionsFor(v: string): { tool: string; label: string }[] {
   const all: { tool: string; label: string; when: boolean }[] = [
     { tool: "web", label: "Open in browser", when: k !== "asn" },
     { tool: "ping", label: "Ping", when: k !== "asn" },
+    { tool: "ledping", label: "LED Ping (blink switch port)", when: (k === "ip4" || k === "ip6") && local },
     { tool: "traceroute", label: "Traceroute", when: k !== "asn" },
     { tool: "mtr", label: "MTR", when: k !== "asn" },
     { tool: "geomtr", label: "Geo MTR", when: k !== "asn" && !local },

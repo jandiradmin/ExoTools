@@ -120,9 +120,9 @@ export function LanScanTool() {
       <ErrorBox error={error} />
       {blocked ? (
         <div className="error">
-          macOS is blocking ExoTools from the local network, so only the router and this computer show up.
-          Turn on ExoTools in System Settings → Privacy &amp; Security → Local Network, then scan again
-          (restart ExoTools if it does not help).
+          macOS is blocking ExoIPtools from the local network, so only the router and this computer show up.
+          Turn on ExoIPtools in System Settings → Privacy &amp; Security → Local Network, then scan again
+          (restart ExoIPtools if it does not help).
         </div>
       ) : null}
 
@@ -244,6 +244,9 @@ function RowActions({ ip }: { ip: string }) {
       </button>
       <button type="button" title={`Ping ${ip}`} onClick={() => openTool("ping", ip)}>
         Ping
+      </button>
+      <button type="button" title={`Blink the switch port LED of ${ip} (LED Ping)`} onClick={() => openTool("ledping", ip)}>
+        LED
       </button>
       {MOBILE ? null : (
         <button type="button" title={`Traceroute to ${ip}`} onClick={() => openTool("traceroute", ip)}>

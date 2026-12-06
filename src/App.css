@@ -1491,3 +1491,66 @@ tr:hover .copy-ico,
     font-size: 16px;
   }
 }
+
+/* LED Ping */
+.led-card {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.led-big {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #3a4a3e, #1c2420 70%);
+  border: 2px solid var(--border);
+  transition: background 0.04s, box-shadow 0.04s;
+}
+.led-big.on {
+  background: radial-gradient(circle at 35% 30%, #c8ffd8, #2fd36a 45%, #12a150 80%);
+  box-shadow: 0 0 18px 6px rgba(47, 211, 106, 0.55);
+}
+.led-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.led-state {
+  font-weight: 600;
+}
+.led-strip {
+  display: flex;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.led-strip span {
+  flex-basis: 0;
+  min-width: 1px;
+}
+.led-strip .on {
+  background: var(--good);
+}
+.led-strip .off {
+  background: var(--row-hover);
+}
+.led-strip .cur {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.help-card ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.help-card b {
+  color: var(--text);
+}
