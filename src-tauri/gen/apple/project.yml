@@ -11,7 +11,7 @@ settingGroups:
   app:
     base:
       PRODUCT_NAME: ExoTools
-      PRODUCT_BUNDLE_IDENTIFIER: top.exokey.exotools
+      PRODUCT_BUNDLE_IDENTIFIER: top.exokey.exoiptools
       DEVELOPMENT_TEAM: RU5B5M38AJ
       CODE_SIGN_STYLE: Automatic
 targetTemplates:

@@ -45,6 +45,7 @@
 		867FFF13517C43A849C61FB1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		88143B421B40CE8DE1CF533D /* speedtest.rs */ = {isa = PBXFileReference; path = speedtest.rs; sourceTree = "<group>"; };
 		8B2AB9D9C07F954C7B15DDEC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		8FCBDFAC24EDBEB985BBD78E /* lanid.rs */ = {isa = PBXFileReference; path = lanid.rs; sourceTree = "<group>"; };
 		9086C80259B5BBA1136A4F2D /* dns.rs */ = {isa = PBXFileReference; path = dns.rs; sourceTree = "<group>"; };
 		9A3DA7979A1EBFB955072A98 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		9E323222085322B635A06A8C /* trace.rs */ = {isa = PBXFileReference; path = trace.rs; sourceTree = "<group>"; };
@@ -139,6 +140,7 @@
 				9086C80259B5BBA1136A4F2D /* dns.rs */,
 				0AFE141CB23CEFA84C395EE4 /* geo.rs */,
 				431FF0181D80683DDCEACD18 /* ipconfig.rs */,
+				8FCBDFAC24EDBEB985BBD78E /* lanid.rs */,
 				B25C5706F24BBDE635A81776 /* lanscan.rs */,
 				1CFE73FD5B33D2C561616C05 /* lib.rs */,
 				631F7E92ACD66B2FEAB4D4B4 /* main.rs */,
@@ -182,18 +184,18 @@
 			path = bindings;
 			sourceTree = "<group>";
 		};
-		"TEMP_2D9F41A2-6CA9-4D3D-A72E-4C835B083320" /* arm64 */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = arm64;
-			sourceTree = "<group>";
-		};
-		"TEMP_7C3042B3-2DAC-4FD0-B28B-5F491A882933" /* x86_64 */ = {
+		"TEMP_48F21A32-4D77-45B2-B923-FFA9B665AC28" /* x86_64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
 			path = x86_64;
+			sourceTree = "<group>";
+		};
+		"TEMP_F14CCE05-848C-4C1D-B859-70CE39ACA063" /* arm64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = arm64;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -327,7 +329,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = top.exokey.exotools;
+				PRODUCT_BUNDLE_IDENTIFIER = top.exokey.exoiptools;
 				PRODUCT_NAME = "ExoTools";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -423,7 +425,7 @@
 				);
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = top.exokey.exotools;
+				PRODUCT_BUNDLE_IDENTIFIER = top.exokey.exoiptools;
 				PRODUCT_NAME = "ExoTools";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
