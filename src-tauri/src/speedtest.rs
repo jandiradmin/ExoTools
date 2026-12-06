@@ -27,7 +27,7 @@ pub enum SpeedEvent {
 }
 
 fn client() -> reqwest::Client {
-    reqwest::Client::builder()
+    crate::http_builder()
         .user_agent(concat!("ExoTools/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(10))
         .build()

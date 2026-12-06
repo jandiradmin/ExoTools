@@ -104,8 +104,21 @@ pub async fn resolve_host(host: &str, family: Family) -> Result<IpAddr, String> 
         .ok_or_else(|| format!("No suitable address found for {host}"))
 }
 
+/// reqwest client builder with TLS roots that work on every platform.
+/// Android: the OS verifier needs JNI initialisation (it panics without it), so use bundled Mozilla roots.
+pub fn http_builder() -> reqwest::ClientBuilder {
+    let b = reqwest::Client::builder();
+    #[cfg(target_os = "android")]
+    let b = b.tls_certs_only(
+        webpki_root_certs::TLS_SERVER_ROOT_CERTS
+            .iter()
+            .filter_map(|c| reqwest::Certificate::from_der(c.as_ref()).ok()),
+    );
+    b
+}
+
 pub fn http_client() -> reqwest::Client {
-    reqwest::Client::builder()
+    http_builder()
         .user_agent(concat!("ExoTools/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(30))
         .build()

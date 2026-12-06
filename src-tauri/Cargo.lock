@@ -1070,7 +1070,7 @@ dependencies = [
 
 [[package]]
 name = "exotools"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1095,6 +1095,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tokio",
  "trippy-core",
+ "webpki-root-certs",
  "windows-sys 0.61.2",
 ]
 

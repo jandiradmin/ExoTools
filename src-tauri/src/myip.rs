@@ -25,7 +25,7 @@ pub struct MyIp {
 }
 
 async fn fetch_ip(url: &str) -> Option<IpAddr> {
-    let client = reqwest::Client::builder()
+    let client = crate::http_builder()
         .timeout(std::time::Duration::from_secs(5))
         .build()
         .ok()?;

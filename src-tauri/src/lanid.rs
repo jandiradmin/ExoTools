@@ -334,7 +334,7 @@ async fn ssdp(ip: Ipv4Addr) -> Option<(Option<String>, Option<String>)> {
     // Only fetch descriptions served by that same host.
     let xml = match loc.filter(|l| l.contains(&ip.to_string())) {
         Some(l) => {
-            let c = reqwest::Client::builder().timeout(Duration::from_secs(2)).build().ok()?;
+            let c = crate::http_builder().timeout(Duration::from_secs(2)).build().ok()?;
             match c.get(&l).send().await {
                 Ok(r) => r.text().await.ok(),
                 Err(_) => None,
