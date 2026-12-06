@@ -190,7 +190,7 @@ mod tests {
             Ok(())
         });
         let opts = LedOpts {
-            host: "127.0.0.1".into(),
+            host: std::env::var("LED_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
             family: Family::default(),
             steps: vec![300, 200, 300, 200],
             rate: 50,

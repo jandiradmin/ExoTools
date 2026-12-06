@@ -268,6 +268,28 @@ export type LedEvent =
   | { kind: "stats"; sent: number; received: number | null }
   | { kind: "done" };
 
+export interface MtLogin {
+  router: string;
+  user: string;
+  password: string;
+  port?: number;
+}
+export interface MtPorts {
+  identity: string;
+  ports: { name: string; running: boolean; disabled: boolean; comment: string }[];
+  found: string | null;
+  mac: string | null;
+  own: string | null;
+}
+export interface MtBlinkOpts {
+  login: MtLogin;
+  port: string;
+  method: "blink" | "link";
+  steps: number[];
+  repeat: boolean;
+  own: string | null;
+}
+
 export const api = {
   myIp: () => invoke<MyIp>("my_ip"),
   geo: (host: string) => invoke<Geo>("geo_lookup", { host }),
@@ -276,6 +298,8 @@ export const api = {
   whois: (target: string) => invoke<WhoisStep[]>("whois", { target }),
   ping: (opts: PingOpts, on: (e: PingEvent) => void) => stream("ping", { opts }, on),
   ledPing: (opts: LedOpts, on: (e: LedEvent) => void) => stream("led_ping", { opts }, on),
+  mtPorts: (login: MtLogin, target: string) => invoke<MtPorts>("mt_ports", { login, target }),
+  mtBlink: (opts: MtBlinkOpts, on: (e: LedEvent) => void) => stream("mt_blink", { opts }, on),
   trace: (opts: TraceOpts, on: (e: TraceEvent) => void) => stream("trace", { opts }, on),
   speedtest: (on: (e: SpeedEvent) => void) => stream("speedtest", {}, on),
   ipConfig: () => invoke<IpConfig>("ip_config"),

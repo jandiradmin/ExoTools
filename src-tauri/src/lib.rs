@@ -6,6 +6,7 @@ mod lanscan;
 mod myip;
 mod netmon;
 mod ledping;
+mod mikrotik;
 mod ping;
 mod portscan;
 mod speedtest;
@@ -167,6 +168,8 @@ pub fn run() {
             myip::my_ip,
             ping::ping,
             ledping::led_ping,
+            mikrotik::mt_ports,
+            mikrotik::mt_blink,
             dns::dns_lookup,
             whois::whois,
             trace::trace,
