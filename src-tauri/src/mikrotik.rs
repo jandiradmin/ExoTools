@@ -156,6 +156,7 @@ fn parse_row(s: &[String]) -> Row {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MtPort {
+    id: String,
     name: String,
     running: bool,
     disabled: bool,
@@ -218,6 +219,7 @@ pub async fn mt_ports(login: MtLogin, target: String) -> Result<MtPorts, String>
         .await?
         .into_iter()
         .map(|r| MtPort {
+            id: r.get("name").cloned().unwrap_or_default(),
             name: r.get("name").cloned().unwrap_or_default(),
             running: r.get("running").is_some_and(|v| v == "true"),
             disabled: r.get("disabled").is_some_and(|v| v == "true"),

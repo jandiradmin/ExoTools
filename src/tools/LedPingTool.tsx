@@ -158,12 +158,13 @@ const PATTERNS: { id: Pattern; label: string }[] = [
   { id: "solid", label: "Solid (constant traffic)" },
 ];
 
-type Method = "traffic" | "mt-blink" | "mt-link";
+type Method = "traffic" | "mt-blink" | "mt-link" | "snmp";
 
 const METHODS: { id: Method; label: string }[] = [
   { id: "traffic", label: "Traffic (any switch)" },
   { id: "mt-blink", label: "MikroTik: LED blink" },
   { id: "mt-link", label: "MikroTik: port off/on" },
+  { id: "snmp", label: "SNMP: port off/on (Cisco, TP-Link, D-Link…)" },
 ];
 
 const saved = (k: string, d: string) => {
@@ -189,6 +190,11 @@ export function LedPingTool() {
   const [router, setRouter] = useState(() => saved("router", ""));
   const [user, setUser] = useState(() => saved("user", "admin"));
   const [password, setPassword] = useState("");
+  const [snmpVer, setSnmpVer] = useState<"2c" | "1">(() =>
+    saved("snmpver", "2c") === "1" ? "1" : "2c",
+  );
+  const [community, setCommunity] = useState("public");
+  const [writeCommunity, setWriteCommunity] = useState("private");
   const [mtPort, setMtPort] = useState("");
   const [mt, setMt] = useState<MtPorts | null>(null);
   const [finding, setFinding] = useState(false);
@@ -214,38 +220,53 @@ export function LedPingTool() {
   const job = useRef<Job | null>(null);
 
   const mtMode = method !== "traffic";
+  const isSnmp = method === "snmp";
+  const isLink = method === "mt-link" || isSnmp;
+  const portName = (id: string) =>
+    mt?.ports.find((p) => p.id === id)?.name ?? id;
   // Port off/on: a copper link needs ~2–3 s to come back, so every step is at least 3 s.
   const steps = useMemo(
     () =>
       method === "mt-blink"
         ? [1000, 0]
         : buildSteps(pattern, count, text, unit).map((ms) =>
-            method === "mt-link" ? Math.max(3000, ms * tempo) : ms * tempo,
+            isLink ? Math.max(3000, ms * tempo) : ms * tempo,
           ),
-    [pattern, count, text, unit, tempo, method],
+    [pattern, count, text, unit, tempo, method, isLink],
   );
   const login = () => ({ router: cleanHost(router), user, password });
 
   const findPort = async () => {
     if (!router.trim()) {
-      setError("Type the router address (e.g. 192.168.88.1).");
+      setError(
+        isSnmp
+          ? "Type the switch address."
+          : "Type the router address (e.g. 192.168.88.1).",
+      );
       return;
     }
     setError(null);
     setFinding(true);
     save("router", router.trim());
     save("user", user);
+    save("snmpver", snmpVer);
     try {
-      const r = await api.mtPorts(login(), cleanHost(host));
+      const r = isSnmp
+        ? await api.snmpPorts(
+            { switch: cleanHost(router), community, version: snmpVer },
+            cleanHost(host),
+          )
+        : await api.mtPorts(login(), cleanHost(host));
       setMt(r);
+      const ids = r.ports.map((p) => p.id);
       if (r.found) setMtPort(r.found);
-      else if (!mtPort && r.ports.length)
-        setMtPort(
-          r.ports.find((p) => p.name !== r.own)?.name ?? r.ports[0].name,
-        );
+      else if ((!mtPort || !ids.includes(mtPort)) && r.ports.length)
+        setMtPort(r.ports.find((p) => p.id !== r.own)?.id ?? r.ports[0].id);
       if (host.trim() && !r.found)
         setError(
-          `The router does not know ${cleanHost(host)} (no ARP entry): ping it first, or pick the port by hand.`,
+          r.mac
+            ? `${cleanHost(host)} (${r.mac}) is not in the switch's MAC table: it may be behind another switch, or idle. Ping it and try again, or pick the port by hand.`
+            : `No MAC address for ${cleanHost(host)}: ping it first, or pick the port by hand.`,
         );
     } catch (err) {
       setError(errText(err));
@@ -273,24 +294,41 @@ export function LedPingTool() {
       setRunning(true);
       save("router", router.trim());
       save("user", user);
-      const j = api.mtBlink(
-        {
-          login: login(),
-          port: mtPort,
-          method: method === "mt-link" ? "link" : "blink",
-          steps,
-          repeat,
-          own: mt?.own ?? null,
-        },
-        (ev: LedEvent) => {
-          if (ev.kind === "start") setTarget(ev.ip);
-          else if (ev.kind === "led") {
-            setLed(ev.on);
-            setStep(ev.on || ev.step ? ev.step : -1);
-            setCycle(ev.cycle);
-          } else if (ev.kind === "stats") setCycle(ev.sent);
-        },
-      );
+      const onEv = (ev: LedEvent) => {
+        if (ev.kind === "start") setTarget(ev.ip);
+        else if (ev.kind === "led") {
+          setLed(ev.on);
+          setStep(ev.on || ev.step ? ev.step : -1);
+          setCycle(ev.cycle);
+        } else if (ev.kind === "stats") setCycle(ev.sent);
+      };
+      const j = isSnmp
+        ? api.snmpBlink(
+            {
+              login: {
+                switch: cleanHost(router),
+                community: writeCommunity || community,
+                version: snmpVer,
+              },
+              port: mtPort,
+              portName: portName(mtPort),
+              steps,
+              repeat,
+              own: mt?.own ?? null,
+            },
+            onEv,
+          )
+        : api.mtBlink(
+            {
+              login: login(),
+              port: mtPort,
+              method: method === "mt-link" ? "link" : "blink",
+              steps,
+              repeat,
+              own: mt?.own ?? null,
+            },
+            onEv,
+          );
       job.current = j;
       try {
         await j.done;
@@ -352,7 +390,7 @@ export function LedPingTool() {
       <form className="toolbar form" onSubmit={start}>
         <Field
           label="Method"
-          hint="Traffic works on any switch. MikroTik methods log in to the router (API, port 8728)."
+          hint="Traffic works on any switch. MikroTik methods log in to the router (API, port 8728). SNMP works on most managed switches (v1/v2c; port off/on needs a write community)."
         >
           <select
             value={method}
@@ -519,7 +557,7 @@ export function LedPingTool() {
       </form>
       {mtMode ? (
         <div className="toolbar form">
-          <Field label="Router">
+          <Field label={isSnmp ? "Switch" : "Router"}>
             <input
               value={router}
               onChange={(e) => setRouter(e.target.value)}
@@ -529,28 +567,69 @@ export function LedPingTool() {
               style={{ width: 140 }}
             />
           </Field>
-          <Field label="User">
-            <input
-              value={user}
-              onChange={(e) => setUser(e.target.value)}
-              spellCheck={false}
-              autoCapitalize="off"
-              disabled={running}
-              style={{ width: 100 }}
-            />
-          </Field>
-          <Field
-            label="Password"
-            hint="Not saved: kept only while the app is open"
-          >
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={running}
-              style={{ width: 120 }}
-            />
-          </Field>
+          {isSnmp ? (
+            <>
+              <Field label="SNMP">
+                <select
+                  value={snmpVer}
+                  onChange={(e) => setSnmpVer(e.target.value as "2c" | "1")}
+                  disabled={running}
+                >
+                  <option value="2c">v2c</option>
+                  <option value="1">v1</option>
+                </select>
+              </Field>
+              <Field
+                label="Read community"
+                hint="Not saved: kept only while the app is open"
+              >
+                <input
+                  type="password"
+                  value={community}
+                  onChange={(e) => setCommunity(e.target.value)}
+                  disabled={running}
+                  style={{ width: 110 }}
+                />
+              </Field>
+              <Field
+                label="Write community"
+                hint="Needed to switch the port off/on. Not saved."
+              >
+                <input
+                  type="password"
+                  value={writeCommunity}
+                  onChange={(e) => setWriteCommunity(e.target.value)}
+                  disabled={running}
+                  style={{ width: 110 }}
+                />
+              </Field>
+            </>
+          ) : (
+            <>
+              <Field label="User">
+                <input
+                  value={user}
+                  onChange={(e) => setUser(e.target.value)}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  disabled={running}
+                  style={{ width: 100 }}
+                />
+              </Field>
+              <Field
+                label="Password"
+                hint="Not saved: kept only while the app is open"
+              >
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={running}
+                  style={{ width: 120 }}
+                />
+              </Field>
+            </>
+          )}
           <button
             type="button"
             className="btn"
@@ -568,11 +647,11 @@ export function LedPingTool() {
             >
               {!mt ? <option value="">—</option> : null}
               {mt?.ports.map((p) => (
-                <option key={p.name} value={p.name}>
+                <option key={p.id} value={p.id}>
                   {p.name}
                   {p.comment ? ` (${p.comment})` : ""}
-                  {p.name === mt.found ? " ← device" : ""}
-                  {p.name === mt.own ? " ← this computer" : ""}
+                  {p.id === mt.found ? " ← device" : ""}
+                  {p.id === mt.own ? " ← this computer" : ""}
                   {p.disabled ? " [disabled]" : p.running ? "" : " [no link]"}
                 </option>
               ))}
@@ -582,17 +661,18 @@ export function LedPingTool() {
             <span className="muted small-text">
               {mt.identity}
               {mt.found
-                ? ` · ${cleanHost(host)} (${mt.mac}) is on ${mt.found}`
+                ? ` · ${cleanHost(host)} (${mt.mac}) is on ${portName(mt.found)}`
                 : ""}
             </span>
           ) : null}
         </div>
       ) : null}
-      {method === "mt-link" ? (
+      {isLink ? (
         <div className="error">
-          Port off/on disconnects the device on {mtPort || "that port"} during
-          the “off” steps. Every step lasts at least 3 s; the port is switched
-          back on when you press Stop.
+          Port off/on disconnects the device on{" "}
+          {mtPort ? portName(mtPort) : "that port"} during the “off” steps.
+          Every step lasts at least 3 s; the port is switched back on when you
+          press Stop.
         </div>
       ) : null}
       <HistoryBar
@@ -615,7 +695,7 @@ export function LedPingTool() {
               ? "Stopped"
               : method === "mt-blink"
                 ? "The router is blinking the port LED"
-                : method === "mt-link"
+                : isLink
                   ? led
                     ? "Port ON: link LED should be lit"
                     : "Port OFF: link LED should be dark"
@@ -691,10 +771,12 @@ export function LedPingTool() {
             higher rate to make it stand out.
           </li>
           <li>
-            Managed switches: the <b>MikroTik</b> methods log in to the router
-            and find the port by the device's MAC. “LED blink” flashes the port
-            LED without cutting the link; “port off/on” switches the link
-            itself, which every LED shows.
+            Managed switches: <b>SNMP</b> finds the port in the switch's MAC
+            table and switches it off/on with the write community (most brands;
+            turn SNMP on in the switch's web UI). The <b>MikroTik</b> methods
+            log in to the router and find the port by the device's MAC. “LED
+            blink” flashes the port LED without cutting the link; “port off/on”
+            switches the link itself, which every LED shows.
           </li>
           <li>
             Some managed switches show link speed, PoE or nothing on the LEDs;

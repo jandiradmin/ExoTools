@@ -202,7 +202,7 @@ fn plan(network: &str) -> Result<(Ipv4Addr, u8, Local), String> {
 
 /// Ask for one address' MAC directly (Windows).
 #[cfg(windows)]
-async fn arp_request(ip: Ipv4Addr) -> Option<[u8; 6]> {
+pub(crate) async fn arp_request(ip: Ipv4Addr) -> Option<[u8; 6]> {
     tokio::task::spawn_blocking(move || {
         let mut buf = [0u8; 8];
         let mut len = buf.len() as u32;
@@ -247,7 +247,7 @@ pub fn parse_arp_table(text: &str) -> Vec<(Ipv4Addr, [u8; 6])> {
 /// this process: macOS hides the table from child processes such as `/usr/sbin/arp`, because the
 /// Local Network permission belongs to the app, not to the tools it runs.
 #[cfg(target_os = "macos")]
-async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
+pub(crate) async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
     tokio::task::spawn_blocking(sysctl_arp_table).await.unwrap_or_default()
 }
 
@@ -316,12 +316,12 @@ fn parse_rt_dump(buf: &[u8]) -> Vec<(Ipv4Addr, [u8; 6])> {
 
 /// iOS and Android (10+) give apps no access to the ARP table: devices are found by ping, TCP and their own answers.
 #[cfg(any(target_os = "ios", target_os = "android"))]
-async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
+pub(crate) async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
     Vec::new()
 }
 
 #[cfg(all(not(windows), not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")))]
-async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
+pub(crate) async fn read_arp_table() -> Vec<(Ipv4Addr, [u8; 6])> {
     match tokio::process::Command::new("/usr/sbin/arp").arg("-an").output().await {
         Ok(o) => parse_arp_table(&String::from_utf8_lossy(&o.stdout)),
         Err(_) => Vec::new(),
