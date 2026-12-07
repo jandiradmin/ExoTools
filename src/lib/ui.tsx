@@ -1,5 +1,6 @@
 import { InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { addrKind, copy, HIDDEN_ON_MOBILE, MOBILE, isLocalAddr, openInBrowser, openTool } from "./api";
+import { t } from "./i18n";
 
 export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
   return (
@@ -22,7 +23,7 @@ export function RunButton({
   running,
   onRun,
   onStop,
-  label = "Start",
+  label = t("Start"),
   disabled,
 }: {
   running: boolean;
@@ -57,8 +58,8 @@ export function StopButton({ onStop }: { onStop: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <button ref={ref} type="button" className="btn stop" onClick={onStop} title="Stop (Esc)">
-      Stop
+    <button ref={ref} type="button" className="btn stop" onClick={onStop} title={t("Stop (Esc)")}>
+      {t("Stop")}
     </button>
   );
 }
@@ -78,7 +79,7 @@ export function ClearableInput({
           type="button"
           className="clear-x"
           tabIndex={-1}
-          title="Clear"
+          title={t("Clear")}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             onValue("");
@@ -92,7 +93,7 @@ export function ClearableInput({
   );
 }
 
-export function CopyButton({ text, label = "Copy" }: { text: () => string; label?: string }) {
+export function CopyButton({ text, label = t("Copy") }: { text: () => string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -104,7 +105,7 @@ export function CopyButton({ text, label = "Copy" }: { text: () => string; label
         setTimeout(() => setDone(false), 1200);
       }}
     >
-      {done ? "Copied" : label}
+      {done ? t("Copied") : label}
     </button>
   );
 }
@@ -116,17 +117,17 @@ function actionsFor(v: string): { tool: string; label: string }[] {
   if (!k) return [];
   const local = isLocalAddr(v);
   const all: { tool: string; label: string; when: boolean }[] = [
-    { tool: "web", label: "Open in browser", when: k !== "asn" },
+    { tool: "web", label: t("Open in browser"), when: k !== "asn" },
     { tool: "ping", label: "Ping", when: k !== "asn" },
-    { tool: "ledping", label: "LED Ping (blink switch port)", when: (k === "ip4" || k === "ip6") && local },
+    { tool: "ledping", label: t("LED Ping (blink switch port)"), when: (k === "ip4" || k === "ip6") && local },
     { tool: "traceroute", label: "Traceroute", when: k !== "asn" },
     { tool: "mtr", label: "MTR", when: k !== "asn" },
     { tool: "geomtr", label: "Geo MTR", when: k !== "asn" && !local },
-    { tool: "portscan", label: "Port scan", when: k !== "asn" },
-    { tool: "nslookup", label: k === "host" ? "NSLookup (addresses)" : "NSLookup (name)", when: k !== "asn" },
-    { tool: "dns", label: "DNS records", when: k === "host" && !local },
+    { tool: "portscan", label: t("Port scan"), when: k !== "asn" },
+    { tool: "nslookup", label: k === "host" ? t("NSLookup (addresses)") : t("NSLookup (name)"), when: k !== "asn" },
+    { tool: "dns", label: t("DNS records"), when: k === "host" && !local },
     { tool: "whois", label: "Whois", when: !local },
-    { tool: "myip", label: "Geolocate", when: k !== "asn" && !local },
+    { tool: "myip", label: t("Geolocate"), when: k !== "asn" && !local },
   ];
   return all.filter((a) => a.when && !(MOBILE && HIDDEN_ON_MOBILE.includes(a.tool)));
 }
@@ -161,8 +162,8 @@ function ActionMenu({ value }: { value: string }) {
         ref={btn}
         type="button"
         className={"copy-ico act-ico" + (at ? " open" : "")}
-        title={`Open ${value} in another tool`}
-        aria-label={`Open ${value} in another tool`}
+        title={t("Open {value} in another tool", { value })}
+        aria-label={t("Open {value} in another tool", { value })}
         aria-haspopup="menu"
         onClick={(e) => {
           e.stopPropagation();
@@ -218,8 +219,8 @@ export function Copyable({ value, children, className }: { value?: string | null
       <button
         type="button"
         className={"copy-ico" + (done ? " done" : "")}
-        title={done ? "Copied" : `Copy ${value}`}
-        aria-label={`Copy ${value}`}
+        title={done ? t("Copied") : t("Copy {value}", { value })}
+        aria-label={t("Copy {value}", { value })}
         onClick={async (e) => {
           e.stopPropagation();
           await copy(value);
@@ -263,7 +264,7 @@ export function RttChart({ samples, height = 90 }: { samples: (number | null)[];
   return (
     <div className="chart-box">
     <span className="chart-label">{data.length ? `${max.toFixed(0)} ms` : ""}</span>
-    <svg className="chart" viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" role="img" aria-label="RTT chart">
+    <svg className="chart" viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" role="img" aria-label={t("RTT chart")}>
       {data.map((v, i) =>
         v == null ? (
           <rect key={i} x={i * bw} y={0} width={Math.max(1, bw - 1)} height={height} className="bar-loss" />
@@ -453,15 +454,15 @@ export function HistoryBar({ history, onPick }: { history: ReturnType<typeof use
         type="button"
         className="chip-star"
         onClick={() => history.toggleFavorite(q)}
-        title={fav ? "Remove from favorites" : "Add to favorites (kept when history is cleared)"}
+        title={fav ? t("Remove from favorites") : t("Add to favorites (kept when history is cleared)")}
       >
         {fav ? "★" : "☆"}
       </button>
-      <button type="button" className="chip-main mono" onClick={() => onPick(q)} title="Run again">
+      <button type="button" className="chip-main mono" onClick={() => onPick(q)} title={t("Run again")}>
         {q}
       </button>
       {fav ? null : (
-        <button type="button" className="chip-x" onClick={() => history.remove(q)} title="Remove from history">
+        <button type="button" className="chip-x" onClick={() => history.remove(q)} title={t("Remove from history")}>
           ×
         </button>
       )}
@@ -471,17 +472,17 @@ export function HistoryBar({ history, onPick }: { history: ReturnType<typeof use
     <div className="history">
       {favs.length ? (
         <>
-          <span className="muted">Favorites:</span>
+          <span className="muted">{t("Favorites:")}</span>
           {favs.map((q) => chip(q, true))}
           {recent.length ? <span className="history-sep" /> : null}
         </>
       ) : null}
       {recent.length ? (
         <>
-          <span className="muted">Recent:</span>
+          <span className="muted">{t("Recent:")}</span>
           {recent.map((q) => chip(q, false))}
-          <button type="button" className="btn ghost small" onClick={history.clear} title="Clear recent (favorites stay)">
-            Clear
+          <button type="button" className="btn ghost small" onClick={history.clear} title={t("Clear recent (favorites stay)")}>
+            {t("Clear")}
           </button>
         </>
       ) : null}

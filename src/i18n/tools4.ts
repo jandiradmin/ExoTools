@@ -1,3 +1,134 @@
-// Translations for: (filled in by the area owner). Key = English text exactly as passed to t().
-export const uk: Record<string, string> = {};
-export const ru: Record<string, string> = {};
+// Translations for: My IP, DNS (dig), NSLookup, Whois. Key = English text exactly as passed to t().
+export const uk: Record<string, string> = {
+  // My IP
+  "not available": "недоступно",
+  Location: "Розташування",
+  ISP: "Провайдер",
+  Org: "Організація",
+  Timezone: "Часовий пояс",
+  Coordinates: "Координати",
+  "My IP": "Мій IP",
+  Refresh: "Оновити",
+  "Public IPv4": "Публічна IPv4",
+  "Public IPv6": "Публічна IPv6",
+  "Look up any IP or host": "Знайти будь-який IP або хост",
+  "e.g. 8.8.8.8 or example.com": "напр. 8.8.8.8 або example.com",
+  Geolocate: "Геолокація",
+  "Lookup: {query}": "Пошук: {query}",
+  "Local interfaces": "Локальні інтерфейси",
+  Interface: "Інтерфейс",
+  Family: "Сімейство",
+  Address: "Адреса",
+  Netmask: "Маска мережі",
+
+  // DNS / NSLookup shared
+  Name: "Ім'я",
+  Type: "Тип",
+  Data: "Дані",
+  Server: "Сервер",
+  "System resolver": "Системний резолвер",
+  "resolver|Custom…": "Інший…",
+  "IP or name, optional :port — e.g. hydrogen.ns.hetzner.com": "IP або ім'я, за потреби :порт — напр. hydrogen.ns.hetzner.com",
+  "IP or ns1.example.com": "IP або ns1.example.com",
+  Lookup: "Запит",
+  ms: "мс",
+
+  // DNS
+  "e.g. example.com, or an IP for PTR": "напр. example.com, або IP для PTR",
+  "All common": "Усі основні",
+  "Copy as dig": "Копіювати як dig",
+  "No records of this type.": "Записів цього типу немає.",
+
+  // NSLookup
+  "Name or IP": "Ім'я або IP",
+  "e.g. google.com or 8.8.8.8": "напр. google.com або 8.8.8.8",
+  "via {server}": "через {server}",
+  "no PTR record": "немає PTR-запису",
+  Aliases: "Псевдоніми",
+  none: "немає",
+
+  // Whois
+  "Domain, IP or ASN": "Домен, IP або ASN",
+  "e.g. example.com, 8.8.8.8, AS13335": "напр. example.com, 8.8.8.8, AS13335",
+  Summary: "Зведення",
+  "Copy all": "Копіювати все",
+  Registrar: "Реєстратор",
+  Created: "Створено",
+  Updated: "Оновлено",
+  Expires: "Закінчується",
+  Status: "Статус",
+  "Name servers": "Сервери імен",
+  Organization: "Організація",
+  Network: "Мережа",
+  "Net name": "Назва мережі",
+  Country: "Країна",
+  "AS name": "Назва AS",
+  Abuse: "Скарги (abuse)",
+};
+
+export const ru: Record<string, string> = {
+  // My IP
+  "not available": "недоступно",
+  Location: "Местоположение",
+  ISP: "Провайдер",
+  Org: "Организация",
+  Timezone: "Часовой пояс",
+  Coordinates: "Координаты",
+  "My IP": "Мой IP",
+  Refresh: "Обновить",
+  "Public IPv4": "Публичный IPv4",
+  "Public IPv6": "Публичный IPv6",
+  "Look up any IP or host": "Найти любой IP или хост",
+  "e.g. 8.8.8.8 or example.com": "напр. 8.8.8.8 или example.com",
+  Geolocate: "Геолокация",
+  "Lookup: {query}": "Поиск: {query}",
+  "Local interfaces": "Локальные интерфейсы",
+  Interface: "Интерфейс",
+  Family: "Семейство",
+  Address: "Адрес",
+  Netmask: "Маска подсети",
+
+  // DNS / NSLookup shared
+  Name: "Имя",
+  Type: "Тип",
+  Data: "Данные",
+  Server: "Сервер",
+  "System resolver": "Системный резолвер",
+  "resolver|Custom…": "Другой…",
+  "IP or name, optional :port — e.g. hydrogen.ns.hetzner.com": "IP или имя, при необходимости :порт — напр. hydrogen.ns.hetzner.com",
+  "IP or ns1.example.com": "IP или ns1.example.com",
+  Lookup: "Запрос",
+  ms: "мс",
+
+  // DNS
+  "e.g. example.com, or an IP for PTR": "напр. example.com, или IP для PTR",
+  "All common": "Все основные",
+  "Copy as dig": "Копировать как dig",
+  "No records of this type.": "Записей этого типа нет.",
+
+  // NSLookup
+  "Name or IP": "Имя или IP",
+  "e.g. google.com or 8.8.8.8": "напр. google.com или 8.8.8.8",
+  "via {server}": "через {server}",
+  "no PTR record": "нет PTR-записи",
+  Aliases: "Псевдонимы",
+  none: "нет",
+
+  // Whois
+  "Domain, IP or ASN": "Домен, IP или ASN",
+  "e.g. example.com, 8.8.8.8, AS13335": "напр. example.com, 8.8.8.8, AS13335",
+  Summary: "Сводка",
+  "Copy all": "Копировать всё",
+  Registrar: "Регистратор",
+  Created: "Создан",
+  Updated: "Обновлён",
+  Expires: "Истекает",
+  Status: "Статус",
+  "Name servers": "Серверы имён",
+  Organization: "Организация",
+  Network: "Сеть",
+  "Net name": "Имя сети",
+  Country: "Страна",
+  "AS name": "Имя AS",
+  Abuse: "Жалобы (abuse)",
+};

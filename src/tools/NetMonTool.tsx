@@ -1,6 +1,7 @@
 import { Fragment, MouseEvent, useEffect, useRef, useState } from "react";
 import { api, errText, flag, Geo, Job, NetApp, NetClass, NetConn, NetMonEvent, openTool, place, Signing } from "../lib/api";
 import { CopyButton, ErrorBox, Stat, Copyable } from "../lib/ui";
+import { t } from "../lib/i18n";
 
 /** Bytes per class in one tick: [rx inet, tx inet, rx lan, tx lan, rx lo, tx lo]. */
 type Vec = number[];
@@ -87,13 +88,13 @@ export function rate(bps: number): string {
   return `${v.toFixed(v < 10 ? 1 : 0)} ${u[i]}`;
 }
 
-function ago(t: number, now: number): string {
-  if (!t) return "—";
-  const s = Math.round((now - t) / 1000);
-  if (s < 5) return "now";
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min`;
-  return `${Math.floor(s / 3600)} h`;
+function ago(ts: number, now: number): string {
+  if (!ts) return "—";
+  const s = Math.round((now - ts) / 1000);
+  if (s < 5) return t("now");
+  if (s < 60) return t("{n} s", { n: s });
+  if (s < 3600) return t("{n} min", { n: Math.floor(s / 60) });
+  return t("{n} h", { n: Math.floor(s / 3600) });
 }
 
 function hue(s: string) {
@@ -114,9 +115,9 @@ function ClassBadges({ v, conns }: { v?: Vec; conns: NetConn[] }) {
   const has = (c: NetClass, i: number) => (v && v[i] + v[i + 1] > 0) || conns.some((x) => x.class === c);
   return (
     <span className="where">
-      {has("inet", 0) ? <span className="cls inet">Internet</span> : null}
-      {has("lan", 2) ? <span className="cls lan">LAN</span> : null}
-      {has("lo", 4) ? <span className="cls lo">Loopback</span> : null}
+      {has("inet", 0) ? <span className="cls inet">{t("Internet")}</span> : null}
+      {has("lan", 2) ? <span className="cls lan">{t("LAN")}</span> : null}
+      {has("lo", 4) ? <span className="cls lo">{t("Loopback")}</span> : null}
     </span>
   );
 }
@@ -136,7 +137,7 @@ const signTone = (k: Signing["kind"]) => (k === "apple" ? "apple" : k === "appst
 function SignBadge({ s }: { s?: Signing }) {
   if (!s) return <span className="muted">…</span>;
   return (
-    <span className={"sign " + signTone(s.kind)} title={[SIGN_LABEL[s.kind], ...s.authority].join("\n")}>
+    <span className={"sign " + signTone(s.kind)} title={[t(SIGN_LABEL[s.kind]), ...s.authority].join("\n")}>
       <svg viewBox="0 0 16 16" width="12" height="12">
         <path d="M8 1l6 2.5v4c0 3.6-2.6 6.5-6 7.5-3.4-1-6-3.9-6-7.5v-4z" fill="currentColor" />
       </svg>
@@ -156,7 +157,7 @@ function ipOf(remote: string): string | null {
 function Owner({ g }: { g?: Geo }) {
   if (!g) return <span className="muted">…</span>;
   if (g.special) return <span className="muted">{g.special}</span>;
-  if (g.status !== "success") return <span className="muted">unknown</span>;
+  if (g.status !== "success") return <span className="muted">{t("unknown")}</span>;
   const org = g.org || g.isp;
   return (
     <span className="owner" title={[place(g), g.isp, g.org, g.asn].filter(Boolean).join("\n")}>
@@ -182,7 +183,7 @@ function TrafficChart({ bins, binMs, period }: { bins: [number, number][]; binMs
     const r = e.currentTarget.getBoundingClientRect();
     setHover(Math.max(0, Math.min(bins.length - 1, Math.round(((e.clientX - r.left) / r.width) * (bins.length - 1)))));
   };
-  const span = (ms: number) => (ms >= 3600_000 ? `${ms / 3600_000} h` : `${ms / 60_000} min`);
+  const span = (ms: number) => (ms >= 3600_000 ? t("{n} h", { n: ms / 3600_000 }) : t("{n} min", { n: ms / 60_000 }));
   const hb = hover != null ? bins[hover] : null;
   const hAgo = hover != null ? (bins.length - 1 - hover) * binMs : 0;
   return (
@@ -196,14 +197,14 @@ function TrafficChart({ bins, binMs, period }: { bins: [number, number][]; binMs
       </svg>
       {hb ? (
         <span className="chart-tip mono" style={{ left: `${(hover! / Math.max(1, bins.length - 1)) * 100}%` }}>
-          {hAgo < 1000 ? "now" : `−${hAgo >= 60_000 ? `${(hAgo / 60_000).toFixed(hAgo % 60_000 ? 1 : 0)} min` : `${Math.round(hAgo / 1000)} s`}`}
+          {hAgo < 1000 ? t("now") : `−${hAgo >= 60_000 ? t("{n} min", { n: (hAgo / 60_000).toFixed(hAgo % 60_000 ? 1 : 0) }) : t("{n} s", { n: Math.round(hAgo / 1000) })}`}
           <br />↓ {rate(hb[0])}
           <br />↑ {rate(hb[1])}
         </span>
       ) : null}
       <div className="chart-axis muted">
         <span>−{span(period)}</span>
-        <span>now</span>
+        <span>{t("now")}</span>
       </div>
     </div>
   );
@@ -409,7 +410,7 @@ export function NetMonTool() {
   const idleCount = rows.filter(isIdle).length;
   const shown = showIdle ? rows : rows.filter((r) => !isIdle(r));
   const idleText = (r: (typeof rows)[number]) =>
-    r.m.lastActive ? `idle ${ago(r.m.lastActive, now)}` : `idle ≥ ${ago(started.current, now).replace("now", "0 s")}`;
+    r.m.lastActive ? t("idle {time}", { time: ago(r.m.lastActive, now) }) : t("idle ≥ {time}", { time: ago(started.current, now).replace(t("now"), t("{n} s", { n: 0 })) });
 
   // Signing info for every app in the table, fetched once per path.
   const needSign = rows.map((r) => r.m.path).filter((p): p is string => !!p && !askedSign.current.has(p));
@@ -469,7 +470,7 @@ export function NetMonTool() {
         <div className="seg">
           {FILTERS.map(([f, l]) => (
             <button key={f} type="button" className={"tab" + (filter === f ? " active" : "")} onClick={() => setFilter(f)}>
-              {l}
+              {t(l)}
             </button>
           ))}
         </div>
@@ -481,38 +482,38 @@ export function NetMonTool() {
               type="button"
               className={"tab" + (period === p ? " active" : "")}
               onClick={() => setPeriod(p)}
-              title={p > sinceStart && running ? "Monitoring started less than this ago — shows what was collected so far" : undefined}
+              title={p > sinceStart && running ? t("Monitoring started less than this ago — shows what was collected so far") : undefined}
             >
-              {l}
+              {t(l)}
             </button>
           ))}
         </div>
-        <select value={interval} onChange={(e) => changeInterval(Number(e.target.value))} title="Sampling interval">
+        <select value={interval} onChange={(e) => changeInterval(Number(e.target.value))} title={t("Sampling interval")}>
           {[1000, 2000, 5000].map((v) => (
             <option key={v} value={v}>
-              every {v / 1000} s
+              {t("every {n} s", { n: v / 1000 })}
             </option>
           ))}
         </select>
         {running ? (
           <button type="button" className="btn stop" onClick={stop}>
-            Pause
+            {t("Pause")}
           </button>
         ) : (
           <button type="button" className="btn primary" onClick={() => start()}>
-            Start
+            {t("Start")}
           </button>
         )}
       </div>
       <ErrorBox error={error} />
 
       <div className="stats">
-        <Stat label="Apps" value={rows.length} />
-        <Stat label="Connections" value={sum[4]} />
-        <Stat label="Download now" value={rate(sum[2])} />
-        <Stat label="Upload now" value={rate(sum[3])} />
-        <Stat label="Received" value={bytes(sum[0])} />
-        <Stat label="Sent" value={bytes(sum[1])} />
+        <Stat label={t("Apps")} value={rows.length} />
+        <Stat label={t("Connections")} value={sum[4]} />
+        <Stat label={t("Download now")} value={rate(sum[2])} />
+        <Stat label={t("Upload now")} value={rate(sum[3])} />
+        <Stat label={t("Received")} value={bytes(sum[0])} />
+        <Stat label={t("Sent")} value={bytes(sum[1])} />
       </div>
 
       <div className="card chart-card">
@@ -520,15 +521,15 @@ export function NetMonTool() {
           {sel ? (
             <>
               <Avatar name={sel.name} /> {sel.name}
-              <button type="button" className="btn ghost small" style={{ marginLeft: 0 }} onClick={() => setSelected(null)} title="Show all applications">
-                × All apps
+              <button type="button" className="btn ghost small" style={{ marginLeft: 0 }} onClick={() => setSelected(null)} title={t("Show all applications")}>
+                × {t("All apps")}
               </button>
             </>
           ) : (
-            <>Bandwidth · all applications</>
+            <>{t("Bandwidth · all applications")}</>
           )}
           <span className="legend">
-            <i className="dl" /> Download <i className="ul" /> Upload
+            <i className="dl" /> {t("Download")} <i className="ul" /> {t("Upload")}
           </span>
         </div>
         <TrafficChart bins={toRate(sel ? binsSel : binsAll)} binMs={binMs} period={period} />
@@ -536,10 +537,10 @@ export function NetMonTool() {
 
       <div className="statusline">
         <span className="muted">
-          {running ? <span className="dot on" /> : <span className="dot off" />} {running ? "Monitoring" : "Paused"} — click an app to see its connections and signature.
+          {running ? <span className="dot on" /> : <span className="dot off" />} {running ? t("Monitoring") : t("Paused")} — {t("click an app to see its connections and signature.")}
         </span>
         <span className="spacer" />
-        <label className="check-inline" title="Apps with open connections but no traffic during the period">
+        <label className="check-inline" title={t("Apps with open connections but no traffic during the period")}>
           <input
             type="checkbox"
             checked={showIdle}
@@ -548,18 +549,18 @@ export function NetMonTool() {
               localStorage.setItem("exotools.netmon.idle", e.target.checked ? "1" : "0");
             }}
           />{" "}
-          Show idle{idleCount ? ` (${idleCount})` : ""}
+          {t("Show idle")}{idleCount ? ` (${idleCount})` : ""}
         </label>
         {filter === "all" && (
-          <label className="check-inline" title="Leave out local-network traffic and sockets (mDNS *:5353, router, printers…) in All">
-            <input type="checkbox" checked={hideLan} onChange={(e) => setHideLan(e.target.checked)} /> Hide LAN
+          <label className="check-inline" title={t("Leave out local-network traffic and sockets (mDNS *:5353, router, printers…) in All")}>
+            <input type="checkbox" checked={hideLan} onChange={(e) => setHideLan(e.target.checked)} /> {t("Hide LAN")}
           </label>
         )}
-        <input className="filter" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search apps, IPs…" spellCheck={false} />
-        <button type="button" className="btn ghost small" onClick={reset} title="Forget collected history">
-          Reset
+        <input className="filter" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search apps, IPs…")} spellCheck={false} />
+        <button type="button" className="btn ghost small" onClick={reset} title={t("Forget collected history")}>
+          {t("Reset")}
         </button>
-        <CopyButton text={report} label="Copy table" />
+        <CopyButton text={report} label={t("Copy table")} />
       </div>
 
       <div className="card table-wrap">
@@ -578,15 +579,15 @@ export function NetMonTool() {
           </colgroup>
           <thead>
             <tr>
-              {th("name", "Application", false)}
-              <th>Signing</th>
-              <th>Where</th>
-              {th("conns", "Conns")}
-              {th("rateIn", "↓ now")}
-              {th("rateOut", "↑ now")}
-              {th("rx", "Received")}
-              {th("tx", "Sent")}
-              {th("last", "Last activity")}
+              {th("name", t("Application"), false)}
+              <th>{t("Signing")}</th>
+              <th>{t("Where")}</th>
+              {th("conns", t("Conns"))}
+              {th("rateIn", t("↓ now"))}
+              {th("rateOut", t("↑ now"))}
+              {th("rx", t("Received"))}
+              {th("tx", t("Sent"))}
+              {th("last", t("Last activity"))}
             </tr>
           </thead>
           <tbody>
@@ -604,7 +605,7 @@ export function NetMonTool() {
                         <span className="caret">{open ? "▾" : "▸"}</span>
                         <Avatar name={r.m.name} />
                         <span className="ellip app-name">{r.m.name}</span>
-                        {r.rateIn + r.rateOut > 0 ? <span className="dot on" title="Active now" /> : null}
+                        {r.rateIn + r.rateOut > 0 ? <span className="dot on" title={t("Active now")} /> : null}
                       </span>
                     </td>
                     <td>{r.m.path ? <SignBadge s={sg} /> : <span className="muted">—</span>}</td>
@@ -616,7 +617,7 @@ export function NetMonTool() {
                     <td className="r mono">{r.rateOut ? rate(r.rateOut) : <span className="muted">—</span>}</td>
                     <td className="r mono b">{bytes(r.rx)}</td>
                     <td className="r mono">{bytes(r.tx)}</td>
-                    <td className="r muted" title={idle ? "Connections are open, but nothing was sent or received during the selected period" : undefined}>
+                    <td className="r muted" title={idle ? t("Connections are open, but nothing was sent or received during the selected period") : undefined}>
                       {idle ? idleText(r) : ago(r.m.lastActive, now)}
                     </td>
                   </tr>
@@ -635,21 +636,21 @@ export function NetMonTool() {
                         {sg ? (
                           <div className="sign-info">
                             <SignBadge s={sg} />
-                            <span className="muted">{SIGN_LABEL[sg.kind]}</span>
+                            <span className="muted">{t(SIGN_LABEL[sg.kind])}</span>
                             {sg.teamId ? (
                               <span>
                                 <span className="muted">Team ID</span> <span className="mono">{sg.teamId}</span>
                               </span>
                             ) : null}
                             {sg.identifier ? <span className="mono muted">{sg.identifier}</span> : null}
-                            {sg.notarized ? <span className="cls lan">Notarized</span> : null}
+                            {sg.notarized ? <span className="cls lan">{t("Notarized")}</span> : null}
                             {sg.hardenedRuntime ? <span className="cls lo">Hardened runtime</span> : null}
                             {sg.authority.length ? (
-                              <span className="chain muted" title="Certificate chain">
+                              <span className="chain muted" title={t("Certificate chain")}>
                                 {sg.authority.join(" → ")}
                               </span>
                             ) : null}
-                            {sg.timestamp ? <span className="muted">signed {sg.timestamp}</span> : null}
+                            {sg.timestamp ? <span className="muted">{t("signed {date}", { date: sg.timestamp })}</span> : null}
                           </div>
                         ) : null}
                         <table className="table conns">
@@ -667,16 +668,16 @@ export function NetMonTool() {
                           </colgroup>
                           <thead>
                             <tr>
-                              <th>Remote</th>
-                              <th>Owner · country</th>
-                              <th>Where</th>
-                              <th>Proto</th>
-                              <th>State</th>
-                              <th>Local</th>
-                              <th className="r">↓ now</th>
-                              <th className="r">↑ now</th>
-                              <th className="r">Received</th>
-                              <th className="r">Sent</th>
+                              <th>{t("Remote")}</th>
+                              <th>{t("Owner · country")}</th>
+                              <th>{t("Where")}</th>
+                              <th>{t("Proto")}</th>
+                              <th>{t("State")}</th>
+                              <th>{t("Local")}</th>
+                              <th className="r">{t("↓ now")}</th>
+                              <th className="r">{t("↑ now")}</th>
+                              <th className="r">{t("Received")}</th>
+                              <th className="r">{t("Sent")}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -689,16 +690,16 @@ export function NetMonTool() {
                                   {c.class === "inet" ? (
                                     <span className="owner-cell">
                                       <Owner g={geo[ipOf(c.remote) ?? ""]} />
-                                      <button type="button" className="btn ghost small" title="Whois: who owns this IP" onClick={() => openTool("whois", ipOf(c.remote)!)}>
+                                      <button type="button" className="btn ghost small" title={t("Whois: who owns this IP")} onClick={() => openTool("whois", ipOf(c.remote)!)}>
                                         Whois
                                       </button>
                                     </span>
                                   ) : (
-                                    <span className="muted">{!ipOf(c.remote) ? "not connected (listening)" : c.class === "lo" ? "this computer" : "local network"}</span>
+                                    <span className="muted">{!ipOf(c.remote) ? t("not connected (listening)") : c.class === "lo" ? t("this computer") : t("local network")}</span>
                                   )}
                                 </td>
                                 <td>
-                                  <span className={"cls " + c.class}>{CLASS_LABEL[c.class]}</span>
+                                  <span className={"cls " + c.class}>{t(CLASS_LABEL[c.class])}</span>
                                 </td>
                                 <td className="mono">{c.proto}</td>
                                 <td className="muted">{c.state || "—"}</td>
@@ -714,7 +715,7 @@ export function NetMonTool() {
                             {conns.length === 0 ? (
                               <tr>
                                 <td colSpan={10} className="empty">
-                                  No open connections right now{r.rx + r.tx ? " — the traffic above was on connections that are already closed." : "."}
+                                  {r.rx + r.tx ? t("No open connections right now — the traffic above was on connections that are already closed.") : t("No open connections right now.")}
                                 </td>
                               </tr>
                             ) : null}
@@ -729,7 +730,7 @@ export function NetMonTool() {
             {shown.length === 0 ? (
               <tr>
                 <td colSpan={9} className="empty">
-                  {running ? "Collecting… applications appear here as they use the network." : q ? "Nothing matches the search." : "Press Start to monitor network activity."}
+                  {running ? t("Collecting… applications appear here as they use the network.") : q ? t("Nothing matches the search.") : t("Press Start to monitor network activity.")}
                 </td>
               </tr>
             ) : null}

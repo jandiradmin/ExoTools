@@ -1,5 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { api, errText, MOBILE, Job, LanEvent, LanHost, openTool, openInBrowser } from "../lib/api";
+import { t } from "../lib/i18n";
 import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
 
 const ipNum = (ip: string) => ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
@@ -80,7 +81,7 @@ export function LanScanTool() {
     ? all.filter((h) => [h.ip, h.mac, h.vendor, h.hostname, h.friendly, h.model, ...(h.services ?? [])].some((v) => v?.toLowerCase().includes(q)))
     : all;
   const pct = total ? Math.round((100 * done) / total) : 0;
-  const vendorText = (h: LanHost) => h.vendor ?? (h.randomMac ? "private (random) MAC" : "");
+  const vendorText = (h: LanHost, ui = false) => h.vendor ?? (h.randomMac ? (ui ? t("private (random) MAC") : "private (random) MAC") : "");
 
   const report = () =>
     [
@@ -98,39 +99,38 @@ export function LanScanTool() {
   return (
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
-        <Field label="Network" grow hint="Leave empty to scan the network this computer is on. Or type a range like 192.168.1.0/24 (up to /20).">
+        <Field label={t("Network")} grow hint={t("Leave empty to scan the network this computer is on. Or type a range like 192.168.1.0/24 (up to /20).")}>
           <ClearableInput
             value={network}
             onValue={setNetwork}
-            placeholder={info?.network ? `auto (${info.network})` : "auto — e.g. 192.168.1.0/24"}
+            placeholder={info?.network ? t("auto ({network})", { network: info.network }) : t("auto — e.g. 192.168.1.0/24")}
             spellCheck={false}
             data-main
           />
         </Field>
-        <Field label="Timeout ms" hint="How long to wait for each address to answer the ping.">
+        <Field label={t("Timeout ms")} hint={t("How long to wait for each address to answer the ping.")}>
           <NumInput value={timeout} onChange={setTimeoutMs} min={200} max={5000} step={100} />
         </Field>
         <div className="checks">
-          <label title="Look up device names (DNS, mDNS/Bonjour, NetBIOS)">
-            <input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> Names
+          <label title={t("Look up device names (DNS, mDNS/Bonjour, NetBIOS)")}>
+            <input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> {t("Names")}
           </label>
         </div>
-        <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} label="Scan" />
+        <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} label={t("Scan")} />
       </form>
       <ErrorBox error={error} />
       {blocked ? (
         <div className="error">
-          macOS is blocking ExoIPtools from the local network, so only the router and this computer show up.
-          Turn on ExoIPtools in System Settings → Privacy &amp; Security → Local Network, then scan again
-          (restart ExoIPtools if it does not help).
+          {t("macOS is blocking ExoIPtools from the local network, so only the router and this computer show up.")}{" "}
+          {t("Turn on ExoIPtools in System Settings → Privacy & Security → Local Network, then scan again (restart ExoIPtools if it does not help).")}
         </div>
       ) : null}
 
       <div className="stats">
-        <Stat label="Devices" value={all.length || (running ? "…" : "—")} tone={all.length ? "good" : ""} />
-        <Stat label="Scanned" value={`${done}/${total || "—"}`} />
-        <Stat label="With MAC" value={all.filter((h) => h.mac).length} />
-        <Stat label="Time" value={elapsed != null ? (elapsed / 1000).toFixed(1) : running ? "…" : "—"} unit="s" />
+        <Stat label={t("Devices")} value={all.length || (running ? "…" : "—")} tone={all.length ? "good" : ""} />
+        <Stat label={t("Scanned")} value={`${done}/${total || "—"}`} />
+        <Stat label={t("With MAC")} value={all.filter((h) => h.mac).length} />
+        <Stat label={t("Time")} value={elapsed != null ? (elapsed / 1000).toFixed(1) : running ? "…" : "—"} unit={t("s")} />
       </div>
       {running || elapsed != null ? (
         <div className="progress">
@@ -142,7 +142,7 @@ export function LanScanTool() {
         {info ? (
           <span>
             <b className="mono">{info.network}</b>
-            {info.iface ? <span className="muted"> on {info.iface}</span> : null}
+            {info.iface ? <span className="muted"> {t("on {iface}", { iface: info.iface })}</span> : null}
             <span className="muted">
               {" "}
               · {info.method}
@@ -152,26 +152,26 @@ export function LanScanTool() {
         ) : (
           <span className="muted">
             {MOBILE
-              ? "Finds the devices on your Wi-Fi network and asks each one who it is (Bonjour, UPnP, NetBIOS) — like Fing."
-              : "Finds every device on your local network by ARP and asks each one who it is (Bonjour, UPnP, NetBIOS). No admin rights needed."}
+              ? t("Finds the devices on your Wi-Fi network and asks each one who it is (Bonjour, UPnP, NetBIOS) — like Fing.")
+              : t("Finds every device on your local network by ARP and asks each one who it is (Bonjour, UPnP, NetBIOS). No admin rights needed.")}
           </span>
         )}
         <span className="spacer" />
         {all.length > 5 ? (
-          <input className="filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter…" spellCheck={false} />
+          <input className="filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Filter…")} spellCheck={false} />
         ) : null}
-        {all.length ? <CopyButton text={report} label="Copy list" /> : null}
+        {all.length ? <CopyButton text={report} label={t("Copy list")} /> : null}
       </div>
 
       <div className="card table-wrap">
         <table className="table hops">
           <thead>
             <tr>
-              <th>IP address</th>
-              <th>Name</th>
-              <th>MAC address · vendor</th>
-              <th className="r">Ping</th>
-              <th className="r acts-col">Actions</th>
+              <th>{t("IP address")}</th>
+              <th>{t("Name")}</th>
+              <th>{t("MAC address · vendor")}</th>
+              <th className="r">{t("Ping")}</th>
+              <th className="r acts-col">{t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -179,8 +179,8 @@ export function LanScanTool() {
               <tr key={h.ip}>
                 <td className="mono b nowrap">
                   <Copyable value={h.ip} />
-                  {h.isSelf ? <span className="pill">this computer</span> : null}
-                  {h.isGateway ? <span className="pill">router</span> : null}
+                  {h.isSelf ? <span className="pill">{t("this computer")}</span> : null}
+                  {h.isGateway ? <span className="pill">{t("router")}</span> : null}
                   <div className="acts-inline">
                     <RowActions ip={h.ip} />
                   </div>
@@ -202,13 +202,13 @@ export function LanScanTool() {
                 <td>
                   <div className="mono nowrap">{h.mac ? <Copyable value={h.mac} /> : <span className="muted">—</span>}</div>
                   {h.mac ? (
-                    <div className="ellip vendor muted" title={vendorText(h)}>
-                      {vendorText(h) || "unknown vendor"}
+                    <div className="ellip vendor muted" title={vendorText(h, true)}>
+                      {vendorText(h, true) || t("unknown vendor")}
                     </div>
                   ) : null}
                 </td>
                 <td className="r mono nowrap">
-                  {h.isSelf ? <span className="muted">—</span> : h.rttMs != null ? `${h.rttMs.toFixed(1)} ms` : <span className="muted" title="Answers ARP but not ping">no reply</span>}
+                  {h.isSelf ? <span className="muted">—</span> : h.rttMs != null ? `${h.rttMs.toFixed(1)} ms` : <span className="muted" title={t("Answers ARP but not ping")}>{t("no reply")}</span>}
                 </td>
                 <td className="r nowrap acts-col">
                   <RowActions ip={h.ip} />
@@ -219,12 +219,12 @@ export function LanScanTool() {
               <tr>
                 <td colSpan={5} className="empty">
                   {running
-                    ? "Scanning… devices appear here as they answer."
+                    ? t("Scanning… devices appear here as they answer.")
                     : q && all.length
-                      ? "Nothing matches the filter."
+                      ? t("Nothing matches the filter.")
                       : elapsed != null
-                        ? "No devices found."
-                        : "Press Scan to find the devices on your network."}
+                        ? t("No devices found.")
+                        : t("Press Scan to find the devices on your network.")}
                 </td>
               </tr>
             ) : null}
@@ -239,22 +239,22 @@ export function LanScanTool() {
 function RowActions({ ip }: { ip: string }) {
   return (
     <div className="row-acts">
-      <button type="button" title={`Open http://${ip} in the browser`} onClick={() => openInBrowser(ip)}>
+      <button type="button" title={t("Open http://{ip} in the browser", { ip })} onClick={() => openInBrowser(ip)}>
         Web
       </button>
-      <button type="button" title={`Ping ${ip}`} onClick={() => openTool("ping", ip)}>
+      <button type="button" title={t("Ping {ip}", { ip })} onClick={() => openTool("ping", ip)}>
         Ping
       </button>
-      <button type="button" title={`Blink the switch port LED of ${ip} (LED Ping)`} onClick={() => openTool("ledping", ip)}>
+      <button type="button" title={t("Blink the switch port LED of {ip} (LED Ping)", { ip })} onClick={() => openTool("ledping", ip)}>
         LED
       </button>
       {MOBILE ? null : (
-        <button type="button" title={`Traceroute to ${ip}`} onClick={() => openTool("traceroute", ip)}>
+        <button type="button" title={t("Traceroute to {ip}", { ip })} onClick={() => openTool("traceroute", ip)}>
           Trace
         </button>
       )}
-      <button type="button" title={`Scan TCP ports on ${ip}`} onClick={() => openTool("portscan", ip)}>
-        Ports
+      <button type="button" title={t("Scan TCP ports on {ip}", { ip })} onClick={() => openTool("portscan", ip)}>
+        {t("Ports")}
       </button>
     </div>
   );

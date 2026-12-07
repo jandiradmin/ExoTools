@@ -32,9 +32,20 @@ export function currentLang(): Lang {
 
 /** Translate an English UI string; `{name}` placeholders are filled from `vars`. */
 export function t(en: string, vars?: Record<string, string | number>): string {
-  const s = lang === "en" ? en : (dictionaries[lang][en] ?? en);
+  return fill(lang === "en" ? en : (dictionaries[lang][en] ?? en), vars);
+}
+
+function fill(s: string, vars?: Record<string, string | number>): string {
   if (!vars) return s;
   return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}
+
+/** Like t(), for an English word that needs a different translation in one place:
+ *  looks up "context|English" (e.g. "verb|Download") and falls back to the English text. */
+export function tx(context: string, en: string, vars?: Record<string, string | number>): string {
+  const key = `${context}|${en}`;
+  const hit = lang === "en" ? undefined : dictionaries[lang][key];
+  return hit ? fill(hit, vars) : t(en, vars);
 }
 
 /** Pick the right plural form: en [one, other]; uk/ru [one, few, many]. */

@@ -1,5 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, Job, ms, PingEvent } from "../lib/api";
+import { t } from "../lib/i18n";
 import { CopyButton, ErrorBox, Field, RttChart, RunButton, Stat, NumInput, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 interface Line {
@@ -45,12 +46,12 @@ export function PingTool() {
           seq: ev.seq,
           text:
             mode === "tcp"
-              ? `connected to ${ev.ip}: seq=${ev.seq} time=${ev.rttMs.toFixed(2)} ms`
-              : `${ev.bytes} bytes from ${ev.ip}: icmp_seq=${ev.seq}${ev.ttl != null ? ` ttl=${ev.ttl}` : ""} time=${ev.rttMs.toFixed(2)} ms`,
+              ? t("connected to {ip}: seq={seq} time={time} ms", { ip: ev.ip, seq: ev.seq, time: ev.rttMs.toFixed(2) })
+              : t("{bytes} bytes from {ip}: icmp_seq={seq}", { bytes: ev.bytes, ip: ev.ip, seq: ev.seq }) + `${ev.ttl != null ? ` ttl=${ev.ttl}` : ""} ` + t("time={time} ms", { time: ev.rttMs.toFixed(2) }),
         });
       } else if (ev.kind === "timeout") {
         setSamples((s) => [...s, null]);
-        addLine({ seq: ev.seq, text: `Request timeout for seq ${ev.seq}`, tone: "bad" });
+        addLine({ seq: ev.seq, text: t("Request timeout for seq {seq}", { seq: ev.seq }), tone: "bad" });
       } else if (ev.kind === "error") {
         setSamples((s) => [...s, null]);
         addLine({ seq: ev.seq, text: `seq ${ev.seq}: ${ev.message}`, tone: "warn" });
@@ -93,33 +94,33 @@ export function PingTool() {
   return (
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
-        <Field label="Host" grow>
-          <ClearableInput value={host} onValue={setHost} placeholder="e.g. 1.1.1.1 or google.com" spellCheck={false} data-main list={history.listId} />
+        <Field label={t("Host")} grow>
+          <ClearableInput value={host} onValue={setHost} placeholder={t("e.g. 1.1.1.1 or google.com")} spellCheck={false} data-main list={history.listId} />
         </Field>
-        <Field label="Mode">
+        <Field label={t("Mode")}>
           <select value={mode} onChange={(e) => setMode(e.target.value as "icmp" | "tcp")}>
             <option value="icmp">ICMP</option>
-            <option value="tcp">TCP connect</option>
+            <option value="tcp">{t("TCP connect")}</option>
           </select>
         </Field>
         {mode === "tcp" ? (
-          <Field label="Port">
+          <Field label={t("Port")}>
             <NumInput value={port} onChange={setPort} min={1} max={65535} />
           </Field>
         ) : (
-          <Field label="Size">
+          <Field label={t("Size")}>
             <NumInput value={size} onChange={setSize} min={0} max={65000} />
           </Field>
         )}
-        <Field label="Count (0 = ∞)">
+        <Field label={t("Count (0 = ∞)")}>
           <NumInput value={count} onChange={setCount} min={0} />
         </Field>
-        <Field label="Interval ms">
+        <Field label={t("Interval ms")}>
           <NumInput value={interval} onChange={setIntervalMs} min={100} step={100} />
         </Field>
         <Field label="IP">
           <select value={family} onChange={(e) => setFamily(e.target.value as Family)}>
-            <option value="any">Auto</option>
+            <option value="any">{t("Auto")}</option>
             <option value="v4">IPv4</option>
             <option value="v6">IPv6</option>
           </select>
@@ -130,24 +131,24 @@ export function PingTool() {
       <ErrorBox error={error} />
 
       <div className="stats">
-        <Stat label="Sent" value={sent} />
-        <Stat label="Received" value={ok.length} />
-        <Stat label="Loss" value={loss.toFixed(1)} unit="%" tone={sent ? (loss === 0 ? "good" : loss < 20 ? "warn" : "bad") : ""} />
-        <Stat label="Min" value={ms(min)} unit="ms" />
-        <Stat label="Avg" value={ms(avg)} unit="ms" />
-        <Stat label="Max" value={ms(max)} unit="ms" />
-        <Stat label="StdDev" value={ms(stdev)} unit="ms" />
-        <Stat label="Jitter" value={ms(jitter)} unit="ms" />
+        <Stat label={t("Sent")} value={sent} />
+        <Stat label={t("Received")} value={ok.length} />
+        <Stat label={t("Loss")} value={loss.toFixed(1)} unit="%" tone={sent ? (loss === 0 ? "good" : loss < 20 ? "warn" : "bad") : ""} />
+        <Stat label={t("Min")} value={ms(min)} unit="ms" />
+        <Stat label={t("Avg")} value={ms(avg)} unit="ms" />
+        <Stat label={t("Max")} value={ms(max)} unit="ms" />
+        <Stat label={t("StdDev")} value={ms(stdev)} unit="ms" />
+        <Stat label={t("Jitter")} value={ms(jitter)} unit="ms" />
       </div>
       <div className="card">
         <div className="card-title">
-          Round-trip time {target ? <span className="muted mono">→ {target}</span> : null}
-          <CopyButton text={report} label="Copy report" />
+          {t("Round-trip time")} {target ? <span className="muted mono">→ {target}</span> : null}
+          <CopyButton text={report} label={t("Copy report")} />
         </div>
         <RttChart samples={samples} />
       </div>
       <div className="log mono" ref={logRef}>
-        {lines.length === 0 ? <div className="muted">Press Start to begin pinging.</div> : null}
+        {lines.length === 0 ? <div className="muted">{t("Press Start to begin pinging.")}</div> : null}
         {lines.map((l, i) => (
           <div key={i} className={l.tone}>
             {l.text}

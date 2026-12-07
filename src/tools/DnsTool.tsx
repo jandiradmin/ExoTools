@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, DnsResult, errText } from "../lib/api";
+import { t, tx, plural } from "../lib/i18n";
 import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 const TYPES = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "SRV", "CAA", "PTR", "HTTPS", "DS", "DNSKEY"];
@@ -30,7 +31,7 @@ export function DnsTool() {
       // Reverse lookups are what people want when they type an IP.
       const looksLikeIp = /^[\d.]+$|:/.test(q);
       const types = type === "ALL" ? ALL : [looksLikeIp && type === "A" ? "PTR" : type];
-      const settled = await Promise.allSettled(types.map((t) => api.dns(q, t, srv, tcp)));
+      const settled = await Promise.allSettled(types.map((rt) => api.dns(q, rt, srv, tcp)));
       const ok = settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
       const failed = settled.flatMap((s, i) => (s.status === "rejected" ? [`${types[i]}: ${errText(s.reason)}`] : []));
       setResults(ok);
@@ -54,29 +55,29 @@ export function DnsTool() {
   return (
     <div className="tool">
       <form className="toolbar form" onSubmit={run}>
-        <Field label="Name" grow>
-          <ClearableInput value={name} onValue={setName} placeholder="e.g. example.com, or an IP for PTR" spellCheck={false} data-main list={history.listId} />
+        <Field label={t("Name")} grow>
+          <ClearableInput value={name} onValue={setName} placeholder={t("e.g. example.com, or an IP for PTR")} spellCheck={false} data-main list={history.listId} />
         </Field>
-        <Field label="Type">
+        <Field label={t("Type")}>
           <select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="ALL">All common</option>
-            {TYPES.map((t) => (
-              <option key={t}>{t}</option>
+            <option value="ALL">{t("All common")}</option>
+            {TYPES.map((rt) => (
+              <option key={rt}>{rt}</option>
             ))}
           </select>
         </Field>
-        <Field label="Server">
+        <Field label={t("Server")}>
           <select value={server} onChange={(e) => setServer(e.target.value)}>
-            <option value="system">System resolver</option>
+            <option value="system">{t("System resolver")}</option>
             <option value="cloudflare">Cloudflare 1.1.1.1</option>
             <option value="google">Google 8.8.8.8</option>
             <option value="quad9">Quad9 9.9.9.9</option>
-            <option value="custom">Custom…</option>
+            <option value="custom">{tx("resolver", "Custom…")}</option>
           </select>
         </Field>
         {server === "custom" ? (
-          <Field label="Server" hint="IP or name, optional :port — e.g. hydrogen.ns.hetzner.com">
-            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="IP or ns1.example.com" className="mono" />
+          <Field label={t("Server")} hint={t("IP or name, optional :port — e.g. hydrogen.ns.hetzner.com")}>
+            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={t("IP or ns1.example.com")} className="mono" />
           </Field>
         ) : null}
         <div className="checks">
@@ -84,7 +85,7 @@ export function DnsTool() {
             <input type="checkbox" checked={tcp} onChange={(e) => setTcp(e.target.checked)} /> TCP
           </label>
         </div>
-        <RunButton running={running} onRun={() => {}} label="Lookup" />
+        <RunButton running={running} onRun={() => {}} label={t("Lookup")} />
       </form>
       <HistoryBar history={history} onPick={(q) => { setName(q); run(undefined, q); }} />
       <ErrorBox error={error} />
@@ -92,10 +93,10 @@ export function DnsTool() {
       {results.length ? (
         <div className="statusline">
           <span>
-            Server <b className="mono">{results[0].server}</b>
+            {t("Server")} <b className="mono">{results[0].server}</b>
           </span>
           <span className="spacer" />
-          <CopyButton text={digText} label="Copy as dig" />
+          <CopyButton text={digText} label={t("Copy as dig")} />
         </div>
       ) : null}
 
@@ -104,17 +105,17 @@ export function DnsTool() {
           <div className="card-title">
             <span className="pill">{r.recordType}</span>
             <span className="muted">
-              {r.records.length} record{r.records.length === 1 ? "" : "s"} · {r.elapsedMs.toFixed(0)} ms
+              {r.records.length} {plural(r.records.length, ["record", "records"], ["запис", "записи", "записів"], ["запись", "записи", "записей"])} · {r.elapsedMs.toFixed(0)} {t("ms")}
             </span>
           </div>
           {r.records.length ? (
             <table className="table">
               <thead>
                 <tr>
-                  <th>Name</th>
+                  <th>{t("Name")}</th>
                   <th className="r">TTL</th>
-                  <th>Type</th>
-                  <th>Data</th>
+                  <th>{t("Type")}</th>
+                  <th>{t("Data")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -133,7 +134,7 @@ export function DnsTool() {
               </tbody>
             </table>
           ) : (
-            <div className="muted pad">No records of this type.</div>
+            <div className="muted pad">{t("No records of this type.")}</div>
           )}
         </div>
       ))}

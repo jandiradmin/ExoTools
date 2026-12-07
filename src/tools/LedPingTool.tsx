@@ -18,6 +18,7 @@ import {
   Stat,
   useHistory,
 } from "../lib/ui";
+import { t } from "../lib/i18n";
 
 type Pattern = "blink" | "slow" | "fast" | "count" | "morse" | "solid";
 
@@ -240,8 +241,8 @@ export function LedPingTool() {
     if (!router.trim()) {
       setError(
         isSnmp
-          ? "Type the switch address."
-          : "Type the router address (e.g. 192.168.88.1).",
+          ? t("Type the switch address.")
+          : t("Type the router address (e.g. 192.168.88.1)."),
       );
       return;
     }
@@ -265,8 +266,14 @@ export function LedPingTool() {
       if (host.trim() && !r.found)
         setError(
           r.mac
-            ? `${cleanHost(host)} (${r.mac}) is not in the switch's MAC table: it may be behind another switch, or idle. Ping it and try again, or pick the port by hand.`
-            : `No MAC address for ${cleanHost(host)}: ping it first, or pick the port by hand.`,
+            ? t(
+                "{host} ({mac}) is not in the switch's MAC table: it may be behind another switch, or idle. Ping it and try again, or pick the port by hand.",
+                { host: cleanHost(host), mac: r.mac },
+              )
+            : t(
+                "No MAC address for {host}: ping it first, or pick the port by hand.",
+                { host: cleanHost(host) },
+              ),
         );
     } catch (err) {
       setError(errText(err));
@@ -279,13 +286,13 @@ export function LedPingTool() {
   const start = async (e?: FormEvent, override?: string) => {
     e?.preventDefault();
     if (running) return;
-    const t = cleanHost(override ?? host);
+    const h = cleanHost(override ?? host);
     if (mtMode) {
       if (!mtPort) {
-        setError("Press “Find port” or pick a port first.");
+        setError(t("Press “Find port” or pick a port first."));
         return;
       }
-      if (t) history.add(t);
+      if (h) history.add(h);
       setError(null);
       setTarget("");
       setSent(0);
@@ -342,13 +349,13 @@ export function LedPingTool() {
       }
       return;
     }
-    if (!t) return;
+    if (!h) return;
     if (!steps.length) {
-      setError("The pattern is empty: type letters or digits for Morse.");
+      setError(t("The pattern is empty: type letters or digits for Morse."));
       return;
     }
-    setHost(t);
-    history.add(t);
+    setHost(h);
+    history.add(h);
     setError(null);
     setTarget("");
     setSent(0);
@@ -367,7 +374,7 @@ export function LedPingTool() {
       }
     };
     const j = api.ledPing(
-      { host: t, family, steps, rate, size, mode, port: 9, repeat },
+      { host: h, family, steps, rate, size, mode, port: 9, repeat },
       onEvent,
     );
     job.current = j;
@@ -389,8 +396,10 @@ export function LedPingTool() {
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
         <Field
-          label="Method"
-          hint="Traffic works on any switch. MikroTik methods log in to the router (API, port 8728). SNMP works on most managed switches (v1/v2c; port off/on needs a write community)."
+          label={t("Method")}
+          hint={t(
+            "Traffic works on any switch. MikroTik methods log in to the router (API, port 8728). SNMP works on most managed switches (v1/v2c; port off/on needs a write community).",
+          )}
         >
           <select
             value={method}
@@ -402,7 +411,7 @@ export function LedPingTool() {
           >
             {METHODS.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.label}
+                {t(m.label)}
               </option>
             ))}
           </select>
@@ -410,15 +419,15 @@ export function LedPingTool() {
         <Field
           label={
             mtMode
-              ? "Device (optional: finds its port)"
-              : "Host (device on the switch port)"
+              ? t("Device (optional: finds its port)")
+              : t("Host (device on the switch port)")
           }
           grow
         >
           <ClearableInput
             value={host}
             onValue={setHost}
-            placeholder="e.g. 192.168.1.50"
+            placeholder={t("e.g. 192.168.1.50")}
             spellCheck={false}
             data-main
             list={history.listId}
@@ -426,7 +435,7 @@ export function LedPingTool() {
         </Field>
         {method === "mt-blink" ? null : (
           <>
-            <Field label="Pattern">
+            <Field label={t("Pattern")}>
               <select
                 value={pattern}
                 onChange={(e) => setPattern(e.target.value as Pattern)}
@@ -434,22 +443,22 @@ export function LedPingTool() {
               >
                 {PATTERNS.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.label}
+                    {t(p.label)}
                   </option>
                 ))}
               </select>
             </Field>
             {pattern === "count" ? (
               <Field
-                label="Blinks"
-                hint="N blinks, then a pause: e.g. the port number"
+                label={t("Blinks")}
+                hint={t("N blinks, then a pause: e.g. the port number")}
               >
                 <NumInput value={count} onChange={setCount} min={1} max={48} />
               </Field>
             ) : null}
             {pattern === "morse" ? (
               <>
-                <Field label="Text">
+                <Field label={t("Text")}>
                   <input
                     value={text}
                     onChange={(e) => setText(e.target.value)}
@@ -458,7 +467,7 @@ export function LedPingTool() {
                     style={{ width: 110 }}
                   />
                 </Field>
-                <Field label="Dot ms">
+                <Field label={t("Dot ms")}>
                   <NumInput
                     value={unit}
                     onChange={setUnit}
@@ -470,17 +479,19 @@ export function LedPingTool() {
               </>
             ) : null}
             <Field
-              label="Tempo"
-              hint="Stretch the pattern for LEDs that update slowly (e.g. once a second)"
+              label={t("Tempo")}
+              hint={t(
+                "Stretch the pattern for LEDs that update slowly (e.g. once a second)",
+              )}
             >
               <select
                 value={tempo}
                 onChange={(e) => setTempo(Number(e.target.value))}
                 disabled={running}
               >
-                {[1, 2, 4, 8].map((t) => (
-                  <option key={t} value={t}>
-                    ×{t}
+                {[1, 2, 4, 8].map((x) => (
+                  <option key={x} value={x}>
+                    ×{x}
                   </option>
                 ))}
               </select>
@@ -490,8 +501,8 @@ export function LedPingTool() {
         {mtMode ? null : (
           <>
             <Field
-              label="Rate"
-              hint="Packets per second while the LED should be lit"
+              label={t("Rate")}
+              hint={t("Packets per second while the LED should be lit")}
             >
               <select
                 value={rate}
@@ -506,8 +517,10 @@ export function LedPingTool() {
               </select>
             </Field>
             <Field
-              label="Mode"
-              hint="ICMP counts replies. UDP is one-way (port 9) and works where ICMP is blocked."
+              label={t("Mode")}
+              hint={t(
+                "ICMP counts replies. UDP is one-way (port 9) and works where ICMP is blocked.",
+              )}
             >
               <select
                 value={mode}
@@ -518,7 +531,7 @@ export function LedPingTool() {
                 <option value="udp">UDP</option>
               </select>
             </Field>
-            <Field label="Size">
+            <Field label={t("Size")}>
               <NumInput
                 value={size}
                 onChange={setSize}
@@ -533,21 +546,21 @@ export function LedPingTool() {
                 onChange={(e) => setFamily(e.target.value as Family)}
                 disabled={running}
               >
-                <option value="any">Auto</option>
+                <option value="any">{t("Auto")}</option>
                 <option value="v4">IPv4</option>
                 <option value="v6">IPv6</option>
               </select>
             </Field>
           </>
         )}
-        <label className="check-inline" title="Loop the pattern until Stop">
+        <label className="check-inline" title={t("Loop the pattern until Stop")}>
           <input
             type="checkbox"
             checked={repeat}
             onChange={(e) => setRepeat(e.target.checked)}
             disabled={running}
           />{" "}
-          Repeat
+          {t("Repeat")}
         </label>
         <RunButton
           running={running}
@@ -557,7 +570,7 @@ export function LedPingTool() {
       </form>
       {mtMode ? (
         <div className="toolbar form">
-          <Field label={isSnmp ? "Switch" : "Router"}>
+          <Field label={isSnmp ? t("Switch") : t("Router")}>
             <input
               value={router}
               onChange={(e) => setRouter(e.target.value)}
@@ -580,8 +593,8 @@ export function LedPingTool() {
                 </select>
               </Field>
               <Field
-                label="Read community"
-                hint="Not saved: kept only while the app is open"
+                label={t("Read community")}
+                hint={t("Not saved: kept only while the app is open")}
               >
                 <input
                   type="password"
@@ -592,8 +605,8 @@ export function LedPingTool() {
                 />
               </Field>
               <Field
-                label="Write community"
-                hint="Needed to switch the port off/on. Not saved."
+                label={t("Write community")}
+                hint={t("Needed to switch the port off/on. Not saved.")}
               >
                 <input
                   type="password"
@@ -606,7 +619,7 @@ export function LedPingTool() {
             </>
           ) : (
             <>
-              <Field label="User">
+              <Field label={t("User")}>
                 <input
                   value={user}
                   onChange={(e) => setUser(e.target.value)}
@@ -617,8 +630,8 @@ export function LedPingTool() {
                 />
               </Field>
               <Field
-                label="Password"
-                hint="Not saved: kept only while the app is open"
+                label={t("Password")}
+                hint={t("Not saved: kept only while the app is open")}
               >
                 <input
                   type="password"
@@ -637,9 +650,9 @@ export function LedPingTool() {
             disabled={running || finding}
           >
             {finding ? <span className="spinner" /> : null}
-            {host.trim() ? "Find port" : "Load ports"}
+            {host.trim() ? t("Find port") : t("Load ports")}
           </button>
-          <Field label="Port">
+          <Field label={t("Port")}>
             <select
               value={mtPort}
               onChange={(e) => setMtPort(e.target.value)}
@@ -650,9 +663,13 @@ export function LedPingTool() {
                 <option key={p.id} value={p.id}>
                   {p.name}
                   {p.comment ? ` (${p.comment})` : ""}
-                  {p.id === mt.found ? " ← device" : ""}
-                  {p.id === mt.own ? " ← this computer" : ""}
-                  {p.disabled ? " [disabled]" : p.running ? "" : " [no link]"}
+                  {p.id === mt.found ? ` ← ${t("device")}` : ""}
+                  {p.id === mt.own ? ` ← ${t("this computer")}` : ""}
+                  {p.disabled
+                    ? ` [${t("disabled")}]`
+                    : p.running
+                      ? ""
+                      : ` [${t("no link")}]`}
                 </option>
               ))}
             </select>
@@ -661,7 +678,12 @@ export function LedPingTool() {
             <span className="muted small-text">
               {mt.identity}
               {mt.found
-                ? ` · ${cleanHost(host)} (${mt.mac}) is on ${portName(mt.found)}`
+                ? " · " +
+                  t("{host} ({mac}) is on {port}", {
+                    host: cleanHost(host),
+                    mac: mt.mac ?? "",
+                    port: portName(mt.found),
+                  })
                 : ""}
             </span>
           ) : null}
@@ -669,10 +691,10 @@ export function LedPingTool() {
       ) : null}
       {isLink ? (
         <div className="error">
-          Port off/on disconnects the device on{" "}
-          {mtPort ? portName(mtPort) : "that port"} during the “off” steps.
-          Every step lasts at least 3 s; the port is switched back on when you
-          press Stop.
+          {t(
+            "Port off/on disconnects the device on {port} during the “off” steps. Every step lasts at least 3 s; the port is switched back on when you press Stop.",
+            { port: mtPort ? portName(mtPort) : t("that port") },
+          )}
         </div>
       ) : null}
       <HistoryBar
@@ -687,32 +709,32 @@ export function LedPingTool() {
       <div className="card led-card">
         <div
           className={"led-big" + (led ? " on" : "")}
-          aria-label={led ? "LED on" : "LED off"}
+          aria-label={led ? t("LED on") : t("LED off")}
         />
         <div className="led-info">
           <div className="led-state">
             {!running
-              ? "Stopped"
+              ? t("Stopped")
               : method === "mt-blink"
-                ? "The router is blinking the port LED"
+                ? t("The router is blinking the port LED")
                 : isLink
                   ? led
-                    ? "Port ON: link LED should be lit"
-                    : "Port OFF: link LED should be dark"
+                    ? t("Port ON: link LED should be lit")
+                    : t("Port OFF: link LED should be dark")
                   : led
-                    ? "Traffic: LED should be ON"
-                    : "Silence: LED should be OFF"}
+                    ? t("Traffic: LED should be ON")
+                    : t("Silence: LED should be OFF")}
           </div>
           <div className="muted mono">
             {target
               ? `→ ${target}`
               : host
                 ? `→ ${host}`
-                : "Pick a device on the switch port"}
+                : t("Pick a device on the switch port")}
           </div>
           <div
             className="led-strip"
-            title={`One cycle: ${(total / 1000).toFixed(1)} s`}
+            title={t("One cycle: {s} s", { s: (total / 1000).toFixed(1) })}
           >
             {steps.map((ms, i) => (
               <span
@@ -726,7 +748,7 @@ export function LedPingTool() {
             ))}
           </div>
           <div className="muted small-text">
-            One cycle: {(total / 1000).toFixed(1)} s
+            {t("One cycle: {s} s", { s: (total / 1000).toFixed(1) })}
           </div>
         </div>
       </div>
@@ -734,54 +756,62 @@ export function LedPingTool() {
       <div className="stats">
         {mtMode ? null : (
           <>
-            <Stat label="Sent" value={sent} />
+            <Stat label={t("Sent")} value={sent} />
             <Stat
-              label="Replies"
+              label={t("Replies")}
               value={recv ?? "—"}
               tone={recv == null || !sent ? "" : lossy ? "bad" : "good"}
             />
           </>
         )}
-        <Stat label="Cycles" value={cycle} />
+        <Stat label={t("Cycles")} value={cycle} />
       </div>
       {lossy ? (
         <div className="error">
-          Few replies: the device may be off, block ICMP, or rate-limit it. The
-          LED still blinks while packets reach the port; try UDP mode.
+          {t(
+            "Few replies: the device may be off, block ICMP, or rate-limit it. The LED still blinks while packets reach the port; try UDP mode.",
+          )}
         </div>
       ) : null}
 
       <div className="card help-card">
-        <div className="card-title">How it works</div>
+        <div className="card-title">{t("How it works")}</div>
         <ul>
           <li>
-            The app sends packets to the device only while the pattern is "on".
-            The <b>activity (ACT) LED</b> of the switch port the device is
-            plugged into flickers or lights during traffic and goes dark in the
-            pauses, so it blinks your pattern.
+            {t('The app sends packets to the device only while the pattern is "on".')}{" "}
+            <b>{t("The activity (ACT) LED")}</b>{" "}
+            {t(
+              "of the switch port the device is plugged into flickers or lights during traffic and goes dark in the pauses, so it blinks your pattern.",
+            )}
           </li>
           <li>
-            The device must be <b>on, connected and recently seen</b> (ping it
-            once). If the switch does not know its MAC, the traffic is flooded
-            and every port blinks.
+            {t("The device must be")}{" "}
+            <b>{t("on, connected and recently seen")}</b>{" "}
+            {t(
+              "(ping it once). If the switch does not know its MAC, the traffic is flooded and every port blinks.",
+            )}
           </li>
           <li>
-            Your own uplink port blinks too. Background traffic (Wi-Fi APs,
-            cameras, PCs) adds noise: use <b>Count N</b> or <b>Slow</b> and a
-            higher rate to make it stand out.
+            {t(
+              "Your own uplink port blinks too. Background traffic (Wi-Fi APs, cameras, PCs) adds noise: use",
+            )}{" "}
+            <b>{t("Count N")}</b> {t("or")} <b>{t("Slow")}</b>{" "}
+            {t("and a higher rate to make it stand out.")}
           </li>
           <li>
-            Managed switches: <b>SNMP</b> finds the port in the switch's MAC
-            table and switches it off/on with the write community (most brands;
-            turn SNMP on in the switch's web UI). The <b>MikroTik</b> methods
-            log in to the router and find the port by the device's MAC. “LED
-            blink” flashes the port LED without cutting the link; “port off/on”
-            switches the link itself, which every LED shows.
+            {t("Managed switches:")} <b>SNMP</b>{" "}
+            {t(
+              "finds the port in the switch's MAC table and switches it off/on with the write community (most brands; turn SNMP on in the switch's web UI).",
+            )}{" "}
+            <b>MikroTik</b>
+            {t(
+              ": the methods log in to the router and find the port by the device's MAC. “LED blink” flashes the port LED without cutting the link; “port off/on” switches the link itself, which every LED shows.",
+            )}
           </li>
           <li>
-            Some managed switches show link speed, PoE or nothing on the LEDs;
-            switch the LED mode to activity first. A port with nothing plugged
-            in cannot be found this way.
+            {t(
+              "Some managed switches show link speed, PoE or nothing on the LEDs; switch the LED mode to activity first. A port with nothing plugged in cannot be found this way.",
+            )}
           </li>
         </ul>
       </div>

@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, errText, WhoisStep } from "../lib/api";
+import { t } from "../lib/i18n";
 import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 /** Pull the most useful fields out of a raw WHOIS response. */
@@ -65,8 +66,8 @@ export function WhoisTool() {
   return (
     <div className="tool">
       <form className="toolbar form" onSubmit={run}>
-        <Field label="Domain, IP or ASN" grow>
-          <ClearableInput value={target} onValue={setTarget} placeholder="e.g. example.com, 8.8.8.8, AS13335" spellCheck={false} data-main list={history.listId} />
+        <Field label={t("Domain, IP or ASN")} grow>
+          <ClearableInput value={target} onValue={setTarget} placeholder={t("e.g. example.com, 8.8.8.8, AS13335")} spellCheck={false} data-main list={history.listId} />
         </Field>
         <RunButton running={running} onRun={() => {}} label="Whois" />
       </form>
@@ -75,11 +76,11 @@ export function WhoisTool() {
 
       {hl.length ? (
         <div className="card">
-          <div className="card-title">Summary</div>
+          <div className="card-title">{t("Summary")}</div>
           <dl className="kv wide">
             {hl.map(([k, v]) => (
               <div key={k} style={{ display: "contents" }}>
-                <dt>{k}</dt>
+                <dt>{t(k)}</dt>
                 <dd>{v}</dd>
               </div>
             ))}
@@ -97,7 +98,7 @@ export function WhoisTool() {
               </button>
             ))}
             <span className="spacer" />
-            <CopyButton text={() => all} label="Copy all" />
+            <CopyButton text={() => all} label={t("Copy all")} />
           </div>
           <pre className="raw mono">{steps[tab]?.response}</pre>
         </div>

@@ -1,5 +1,6 @@
 import { FormEvent, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, Job, ScanEvent } from "../lib/api";
+import { t } from "../lib/i18n";
 import { CopyButton, ErrorBox, Field, RunButton, Stat, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 interface OpenPort {
@@ -90,52 +91,52 @@ export function PortScanTool() {
   return (
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
-        <Field label="Host" grow>
-          <ClearableInput value={host} onValue={setHost} placeholder="e.g. 192.168.1.1 or scanme.nmap.org" spellCheck={false} data-main list={history.listId} />
+        <Field label={t("Host")} grow>
+          <ClearableInput value={host} onValue={setHost} placeholder={t("e.g. 192.168.1.1 or scanme.nmap.org")} spellCheck={false} data-main list={history.listId} />
         </Field>
-        <Field label="Ports">
+        <Field label={t("Ports")}>
           <select value={preset} onChange={(e) => setPreset(e.target.value)}>
             {PRESETS.map((p) => (
               <option key={p.value} value={p.value}>
-                {p.label}
+                {t(p.label)}
               </option>
             ))}
           </select>
         </Field>
         {preset === "custom" ? (
-          <Field label="Port list">
+          <Field label={t("Port list")}>
             <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="22,80,443,8000-8100" className="mono" />
           </Field>
         ) : null}
-        <Field label="Timeout ms" hint="How long to wait for each port before calling it filtered.">
+        <Field label={t("Timeout ms")} hint={t("How long to wait for each port before calling it filtered.")}>
           <NumInput value={timeout} onChange={setTimeoutMs} min={100} max={10000} step={100} />
         </Field>
-        <Field label="Parallel" hint="How many ports are checked at the same time (1–2000). Higher is faster; lower is gentler on the network and on firewalls.">
-          <NumInput value={concurrency} onChange={setConcurrency} min={1} max={2000} step={50} title="Ports checked at the same time (1–2000)" />
+        <Field label={t("Parallel")} hint={t("How many ports are checked at the same time (1–2000). Higher is faster; lower is gentler on the network and on firewalls.")}>
+          <NumInput value={concurrency} onChange={setConcurrency} min={1} max={2000} step={50} title={t("Ports checked at the same time (1–2000)")} />
         </Field>
         <Field label="IP">
           <select value={family} onChange={(e) => setFamily(e.target.value as Family)}>
-            <option value="any">Auto</option>
+            <option value="any">{t("Auto")}</option>
             <option value="v4">IPv4</option>
             <option value="v6">IPv6</option>
           </select>
         </Field>
         <div className="checks">
           <label>
-            <input type="checkbox" checked={banner} onChange={(e) => setBanner(e.target.checked)} /> Grab banners
+            <input type="checkbox" checked={banner} onChange={(e) => setBanner(e.target.checked)} /> {t("Grab banners")}
           </label>
         </div>
-        <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} label="Scan" />
+        <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} label={t("Scan")} />
       </form>
       <HistoryBar history={history} onPick={(q) => { setHost(q); start(undefined, q); }} />
       <ErrorBox error={error} />
 
       <div className="stats">
-        <Stat label="Scanned" value={`${counts.done}/${total || "—"}`} />
-        <Stat label="Open" value={counts.open} tone={counts.open ? "good" : ""} />
-        <Stat label="Closed" value={counts.closed} />
-        <Stat label="Filtered" value={counts.filtered} />
-        <Stat label="Time" value={elapsed != null ? (elapsed / 1000).toFixed(1) : running ? "…" : "—"} unit="s" />
+        <Stat label={t("Scanned")} value={`${counts.done}/${total || "—"}`} />
+        <Stat label={t("Open")} value={counts.open} tone={counts.open ? "good" : ""} />
+        <Stat label={t("Closed")} value={counts.closed} />
+        <Stat label={t("Filtered")} value={counts.filtered} />
+        <Stat label={t("Time")} value={elapsed != null ? (elapsed / 1000).toFixed(1) : running ? "…" : "—"} unit={t("s")} />
       </div>
       {running || elapsed != null ? (
         <div className="progress">
@@ -149,21 +150,21 @@ export function PortScanTool() {
             → <b className="mono"><Copyable value={ip} /></b>
           </span>
         ) : (
-          <span className="muted">TCP connect scan (like nmap -sT). Only scan hosts you own or are allowed to test.</span>
+          <span className="muted">{t("TCP connect scan (like nmap -sT). Only scan hosts you own or are allowed to test.")}</span>
         )}
         <span className="spacer" />
-        {open.length ? <CopyButton text={report} label="Copy report" /> : null}
+        {open.length ? <CopyButton text={report} label={t("Copy report")} /> : null}
       </div>
 
       <div className="card table-wrap">
         <table className="table hops">
           <thead>
             <tr>
-              <th className="r">Port</th>
-              <th>State</th>
-              <th>Service</th>
-              <th className="r">Connect</th>
-              <th>Banner / version</th>
+              <th className="r">{t("Port")}</th>
+              <th>{t("State")}</th>
+              <th>{t("Service")}</th>
+              <th className="r">{t("Connect")}</th>
+              <th>{t("Banner / version")}</th>
             </tr>
           </thead>
           <tbody>
@@ -171,9 +172,9 @@ export function PortScanTool() {
               <tr key={p.port}>
                 <td className="r mono b">{p.port}/tcp</td>
                 <td>
-                  <span className="loss good">open</span>
+                  <span className="loss good">{t("open")}</span>
                 </td>
-                <td>{p.service || <span className="muted">unknown</span>}</td>
+                <td>{p.service || <span className="muted">{t("unknown")}</span>}</td>
                 <td className="r mono">{p.rttMs.toFixed(1)} ms</td>
                 <td>
                   <div className="ellip banner mono" title={p.banner ?? ""}>
@@ -185,7 +186,7 @@ export function PortScanTool() {
             {open.length === 0 ? (
               <tr>
                 <td colSpan={5} className="empty">
-                  {running ? "Scanning… open ports appear here as they are found." : elapsed != null ? "No open ports found." : "Enter a host and press Scan."}
+                  {running ? t("Scanning… open ports appear here as they are found.") : elapsed != null ? t("No open ports found.") : t("Enter a host and press Scan.")}
                 </td>
               </tr>
             ) : null}

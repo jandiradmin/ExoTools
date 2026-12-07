@@ -1,5 +1,6 @@
 import { FormEvent, useMemo, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, flag, HopView, Job, ms, place, TraceEvent } from "../lib/api";
+import { t } from "../lib/i18n";
 import { GeoMap, MapPoint } from "../lib/GeoMap";
 import { CopyButton, ErrorBox, Field, LossBadge, RunButton, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
@@ -106,10 +107,10 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
   return (
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
-        <Field label="Host" grow>
-          <ClearableInput value={host} onValue={setHost} placeholder="e.g. google.com or 8.8.8.8" spellCheck={false} data-main list={history.listId} />
+        <Field label={t("Host")} grow>
+          <ClearableInput value={host} onValue={setHost} placeholder={t("e.g. google.com or 8.8.8.8")} spellCheck={false} data-main list={history.listId} />
         </Field>
-        <Field label="Protocol">
+        <Field label={t("Protocol")}>
           <select value={protocol} onChange={(e) => setProtocol(e.target.value as "icmp" | "udp" | "tcp")}>
             <option value="icmp">ICMP</option>
             <option value="udp">UDP</option>
@@ -117,32 +118,32 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
           </select>
         </Field>
         {protocol === "tcp" ? (
-          <Field label="Port">
+          <Field label={t("Port")}>
             <NumInput value={port} onChange={setPort} min={1} max={65535} />
           </Field>
         ) : null}
-        <Field label={mode === "traceroute" ? "Probes" : "Rounds (0 = ∞)"}>
+        <Field label={mode === "traceroute" ? t("Probes") : t("Rounds (0 = ∞)")}>
           <NumInput value={count} onChange={setCount} min={0} />
         </Field>
-        <Field label="Interval ms">
+        <Field label={t("Interval ms")}>
           <NumInput value={interval} onChange={setIntervalMs} min={200} step={100} />
         </Field>
-        <Field label="Max hops">
+        <Field label={t("Max hops")}>
           <NumInput value={maxHops} onChange={setMaxHops} min={1} max={64} />
         </Field>
         <Field label="IP">
           <select value={family} onChange={(e) => setFamily(e.target.value as Family)}>
-            <option value="any">Auto</option>
+            <option value="any">{t("Auto")}</option>
             <option value="v4">IPv4</option>
             <option value="v6">IPv6</option>
           </select>
         </Field>
         <div className="checks">
           <label>
-            <input type="checkbox" checked={rdns} onChange={(e) => setRdns(e.target.checked)} /> DNS names
+            <input type="checkbox" checked={rdns} onChange={(e) => setRdns(e.target.checked)} /> {t("DNS names")}
           </label>
           <label>
-            <input type="checkbox" checked={geo} onChange={(e) => setGeo(e.target.checked)} /> Geo / ASN
+            <input type="checkbox" checked={geo} onChange={(e) => setGeo(e.target.checked)} /> {t("Geo / ASN")}
           </label>
         </div>
         <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} />
@@ -156,23 +157,23 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
             <span>
               → <b className="mono"><Copyable value={info.ip} /></b>
             </span>
-            <span>round {round}</span>
-            <span className={reached ? "good" : "muted"}>{reached ? "destination reached" : "destination not reached yet"}</span>
-            {!info.privileged ? <span className="muted">unprivileged sockets</span> : null}
+            <span>{t("round {n}", { n: round })}</span>
+            <span className={reached ? "good" : "muted"}>{reached ? t("destination reached") : t("destination not reached yet")}</span>
+            {!info.privileged ? <span className="muted">{t("unprivileged sockets")}</span> : null}
           </>
         ) : running ? (
-          <span className="muted">Resolving and sending first probes…</span>
+          <span className="muted">{t("Resolving and sending first probes…")}</span>
         ) : (
           <span className="muted">
             {mode === "traceroute"
-              ? "Traces the route hop by hop."
+              ? t("Traces the route hop by hop.")
               : mode === "mtr"
-                ? "Continuous traceroute with per-hop loss and latency statistics."
-                : "MTR with city, country and AS for every hop, plus a route map."}
+                ? t("Continuous traceroute with per-hop loss and latency statistics.")
+                : t("MTR with city, country and AS for every hop, plus a route map.")}
           </span>
         )}
         <span className="spacer" />
-        {hops.length ? <CopyButton text={report} label="Copy report" /> : null}
+        {hops.length ? <CopyButton text={report} label={t("Copy report")} /> : null}
       </div>
 
       <div className="card table-wrap">
@@ -180,17 +181,17 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
           <thead>
             <tr>
               <th>#</th>
-              <th>Host</th>
+              <th>{t("Host")}</th>
               <th>IP</th>
-              {geo ? <th>Location</th> : null}
-              {geo ? <th>AS / ISP</th> : null}
-              <th className="r">Loss</th>
-              <th className="r">Snt</th>
-              <th className="r">Last</th>
-              <th className="r">Avg</th>
-              <th className="r">Best</th>
-              <th className="r">Wrst</th>
-              <th className="r">StDev</th>
+              {geo ? <th>{t("Location")}</th> : null}
+              {geo ? <th>{t("AS / ISP")}</th> : null}
+              <th className="r">{t("Loss")}</th>
+              <th className="r">{t("Snt")}</th>
+              <th className="r">{t("Last")}</th>
+              <th className="r">{t("Avg")}</th>
+              <th className="r">{t("Best")}</th>
+              <th className="r">{t("Wrst")}</th>
+              <th className="r">{t("StDev")}</th>
             </tr>
           </thead>
           <tbody>
@@ -203,7 +204,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
                   <td className="mono">{h.ttl}</td>
                   <td>
                     <Copyable value={h.ip ? h.host : null}>
-                      <div className="ellip host" title={[h.host, ...h.alt.map((a) => "also: " + a)].filter(Boolean).join("\n")}>
+                      <div className="ellip host" title={[h.host, ...h.alt.map((a) => t("also: {ip}", { ip: a }))].filter(Boolean).join("\n")}>
                         {h.ip ? h.host ?? <span className="muted">—</span> : "* * *"}
                         {h.alt.length ? <span className="ecmp">+{h.alt.length}</span> : null}
                       </div>
@@ -247,7 +248,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
             {hops.length === 0 ? (
               <tr>
                 <td colSpan={geo ? 12 : 10} className="empty">
-                  {running ? "Waiting for the first round…" : "Enter a host and press Start."}
+                  {running ? t("Waiting for the first round…") : t("Enter a host and press Start.")}
                 </td>
               </tr>
             ) : null}

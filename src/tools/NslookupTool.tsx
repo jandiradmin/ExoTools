@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, DnsResult, errText } from "../lib/api";
+import { t, tx } from "../lib/i18n";
 import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 interface Answer {
@@ -40,7 +41,7 @@ export function NslookupTool() {
         const r = await api.dns(q, "PTR", srv, false);
         a = { query: q, server: r.server, elapsedMs: r.elapsedMs, reverse: true, names: r.records.map((x) => x.data.replace(/\.$/, "")), aliases: [], v4: [], v6: [] };
       } else {
-        const settled = await Promise.allSettled(["A", "AAAA", "CNAME"].map((t) => api.dns(q, t, srv, false)));
+        const settled = await Promise.allSettled(["A", "AAAA", "CNAME"].map((rt) => api.dns(q, rt, srv, false)));
         const ok = settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : [])) as DnsResult[];
         if (!ok.length) throw (settled[0] as PromiseRejectedResult).reason;
         const all = ok.flatMap((r) => r.records);
@@ -75,24 +76,24 @@ export function NslookupTool() {
   return (
     <div className="tool">
       <form className="toolbar form" onSubmit={run}>
-        <Field label="Name or IP" grow>
-          <ClearableInput value={name} onValue={setName} placeholder="e.g. google.com or 8.8.8.8" spellCheck={false} data-main list={history.listId} />
+        <Field label={t("Name or IP")} grow>
+          <ClearableInput value={name} onValue={setName} placeholder={t("e.g. google.com or 8.8.8.8")} spellCheck={false} data-main list={history.listId} />
         </Field>
-        <Field label="Server">
+        <Field label={t("Server")}>
           <select value={server} onChange={(e) => setServer(e.target.value)}>
-            <option value="system">System resolver</option>
+            <option value="system">{t("System resolver")}</option>
             <option value="cloudflare">Cloudflare 1.1.1.1</option>
             <option value="google">Google 8.8.8.8</option>
             <option value="quad9">Quad9 9.9.9.9</option>
-            <option value="custom">Custom…</option>
+            <option value="custom">{tx("resolver", "Custom…")}</option>
           </select>
         </Field>
         {server === "custom" ? (
-          <Field label="Server" hint="IP or name, optional :port — e.g. hydrogen.ns.hetzner.com">
-            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="IP or ns1.example.com" className="mono" />
+          <Field label={t("Server")} hint={t("IP or name, optional :port — e.g. hydrogen.ns.hetzner.com")}>
+            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={t("IP or ns1.example.com")} className="mono" />
           </Field>
         ) : null}
-        <RunButton running={running} onRun={() => {}} label="Lookup" />
+        <RunButton running={running} onRun={() => {}} label={t("Lookup")} />
       </form>
       <HistoryBar history={history} onPick={(q) => { setName(q); run(undefined, q); }} />
       <ErrorBox error={error} />
@@ -102,21 +103,21 @@ export function NslookupTool() {
           <div className="card-title">
             <span className="mono">{a.query}</span>
             <span className="muted">
-              via {a.server} · {a.elapsedMs.toFixed(0)} ms
+              {t("via {server}", { server: a.server })} · {a.elapsedMs.toFixed(0)} {t("ms")}
             </span>
             <CopyButton text={() => text(a)} />
           </div>
           <dl className="kv">
             {a.reverse ? (
               <>
-                <dt>Name</dt>
-                <dd className="mono">{a.names.length ? a.names.map((x) => <div key={x}><Copyable value={x} /></div>) : <span className="muted">no PTR record</span>}</dd>
+                <dt>{t("Name")}</dt>
+                <dd className="mono">{a.names.length ? a.names.map((x) => <div key={x}><Copyable value={x} /></div>) : <span className="muted">{t("no PTR record")}</span>}</dd>
               </>
             ) : (
               <>
                 {a.aliases.length ? (
                   <>
-                    <dt>Aliases</dt>
+                    <dt>{t("Aliases")}</dt>
                     <dd className="mono">
                       {a.aliases.map((x) => (
                         <div key={x}>
@@ -127,9 +128,9 @@ export function NslookupTool() {
                   </>
                 ) : null}
                 <dt>IPv4</dt>
-                <dd className="mono">{a.v4.length ? a.v4.map((x) => <div key={x}><Copyable value={x} /></div>) : <span className="muted">none</span>}</dd>
+                <dd className="mono">{a.v4.length ? a.v4.map((x) => <div key={x}><Copyable value={x} /></div>) : <span className="muted">{t("none")}</span>}</dd>
                 <dt>IPv6</dt>
-                <dd className="mono">{a.v6.length ? a.v6.map((x) => <div key={x}><Copyable value={x} /></div>) : <span className="muted">none</span>}</dd>
+                <dd className="mono">{a.v6.length ? a.v6.map((x) => <div key={x}><Copyable value={x} /></div>) : <span className="muted">{t("none")}</span>}</dd>
               </>
             )}
           </dl>

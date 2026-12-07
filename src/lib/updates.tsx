@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, ReactNode } from "react";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { MOBILE } from "./api";
+import { t, tx } from "./i18n";
 
 const RELEASES = "https://github.com/jandiradmin/ExoTools/releases/latest";
 const LATEST_API = "https://api.github.com/repos/jandiradmin/ExoTools/releases/latest";
@@ -22,7 +23,7 @@ function newer(a: string, b: string) {
 
 async function checkAndroid(): Promise<Upd | null> {
   const r = await fetch(LATEST_API, { headers: { Accept: "application/vnd.github+json" } });
-  if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+  if (!r.ok) throw new Error(t("GitHub answered {status}", { status: r.status }));
   const j = (await r.json()) as { tag_name: string; body?: string; assets: { name: string; browser_download_url: string }[] };
   const version = j.tag_name.replace(/^v/, "");
   const apk = j.assets.find((a) => a.name.endsWith(".apk"))?.browser_download_url;
@@ -137,31 +138,31 @@ export function UpdateBox({ children }: { children?: ReactNode }) {
       {ver}
       {upd ? (
         <button type="button" className="upd-badge" onClick={() => setOpen((o) => !o)}>
-          Update to v{upd.version}
+          {t("Update to v{version}", { version: upd.version })}
         </button>
       ) : (
         <button type="button" className="upd-link" disabled={st.s === "checking" || st.s === "restarting"} onClick={() => check(true)}>
-          {st.s === "checking" ? "Checking…" : st.s === "latest" ? "Latest version ✓" : st.s === "restarting" ? "Restarting…" : "Check for updates"}
+          {st.s === "checking" ? t("Checking…") : st.s === "latest" ? t("Latest version ✓") : st.s === "restarting" ? t("Restarting…") : t("Check for updates")}
         </button>
       )}
       {children}
 
       {open && (upd || st.s === "error") ? (
-        <div className="upd-panel" role="dialog" aria-label="Update">
+        <div className="upd-panel" role="dialog" aria-label={t("Update")}>
           {upd ? (
             <>
-              <div className="upd-title">ExoIPtools v{upd.version} is available</div>
-              <div className="muted small-text">You have v{__APP_VERSION__}.</div>
+              <div className="upd-title">{t("ExoIPtools v{version} is available", { version: upd.version })}</div>
+              <div className="muted small-text">{t("You have v{version}.", { version: __APP_VERSION__ })}</div>
               {upd.body ? <div className="upd-notes">{upd.body}</div> : null}
             </>
           ) : (
             <>
-              <div className="upd-title">Could not update</div>
+              <div className="upd-title">{t("Could not update")}</div>
               <div className="upd-notes muted">{st.s === "error" ? st.msg : ""}</div>
             </>
           )}
           {ANDROID && st.s === "available" ? (
-            <div className="muted small-text">The APK downloads in the browser; open it to install over this version.</div>
+            <div className="muted small-text">{t("The APK downloads in the browser; open it to install over this version.")}</div>
           ) : null}
           {st.s === "downloading" ? (
             <div className="upd-progress">
@@ -171,16 +172,16 @@ export function UpdateBox({ children }: { children?: ReactNode }) {
           <div className="upd-btns">
             {st.s === "available" ? (
               <button type="button" className="btn primary small" onClick={() => install(st.update)}>
-                {st.update.apk ? "Download update" : "Update and restart"}
+                {st.update.apk ? t("Download update") : t("Update and restart")}
               </button>
             ) : null}
-            {st.s === "downloading" ? <span className="muted small-text">Downloading{st.pct != null ? ` ${st.pct}%` : "…"}</span> : null}
+            {st.s === "downloading" ? <span className="muted small-text">{st.pct != null ? t("Downloading {pct}%", { pct: st.pct }) : t("Downloading…")}</span> : null}
             <button type="button" className="btn ghost small" onClick={() => openReleases().catch(() => {})}>
-              Download
+              {tx("verb", "Download")}
             </button>
             {st.s !== "downloading" ? (
               <button type="button" className="btn ghost small" onClick={() => setOpen(false)}>
-                Later
+                {t("Later")}
               </button>
             ) : null}
           </div>

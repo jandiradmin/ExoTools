@@ -3,6 +3,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { UpdateBox } from "./lib/updates";
 import { SettingsBox, useSettings, useZoomKeys } from "./lib/settings";
+import { t } from "./lib/i18n";
 import logo from "./assets/logo.svg";
 import { DnsTool } from "./tools/DnsTool";
 import { IpConfigTool } from "./tools/IpConfigTool";
@@ -25,6 +26,7 @@ const icon = (d: string) => (
   </svg>
 );
 
+// Labels and hints are English keys, translated with t() where they are rendered.
 const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () => ReactNode }[] = [
   { id: "myip", label: "My IP", hint: "public IP, geo, interfaces", icon: icon("M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z M12 10.5a2 2 0 1 0 0-.01"), el: () => <MyIpTool /> },
   { id: "ipconfig", label: "IP Config", hint: "interfaces, gateway, DNS", icon: icon("M3 6h18v10H3z M8 20h8 M12 16v4"), el: () => <IpConfigTool /> },
@@ -198,12 +200,12 @@ export default function App() {
             <div className="brand-sub">Exo Network Tools</div>
           </div>
         </div>
-        {TOOLS.map((t) => (
-          <button key={t.id} className={"nav" + (active === t.id ? " active" : "")} onClick={() => select(t.id)}>
-            {t.icon}
+        {TOOLS.map((tool) => (
+          <button key={tool.id} className={"nav" + (active === tool.id ? " active" : "")} onClick={() => select(tool.id)}>
+            {tool.icon}
             <span>
-              <span className="nav-label">{t.label}</span>
-              <span className="nav-hint">{t.hint}</span>
+              <span className="nav-label">{t(tool.label)}</span>
+              <span className="nav-hint">{t(tool.hint)}</span>
             </span>
           </button>
         ))}
@@ -213,18 +215,18 @@ export default function App() {
       </nav>
       <main className="content">
         <header className="mobile-bar">
-          <button type="button" className="mobile-menu" onClick={() => setMenu(true)} aria-label="All tools">
+          <button type="button" className="mobile-menu" onClick={() => setMenu(true)} aria-label={t("All tools")}>
             <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
               <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </button>
-          <span className="mobile-title">{TOOLS.find((t) => t.id === active)?.label}</span>
+          <span className="mobile-title">{t(TOOLS.find((tool) => tool.id === active)?.label ?? "")}</span>
           <img className="logo" src={logo} alt="" width={28} height={28} />
         </header>
-        {TOOLS.filter((t) => visited.has(t.id)).map((t) => (
-          <section key={t.id} data-tool={t.id} hidden={t.id !== active} className="panel">
-            {!["myip", "speed", "ipconfig"].includes(t.id) ? <h1>{t.label}</h1> : null}
-            {t.el()}
+        {TOOLS.filter((tool) => visited.has(tool.id)).map((tool) => (
+          <section key={tool.id} data-tool={tool.id} hidden={tool.id !== active} className="panel">
+            {!["myip", "speed", "ipconfig"].includes(tool.id) ? <h1>{t(tool.label)}</h1> : null}
+            {tool.el()}
           </section>
         ))}
       </main>

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { api, errText, Job, SpeedEvent } from "../lib/api";
 import { ErrorBox, StopButton } from "../lib/ui";
+import { t } from "../lib/i18n";
 
 type Phase = "idle" | "latency" | "download" | "upload" | "done";
 
@@ -96,31 +97,31 @@ export function SpeedTool() {
   return (
     <div className="tool">
       <div className="toolbar">
-        <h2>Speed test</h2>
-        <span className="muted">Cloudflare edge · 4 parallel streams · 10 s per direction</span>
+        <h2>{t("Speed test")}</h2>
+        <span className="muted">{t("Cloudflare edge · 4 parallel streams · 10 s per direction")}</span>
         <span className="spacer" />
         {running ? (
           <StopButton onStop={() => job.current?.cancel()} />
         ) : (
           <button className="btn primary big" onClick={start}>
-            {phase === "done" ? "Run again" : "Start test"}
+            {phase === "done" ? t("Run again") : t("Start test")}
           </button>
         )}
       </div>
       <ErrorBox error={error} />
 
       <div className="gauges">
-        <Gauge label="Ping" value={ping} unit="ms" active={phase === "latency"} max={300} />
-        <Gauge label="Jitter" value={jitter} unit="ms" active={phase === "latency"} max={100} />
-        <Gauge label="Download" value={down} unit="Mbps" active={phase === "download"} />
-        <Gauge label="Upload" value={up} unit="Mbps" active={phase === "upload"} />
+        <Gauge label={t("Ping")} value={ping} unit="ms" active={phase === "latency"} max={300} />
+        <Gauge label={t("Jitter")} value={jitter} unit="ms" active={phase === "latency"} max={100} />
+        <Gauge label={t("Download")} value={down} unit="Mbps" active={phase === "download"} />
+        <Gauge label={t("Upload")} value={up} unit="Mbps" active={phase === "upload"} />
       </div>
 
       <div className="card">
         <div className="card-title">
-          Throughput
+          {t("Throughput")}
           <span className="legend">
-            <i className="dl" /> download <i className="ul" /> upload
+            <i className="dl" /> {t("download")} <i className="ul" /> {t("upload")}
           </span>
         </div>
         <div className="chart-box">
@@ -135,13 +136,13 @@ export function SpeedTool() {
       {server ? (
         <div className="card">
           <dl className="kv">
-            <dt>Server</dt>
+            <dt>{t("Server")}</dt>
             <dd>
               Cloudflare {server.colo} {server.city ? `(${server.city})` : ""}
             </dd>
-            <dt>Your IP</dt>
+            <dt>{t("Your IP")}</dt>
             <dd className="mono">{server.clientIp}</dd>
-            <dt>Provider</dt>
+            <dt>{t("Provider")}</dt>
             <dd>{server.isp}</dd>
           </dl>
         </div>

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, errText, Iface, IpConfig } from "../lib/api";
 import { CopyButton, ErrorBox, Copyable } from "../lib/ui";
+import { t } from "../lib/i18n";
 
 function bytes(n?: number | null) {
   if (n == null) return "—";
-  const u = ["B", "KB", "MB", "GB", "TB"];
+  const u = [t("B"), t("KB"), t("MB"), t("GB"), t("TB")];
   let i = 0;
   let v = n;
   while (v >= 1024 && i < u.length - 1) {
@@ -21,13 +22,13 @@ function IfaceCard({ i }: { i: Iface }) {
       <div className="card-title">
         <span className={"dot " + (i.up && i.running ? "on" : "off")} />
         {title}
-        {i.default ? <span className="pill">default</span> : null}
+        {i.default ? <span className="pill">{t("default")}</span> : null}
         <span className="muted">{i.kind}</span>
       </div>
       <dl className="kv">
         {i.description ? (
           <>
-            <dt>Description</dt>
+            <dt>{t("Description")}</dt>
             <dd>{i.description}</dd>
           </>
         ) : null}
@@ -38,7 +39,7 @@ function IfaceCard({ i }: { i: Iface }) {
               <Copyable value={a.ip}>
                 {a.ip}/{a.prefix}
               </Copyable>{" "}
-              <span className="muted">mask {a.netmask}</span>
+              <span className="muted">{t("mask {mask}", { mask: a.netmask })}</span>
             </dd>
           </div>
         ))}
@@ -62,7 +63,7 @@ function IfaceCard({ i }: { i: Iface }) {
         ) : null}
         {i.gatewayIp.length ? (
           <>
-            <dt>Gateway</dt>
+            <dt>{t("Gateway")}</dt>
             <dd className="mono">
               {i.gatewayIp.map((g, n) => (
                 <span key={g}>
@@ -92,16 +93,16 @@ function IfaceCard({ i }: { i: Iface }) {
             </dd>
           </>
         ) : null}
-        <dt>State</dt>
+        <dt>{t("State")}</dt>
         <dd>
           {i.state}
           {i.mtu ? <span className="muted"> · MTU {i.mtu}</span> : null}
           {i.speedMbps ? <span className="muted"> · {i.speedMbps >= 1000 ? `${i.speedMbps / 1000} Gbps` : `${i.speedMbps} Mbps`}</span> : null}
-          {i.dhcp != null ? <span className="muted"> · DHCP {i.dhcp ? "on" : "off"}</span> : null}
+          {i.dhcp != null ? <span className="muted"> · DHCP {i.dhcp ? t("on") : t("off")}</span> : null}
         </dd>
         {i.rxBytes != null ? (
           <>
-            <dt>Traffic</dt>
+            <dt>{t("Traffic")}</dt>
             <dd>
               ↓ {bytes(i.rxBytes)} &nbsp; ↑ {bytes(i.txBytes)}
             </dd>
@@ -163,15 +164,15 @@ export function IpConfigTool() {
   return (
     <div className="tool">
       <div className="toolbar">
-        <h2>IP Config</h2>
+        <h2>{t("IP Config")}</h2>
         <span className="spacer" />
         <label className="checks">
-          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show all interfaces
-          {hidden && !showAll ? <span className="muted">({hidden} hidden)</span> : null}
+          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> {t("Show all interfaces")}
+          {hidden && !showAll ? <span className="muted">({t("{n} hidden", { n: hidden })})</span> : null}
         </label>
-        <CopyButton text={text} label="Copy all" />
+        <CopyButton text={text} label={t("Copy all")} />
         <button className="btn ghost" onClick={load} disabled={loading}>
-          {loading ? <span className="spinner" /> : null} Refresh
+          {loading ? <span className="spinner" /> : null} {t("Refresh")}
         </button>
       </div>
       <ErrorBox error={error} />
@@ -179,21 +180,21 @@ export function IpConfigTool() {
       {cfg ? (
         <div className="stats">
           <div className="stat">
-            <div className="stat-label">Host name</div>
+            <div className="stat-label">{t("Host name")}</div>
             <div className="stat-value small mono">
               <Copyable value={cfg.hostname} />
             </div>
           </div>
           <div className="stat">
-            <div className="stat-label">Default interface</div>
+            <div className="stat-label">{t("Default interface")}</div>
             <div className="stat-value small mono">{cfg.defaultInterface ?? "—"}</div>
           </div>
           <div className="stat">
-            <div className="stat-label">Gateway</div>
+            <div className="stat-label">{t("Gateway")}</div>
             <div className="stat-value small mono">{cfg.gateway.filter((g) => !g.includes(":"))[0] ?? cfg.gateway[0] ?? "—"}</div>
           </div>
           <div className="stat">
-            <div className="stat-label">DNS servers</div>
+            <div className="stat-label">{t("DNS servers")}</div>
             <div className="stat-value small mono">{cfg.dnsServers.join(", ") || "—"}</div>
           </div>
         </div>
