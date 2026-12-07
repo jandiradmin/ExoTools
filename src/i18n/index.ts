@@ -1,0 +1,12 @@
+import * as app from "./app";
+import * as tools1 from "./tools1";
+import * as tools2 from "./tools2";
+import * as tools3 from "./tools3";
+import * as tools4 from "./tools4";
+
+const parts = [app, tools1, tools2, tools3, tools4];
+
+export const dictionaries: Record<"uk" | "ru", Record<string, string>> = {
+  uk: Object.assign({}, ...parts.map((p) => p.uk)),
+  ru: Object.assign({}, ...parts.map((p) => p.ru)),
+};

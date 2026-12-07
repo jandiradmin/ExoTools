@@ -2,7 +2,7 @@ import { MOBILE, HIDDEN_ON_MOBILE } from "./lib/api";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { UpdateBox } from "./lib/updates";
-import { SettingsBox, useZoomKeys } from "./lib/settings";
+import { SettingsBox, useSettings, useZoomKeys } from "./lib/settings";
 import logo from "./assets/logo.svg";
 import { DnsTool } from "./tools/DnsTool";
 import { IpConfigTool } from "./tools/IpConfigTool";
@@ -60,6 +60,8 @@ export default function App() {
   // Phones: the tool list is a screen of its own, opened from the top bar.
   const [menu, setMenu] = useState(false);
   useZoomKeys();
+  // Re-render everything when the language (or another setting) changes.
+  useSettings();
   // Back / forward through the tools you opened (Backspace, mouse side buttons, ⌘[ ⌘]).
   const activeRef = useRef(active);
   const backStack = useRef<ToolId[]>([]);

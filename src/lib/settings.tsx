@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LangSetting, setLang, t } from "./i18n";
 
 /** App settings kept in localStorage: text size (page zoom) and color theme. */
 export type Theme = "auto" | "light" | "dark";
@@ -6,10 +7,11 @@ export interface Settings {
   /** Page zoom, 0.8–1.5. */
   zoom: number;
   theme: Theme;
+  lang: LangSetting;
 }
 
 const KEY = "exotools.settings";
-const DEFAULTS: Settings = { zoom: 1, theme: "auto" };
+const DEFAULTS: Settings = { zoom: 1, theme: "auto", lang: "auto" };
 export const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.5];
 
 export function loadSettings(): Settings {
@@ -18,6 +20,7 @@ export function loadSettings(): Settings {
     return {
       zoom: ZOOMS.includes(s.zoom) ? s.zoom : DEFAULTS.zoom,
       theme: ["auto", "light", "dark"].includes(s.theme) ? s.theme : DEFAULTS.theme,
+      lang: ["auto", "en", "uk", "ru"].includes(s.lang) ? s.lang : DEFAULTS.lang,
     };
   } catch {
     return DEFAULTS;
@@ -34,6 +37,7 @@ function store(s: Settings) {
 
 /** Apply settings to the page (and the native window's light/dark chrome). */
 export async function applySettings(s: Settings) {
+  setLang(s.lang);
   const root = document.documentElement;
   if (s.theme === "auto") root.removeAttribute("data-theme");
   else root.dataset.theme = s.theme;
@@ -67,7 +71,8 @@ export function updateSettings(patch: Partial<Settings>) {
   listeners.forEach((l) => l(current));
 }
 
-function useSettings(): Settings {
+/** Current settings; re-renders the caller when they change (language, theme, size). */
+export function useSettings(): Settings {
   const [s, setS] = useState(current);
   useEffect(() => {
     listeners.add(setS);
@@ -113,12 +118,12 @@ export function SettingsBox() {
   return (
     <>
       <button type="button" className="upd-link" onClick={() => setOpen((o) => !o)}>
-        Settings
+        {t("Settings")}
       </button>
       {open ? (
-        <div className="upd-panel" role="dialog" aria-label="Settings">
-          <div className="upd-title">Settings</div>
-          <div className="muted" style={{ fontSize: 12 }}>Text size</div>
+        <div className="upd-panel" role="dialog" aria-label={t("Settings")}>
+          <div className="upd-title">{t("Settings")}</div>
+          <div className="muted" style={{ fontSize: 12 }}>{t("Text size")}</div>
           <div className="upd-btns">
             <button type="button" className="btn" onClick={() => stepZoom(-1)} disabled={s.zoom <= ZOOMS[0]} title="⌘−">
               A−
@@ -130,25 +135,47 @@ export function SettingsBox() {
               A+
             </button>
             <button type="button" className="btn" onClick={() => stepZoom(0)} disabled={s.zoom === 1} title="⌘0">
-              Reset
+              {t("Reset")}
             </button>
           </div>
-          <div className="muted" style={{ fontSize: 12 }}>Theme</div>
+          <div className="muted" style={{ fontSize: 12 }}>{t("Theme")}</div>
           <div className="upd-btns">
-            {(["auto", "light", "dark"] as Theme[]).map((t) => (
+            {(["auto", "light", "dark"] as Theme[]).map((th) => (
               <button
-                key={t}
+                key={th}
                 type="button"
-                className={"btn" + (s.theme === t ? " primary" : "")}
-                onClick={() => updateSettings({ theme: t })}
+                className={"btn" + (s.theme === th ? " primary" : "")}
+                onClick={() => updateSettings({ theme: th })}
               >
-                {t === "auto" ? "Auto" : t === "light" ? "Light" : "Dark"}
+                {th === "auto" ? t("Auto") : th === "light" ? t("Light") : t("Dark")}
+              </button>
+            ))}
+          </div>
+          <div className="muted" style={{ fontSize: 12 }}>
+            {t("Language")}
+          </div>
+          <div className="upd-btns">
+            {(
+              [
+                ["auto", t("Auto")],
+                ["en", "English"],
+                ["uk", "Українська"],
+                ["ru", "Русский"],
+              ] as [LangSetting, string][]
+            ).map(([l, label]) => (
+              <button
+                key={l}
+                type="button"
+                className={"btn" + (s.lang === l ? " primary" : "")}
+                onClick={() => updateSettings({ lang: l })}
+              >
+                {label}
               </button>
             ))}
           </div>
           <div className="upd-btns">
             <button type="button" className="btn" onClick={() => setOpen(false)}>
-              Close
+              {t("Close")}
             </button>
           </div>
         </div>
