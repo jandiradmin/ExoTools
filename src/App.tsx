@@ -2,6 +2,7 @@ import { MOBILE, HIDDEN_ON_MOBILE } from "./lib/api";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { UpdateBox } from "./lib/updates";
+import { SettingsBox, useZoomKeys } from "./lib/settings";
 import logo from "./assets/logo.svg";
 import { DnsTool } from "./tools/DnsTool";
 import { IpConfigTool } from "./tools/IpConfigTool";
@@ -58,6 +59,7 @@ export default function App() {
   const [visited, setVisited] = useState<Set<ToolId>>(new Set([savedTool]));
   // Phones: the tool list is a screen of its own, opened from the top bar.
   const [menu, setMenu] = useState(false);
+  useZoomKeys();
   // Back / forward through the tools you opened (Backspace, mouse side buttons, ⌘[ ⌘]).
   const activeRef = useRef(active);
   const backStack = useRef<ToolId[]>([]);
@@ -203,7 +205,9 @@ export default function App() {
             </span>
           </button>
         ))}
-        <UpdateBox />
+        <UpdateBox>
+          <SettingsBox />
+        </UpdateBox>
       </nav>
       <main className="content">
         <header className="mobile-bar">

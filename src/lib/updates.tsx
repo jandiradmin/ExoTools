@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, ReactNode } from "react";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { MOBILE } from "./api";
 
@@ -52,7 +52,7 @@ async function openReleases() {
  * Checks quietly on launch and every 6 hours; installs in place and restarts.
  * Android: finds a newer APK on GitHub and downloads it. iPhone: the App Store updates it.
  */
-export function UpdateBox() {
+export function UpdateBox({ children }: { children?: ReactNode }) {
   const [st, setSt] = useState<State>({ s: "idle" });
   const [open, setOpen] = useState(false);
   const busy = useRef(false);
@@ -122,7 +122,13 @@ export function UpdateBox() {
   }
 
   const ver = <span>v{__APP_VERSION__}</span>;
-  if (MOBILE && !ANDROID) return <div className="sidebar-foot">{ver}</div>;
+  if (MOBILE && !ANDROID)
+    return (
+      <div className="sidebar-foot upd">
+        {ver}
+        {children}
+      </div>
+    );
 
   const upd = st.s === "available" || st.s === "downloading" ? st.update : null;
 
@@ -138,6 +144,7 @@ export function UpdateBox() {
           {st.s === "checking" ? "Checking…" : st.s === "latest" ? "Latest version ✓" : st.s === "restarting" ? "Restarting…" : "Check for updates"}
         </button>
       )}
+      {children}
 
       {open && (upd || st.s === "error") ? (
         <div className="upd-panel" role="dialog" aria-label="Update">
