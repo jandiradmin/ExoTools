@@ -35,12 +35,25 @@ function store(s: Settings) {
   }
 }
 
+const darkQuery = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+
+function resolveTheme(theme: Theme): "light" | "dark" {
+  if (theme !== "auto") return theme;
+  return darkQuery?.matches ? "dark" : "light";
+}
+
+// Auto follows the system: re-resolve when macOS / Windows switches between light and dark.
+darkQuery?.addEventListener?.("change", () => {
+  if (current.theme === "auto") document.documentElement.dataset.theme = resolveTheme("auto");
+});
+
 /** Apply settings to the page (and the native window's light/dark chrome). */
 export async function applySettings(s: Settings) {
   setLang(s.lang);
   const root = document.documentElement;
-  if (s.theme === "auto") root.removeAttribute("data-theme");
-  else root.dataset.theme = s.theme;
+  // Always an explicit light/dark value: WebKit does not reliably restyle the page when the attribute
+  // only toggles a :not([data-theme]) selector inside a prefers-color-scheme media query.
+  root.dataset.theme = resolveTheme(s.theme);
 
   // Prefer the webview's own zoom (like browser zoom: layout stays correct); fall back to CSS zoom.
   let zoomed = false;

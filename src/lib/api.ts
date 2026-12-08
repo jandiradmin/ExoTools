@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 
 export type Family = "any" | "v4" | "v6";
 
@@ -341,7 +342,7 @@ export function flag(cc?: string): string {
 
 export function place(g?: Geo | null): string {
   if (!g) return "";
-  if (g.special) return g.special;
+  if (g.special) return t(g.special);
   if (g.status !== "success") return "";
   return [g.city, g.regionName !== g.city ? g.regionName : "", g.country].filter(Boolean).join(", ");
 }

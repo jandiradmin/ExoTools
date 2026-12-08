@@ -197,7 +197,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
           <tbody>
             {hops.map((h) => {
               const full = h.geo ? place(h.geo) : "";
-              const short = h.geo?.special ?? [h.geo?.city, h.geo?.countryCode].filter(Boolean).join(", ");
+              const short = h.geo?.special ? t(h.geo.special) : [h.geo?.city, h.geo?.countryCode].filter(Boolean).join(", ");
               const asNum = h.geo?.asn?.split(" ")[0] ?? "";
               return (
                 <tr key={h.ttl} className={h.ip ? "" : "muted"}>

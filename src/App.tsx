@@ -2,7 +2,8 @@ import { MOBILE, HIDDEN_ON_MOBILE } from "./lib/api";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { UpdateBox } from "./lib/updates";
-import { SettingsBox, useSettings, useZoomKeys } from "./lib/settings";
+import { Settings, SettingsBox, Theme, updateSettings, useSettings, useZoomKeys } from "./lib/settings";
+import type { LangSetting } from "./lib/i18n";
 import { t } from "./lib/i18n";
 import logo from "./assets/logo.svg";
 import { DnsTool } from "./tools/DnsTool";
@@ -176,15 +177,35 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Screenshot build only (VITE_SHOTS=1): walk through the tools on a fixed schedule.
+  // Screenshot build only (VITE_SHOTS='[[toolId, query, seconds, opts?], …]'): walk through the tools on a
+  // fixed schedule. opts: theme / lang / zoom to switch first, settings (open or close the Settings panel),
+  // noRun (only show the tool). Build it with its own identifier so it does not touch the installed app's data.
   useEffect(() => {
     if (!import.meta.env.VITE_SHOTS) return;
-    const plan: [ToolId, string, number][] = JSON.parse(import.meta.env.VITE_SHOTS);
-    let t = 2000;
-    const timers = plan.map(([id, query]) => {
-      const at = t;
-      t += plan.find((p) => p[0] === id)![2] * 1000;
-      return setTimeout(() => runIn(id, query), at);
+    type Opts = { theme?: Theme; lang?: LangSetting; zoom?: number; settings?: boolean; noRun?: boolean };
+    const plan: [ToolId, string, number, Opts?][] = JSON.parse(import.meta.env.VITE_SHOTS);
+    import("@tauri-apps/api/window").then(({ getCurrentWindow, LogicalSize }) =>
+      getCurrentWindow().setSize(new LogicalSize(1240, 820)).catch(() => {}),
+    );
+    let at = 2000;
+    const timers = plan.map(([id, query, secs, o = {}]) => {
+      const when = at;
+      at += secs * 1000;
+      return setTimeout(() => {
+        const patch: Partial<Settings> = {};
+        if (o.theme) patch.theme = o.theme;
+        if (o.lang) patch.lang = o.lang;
+        if (o.zoom) patch.zoom = o.zoom;
+        if (Object.keys(patch).length) updateSettings(patch);
+        if (o.noRun) select(id);
+        else runIn(id, query);
+        const panelOpen = !!document.querySelector('.upd-panel[role="dialog"]');
+        if (o.settings !== undefined && o.settings !== panelOpen)
+          setTimeout(() => {
+            const btns = [...document.querySelectorAll<HTMLButtonElement>(".sidebar-foot .upd-link")];
+            btns[btns.length - 1]?.click();
+          }, 500);
+      }, when);
     });
     return () => timers.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps

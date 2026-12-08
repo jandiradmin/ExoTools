@@ -25,30 +25,7 @@
   color-scheme: light;
 }
 
-/* Theme: Auto follows the system; Settings can force light or dark (data-theme on <html>). */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0f1318;
-    --panel: #161b22;
-    --sidebar: #0b0e12;
-    --border: #262d37;
-    --text: #e6ebf1;
-    --muted: #8691a0;
-    --accent: #3ea2ff;
-    --accent-soft: rgba(62, 162, 255, 0.14);
-    --good: #3fcf7f;
-    --warn: #f5b031;
-    --bad: #ff6369;
-    --ul: #c084fc;
-    --input: #0f1318;
-    --row-hover: #1b222b;
-    --shadow: none;
-    --sea: #0b1118;
-    --land: #1c2530;
-    --land-border: #33414f;
-    color-scheme: dark;
-  }
-}
+/* Theme: data-theme on <html> is always "light" or "dark" (Auto is resolved from the system in settings.tsx). */
 :root[data-theme="dark"] {
   --bg: #0f1318;
   --panel: #161b22;
