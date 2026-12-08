@@ -9,6 +9,7 @@ mod ledping;
 mod mikrotik;
 mod snmp;
 mod ping;
+mod restore;
 mod portscan;
 mod speedtest;
 // iOS: traceroute/MTR need a new engine (trippy uses raw sockets); a stub answers for now.
@@ -185,6 +186,12 @@ pub fn run() {
             netmon::app_signing,
             netmon::geo_batch,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ExoIPtools");
+        .build(tauri::generate_context!())
+        .expect("error while running ExoIPtools")
+        .run(|_app, event| {
+            // LED Ping "port off/on": never leave a switch port off when the app quits mid-cycle.
+            if let tauri::RunEvent::Exit = event {
+                restore::restore_all();
+            }
+        });
 }

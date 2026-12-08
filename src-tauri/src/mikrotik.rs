@@ -322,6 +322,13 @@ async fn blink_cmd(o: &MtBlinkOpts, tx: &Channel<LedEvent>, cancel: &AtomicBool)
     Ok(())
 }
 
+/// Switch a port back on (used on app exit).
+pub(crate) async fn enable_port(login: &MtLogin, port: &str) -> Result<(), String> {
+    let mut api = Api::connect(login).await?;
+    let numbers = format!("=numbers={port}");
+    api.run(&["/interface/ethernet/enable", &numbers]).await.map(|_| ())
+}
+
 /// Disable / enable the port following `steps` (on = link up). Always re-enables at the end.
 async fn link_toggle(o: &MtBlinkOpts, tx: &Channel<LedEvent>, cancel: &AtomicBool) -> Result<(), String> {
     if o.own.as_deref() == Some(o.port.as_str()) {
@@ -333,6 +340,8 @@ async fn link_toggle(o: &MtBlinkOpts, tx: &Channel<LedEvent>, cancel: &AtomicBoo
         return Err("The pattern is empty.".into());
     }
     let mut api = Api::connect(&o.login).await?;
+    // If the app quits mid-cycle, the port is switched back on on exit.
+    let _guard = crate::restore::track(crate::restore::Pending::Mikrotik { login: o.login.clone(), port: o.port.clone() });
     let _ = tx.send(LedEvent::Start { ip: format!("{} · {}", o.login.router, o.port), mode: "link".into() });
     let set = |on: bool| {
         let cmd = if on { "/interface/ethernet/enable" } else { "/interface/ethernet/disable" };
@@ -342,7 +351,7 @@ async fn link_toggle(o: &MtBlinkOpts, tx: &Channel<LedEvent>, cancel: &AtomicBoo
     let mut cycle = 0u32;
     'outer: loop {
         for (i, &ms) in steps.iter().enumerate() {
-            if cancel.load(Ordering::Relaxed) {
+            if cancel.load(Ordering::Relaxed) || crate::restore::exiting() {
                 break 'outer;
             }
             let on = i % 2 == 0;

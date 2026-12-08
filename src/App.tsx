@@ -29,6 +29,7 @@ const icon = (d: string) => (
 
 // Labels and hints are English keys, translated with t() where they are rendered.
 const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () => ReactNode }[] = [
+  { id: "lanscan", label: "LAN scan", hint: "devices on LAN (ARP)", icon: icon("M10 3h4v4h-4z M3 17h4v4H3z M17 17h4v4h-4z M12 7v5 M5 17v-5h14v5"), el: () => <LanScanTool /> },
   { id: "myip", label: "My IP", hint: "public IP, geo, interfaces", icon: icon("M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z M12 10.5a2 2 0 1 0 0-.01"), el: () => <MyIpTool /> },
   { id: "ipconfig", label: "IP Config", hint: "interfaces, gateway, DNS", icon: icon("M3 6h18v10H3z M8 20h8 M12 16v4"), el: () => <IpConfigTool /> },
   { id: "ping", label: "Ping", hint: "ICMP / TCP", icon: icon("M3 12h4l3-8 4 16 3-8h4"), el: () => <PingTool /> },
@@ -40,7 +41,6 @@ const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el:
   { id: "dns", label: "DNS (dig)", hint: "records, resolvers", icon: icon("M4 7h16M4 12h16M4 17h10"), el: () => <DnsTool /> },
   { id: "whois", label: "Whois", hint: "domain, IP, ASN", icon: icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4"), el: () => <WhoisTool /> },
   { id: "portscan", label: "Port scan", hint: "nmap-style TCP scan", icon: icon("M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"), el: () => <PortScanTool /> },
-  { id: "lanscan", label: "LAN scan", hint: "devices on LAN (ARP)", icon: icon("M10 3h4v4h-4z M3 17h4v4H3z M17 17h4v4h-4z M12 7v5 M5 17v-5h14v5"), el: () => <LanScanTool /> },
   { id: "netmon", label: "Net monitor", hint: "apps using the network", icon: icon("M3 20h18 M6 16v-4 M10 16V8 M14 16v-6 M18 16V5"), el: () => <NetMonTool /> },
   { id: "speed", label: "Speed test", hint: "down / up / ping", icon: icon("M12 14l4-6 M4.9 19a9 9 0 1 1 14.2 0"), el: () => <SpeedTool /> },
 ];

@@ -506,6 +506,12 @@ pub async fn snmp_blink(
     result
 }
 
+/// Switch a port back on (used on app exit).
+pub(crate) async fn enable_port(login: &SnmpLogin, oid: &[u32]) -> Result<(), String> {
+    let s = Snmp::new(&login.switch, &login.community, &login.version).await?;
+    set_admin(&s, oid, true).await
+}
+
 async fn set_admin(s: &Snmp, oid: &[u32], up: bool) -> Result<(), String> {
     s.req(SET, 0, 0, &[(oid.to_vec(), Some(if up { 1 } else { 2 }))]).await.map(|_| ())
 }
@@ -524,12 +530,14 @@ async fn toggle(o: &SnmpBlinkOpts, tx: &Channel<LedEvent>, cancel: &AtomicBool) 
     let oid = parse_oid(&format!("{IF_ADMIN}.{idx}"));
     // Prove we can write before taking anything down: set it to "up" (a no-op on a live port).
     set_admin(&s, &oid, true).await?;
+    // If the app quits mid-cycle, the port is switched back on on exit.
+    let _guard = crate::restore::track(crate::restore::Pending::Snmp { login: o.login.clone(), oid: oid.clone() });
     let _ = tx.send(LedEvent::Start { ip: format!("{} · {label}", o.login.switch), mode: "snmp".into() });
     let mut result = Ok(());
     let mut cycle = 0u32;
     'outer: loop {
         for (i, &ms) in steps.iter().enumerate() {
-            if cancel.load(Ordering::Relaxed) {
+            if cancel.load(Ordering::Relaxed) || crate::restore::exiting() {
                 break 'outer;
             }
             let on = i % 2 == 0;
