@@ -1,12 +1,21 @@
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, errText, MOBILE, Job, LanEvent, LanHost, openTool, openInBrowser } from "../lib/api";
 import { t } from "../lib/i18n";
 import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
 
 const ipNum = (ip: string) => ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
 
+/** 5 s → "0:05", 90 s → "1:30", an hour and more → "1:02:03". */
+function clock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const two = (n: number) => String(n).padStart(2, "0");
+  const h = Math.floor(s / 3600);
+  return h ? `${h}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+}
+
 function merge(a: LanHost | undefined, b: LanHost): LanHost {
-  if (!a) return b;
+  // A different first-seen time on the same address is another device: keep nothing of the old one.
+  if (!a || a.firstSeenMs !== b.firstSeenMs) return b;
   return {
     ...a,
     mac: b.mac ?? a.mac,
@@ -26,6 +35,8 @@ export function LanScanTool() {
   const [network, setNetwork] = useState("");
   const [timeout, setTimeoutMs] = useState(1000);
   const [names, setNames] = useState(true);
+  const [watch, setWatch] = useState(true);
+  const [now, setNow] = useState(0);
   const [filter, setFilter] = useState("");
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +48,13 @@ export function LanScanTool() {
   const [hosts, setHosts] = useState<Record<string, LanHost>>({});
   const job = useRef<Job | null>(null);
 
+  // "x ago" ticks while the scan runs and freezes when it stops.
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
   const start = async (e?: FormEvent) => {
     e?.preventDefault();
     if (running) return;
@@ -47,6 +65,7 @@ export function LanScanTool() {
     setTotal(0);
     setDone(0);
     setElapsed(null);
+    setNow(Date.now());
     setRunning(true);
     const onEvent = (ev: LanEvent) => {
       if (ev.kind === "start") {
@@ -63,19 +82,26 @@ export function LanScanTool() {
         setBlocked(ev.blocked);
       }
     };
-    const j = api.lanScan({ network: network.trim(), timeoutMs: timeout, names }, onEvent);
+    const j = api.lanScan({ network: network.trim(), timeoutMs: timeout, names, watch }, onEvent);
     job.current = j;
     try {
       await j.done;
     } catch (err) {
       setError(errText(err));
     } finally {
+      setNow(Date.now());
       setRunning(false);
       job.current = null;
     }
   };
 
-  const all = Object.values(hosts).sort((a, b) => ipNum(a.ip) - ipNum(b.ip));
+  const all = Object.values(hosts).sort(
+    // New devices first, the latest on top; the rest by address.
+    (a, b) => Number(b.isNew) - Number(a.isNew) || (a.isNew ? b.firstSeenMs - a.firstSeenMs : 0) || ipNum(a.ip) - ipNum(b.ip),
+  );
+  const fresh = all.filter((h) => h.isNew).length;
+  const watching = running && watch && elapsed != null;
+  const ago = (h: LanHost) => clock(now - h.firstSeenMs);
   const q = filter.trim().toLowerCase();
   const list = q
     ? all.filter((h) => [h.ip, h.mac, h.vendor, h.hostname, h.friendly, h.model, ...(h.services ?? [])].some((v) => v?.toLowerCase().includes(q)))
@@ -87,10 +113,10 @@ export function LanScanTool() {
     [
       `LAN scan of ${info?.network ?? network} (${info?.iface ?? ""}): ${all.length} devices`,
       "",
-      "IP               MAC                VENDOR                          NAME",
+      "IP               SEEN           MAC                VENDOR                          NAME",
       ...all.map(
         (h) =>
-          `${h.ip.padEnd(16)} ${(h.mac ?? "—").padEnd(18)} ${vendorText(h).slice(0, 30).padEnd(31)} ${[h.hostname, h.friendly, h.model].filter(Boolean).join(" · ")}${
+          `${h.ip.padEnd(16)} ${`${ago(h)} ago${h.isNew ? " NEW" : ""}`.padEnd(14)} ${(h.mac ?? "—").padEnd(18)} ${vendorText(h).slice(0, 30).padEnd(31)} ${[h.hostname, h.friendly, h.model].filter(Boolean).join(" · ")}${
             h.isSelf ? " (this computer)" : h.isGateway ? " (router)" : ""
           }`,
       ),
@@ -115,6 +141,9 @@ export function LanScanTool() {
           <label title={t("Look up device names (DNS, mDNS/Bonjour, NetBIOS)")}>
             <input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> {t("Names")}
           </label>
+          <label title={t("Keep scanning until Stop and mark devices that join the network as NEW")}>
+            <input type="checkbox" checked={watch} disabled={running} onChange={(e) => setWatch(e.target.checked)} /> {t("Watch for new")}
+          </label>
         </div>
         <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} label={t("Scan")} />
       </form>
@@ -128,6 +157,7 @@ export function LanScanTool() {
 
       <div className="stats">
         <Stat label={t("Devices")} value={all.length || (running ? "…" : "—")} tone={all.length ? "good" : ""} />
+        {watch ? <Stat label={t("New devices")} value={elapsed != null ? fresh : "—"} tone={fresh ? "good" : ""} /> : null}
         <Stat label={t("Scanned")} value={`${done}/${total || "—"}`} />
         <Stat label={t("With MAC")} value={all.filter((h) => h.mac).length} />
         <Stat label={t("Time")} value={elapsed != null ? (elapsed / 1000).toFixed(1) : running ? "…" : "—"} unit={t("s")} />
@@ -148,6 +178,7 @@ export function LanScanTool() {
               · {info.method}
               {info.icmp ? " + ping" : ""}
             </span>
+            {watching ? <span className="good"> · {t("watching for new devices until Stop")}</span> : null}
           </span>
         ) : (
           <span className="muted">
@@ -168,6 +199,7 @@ export function LanScanTool() {
           <thead>
             <tr>
               <th>{t("IP address")}</th>
+              <th>{t("Appeared")}</th>
               <th>{t("Name")}</th>
               <th>{t("MAC address · vendor")}</th>
               <th className="r">{t("Ping")}</th>
@@ -176,14 +208,21 @@ export function LanScanTool() {
           </thead>
           <tbody>
             {list.map((h) => (
-              <tr key={h.ip}>
+              <tr key={h.ip} className={h.isNew ? "fresh" : undefined}>
                 <td className="mono b nowrap">
                   <Copyable value={h.ip} />
-                  {h.isSelf ? <span className="pill">{t("this computer")}</span> : null}
-                  {h.isGateway ? <span className="pill">{t("router")}</span> : null}
+                  {h.isSelf || h.isGateway ? (
+                    <div className="role">
+                      <span className="pill">{h.isSelf ? t("this computer") : t("router")}</span>
+                    </div>
+                  ) : null}
                   <div className="acts-inline">
                     <RowActions ip={h.ip} />
                   </div>
+                </td>
+                <td className="nowrap tnum">
+                  <span title={new Date(h.firstSeenMs).toLocaleTimeString()}>{t("{time} ago", { time: ago(h) })}</span>
+                  {h.isNew ? <span className="pill new">{t("NEW")}</span> : null}
                 </td>
                 <td>
                   {h.hostname ? <Copyable value={h.hostname} /> : h.friendly ? null : <span className="muted">—</span>}
@@ -217,7 +256,7 @@ export function LanScanTool() {
             ))}
             {list.length === 0 ? (
               <tr>
-                <td colSpan={5} className="empty">
+                <td colSpan={6} className="empty">
                   {running
                     ? t("Scanning… devices appear here as they answer.")
                     : q && all.length

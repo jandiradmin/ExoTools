@@ -30,6 +30,9 @@ pub struct LanOpts {
     pub timeout_ms: u64,
     #[serde(default = "default_true")]
     pub names: bool,
+    /// Keep sweeping after the first result and flag devices that join, until cancelled.
+    #[serde(default)]
+    pub watch: bool,
 }
 fn default_timeout() -> u64 {
     1000
@@ -56,6 +59,10 @@ pub struct Host {
     pub rtt_ms: Option<f64>,
     pub is_self: bool,
     pub is_gateway: bool,
+    /// When this scan first saw the device (Unix time, ms).
+    pub first_seen_ms: u64,
+    /// Joined while the scan was watching, i.e. it was not there in the opening sweeps.
+    pub is_new: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -66,6 +73,7 @@ pub enum LanEvent {
     Progress { done: usize, found: usize },
     /// `blocked`: macOS refused this app access to the local network (Privacy → Local Network),
     /// so the ARP table came back empty and LAN datagrams were dropped.
+    /// With `watch` this ends the opening sweeps; `Host` events keep coming until the job is cancelled.
     Done { elapsed_ms: f64, done: usize, found: usize, blocked: bool },
 }
 
@@ -398,20 +406,46 @@ async fn tcp_alive(ip: Ipv4Addr, timeout: Duration) -> Option<f64> {
 
 // ---------------------------------------------------------------- scan
 
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// Sleep that ends early when the job is cancelled.
+async fn pause(d: Duration, cancel: &AtomicBool) {
+    let end = Instant::now() + d;
+    while Instant::now() < end && !cancel.load(Ordering::Relaxed) {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
 struct State {
     hosts: Mutex<HashMap<Ipv4Addr, Host>>,
+    /// The opening sweeps are over: devices that appear from now on are new.
+    baseline: AtomicBool,
     emit: Box<dyn Fn(LanEvent) + Send + Sync>,
 }
 
 impl State {
-    /// Apply a change to a host and send it to the UI if anything changed. Returns true for a new host.
+    /// Apply a change to a host and send it to the UI if anything changed. Returns true for a host not
+    /// seen before, including another device (different MAC) that took over a known address.
     fn update(&self, ip: Ipv4Addr, f: impl FnOnce(&mut Host)) -> bool {
         let (new, ev) = {
             let mut hosts = self.hosts.lock().unwrap();
-            let new = !hosts.contains_key(&ip);
-            let h = hosts.entry(ip).or_insert_with(|| Host { ip: ip.to_string(), ..Default::default() });
+            let baseline = self.baseline.load(Ordering::Relaxed);
+            let fresh = || Host { ip: ip.to_string(), first_seen_ms: now_ms(), is_new: baseline, ..Default::default() };
+            let mut new = !hosts.contains_key(&ip);
+            let h = hosts.entry(ip).or_insert_with(fresh);
             let before = h.clone();
             f(h);
+            if baseline && !h.is_self && !h.is_gateway && before.mac.is_some() && h.mac != before.mac {
+                *h = Host {
+                    mac: h.mac.clone(),
+                    vendor: h.vendor.clone(),
+                    random_mac: h.random_mac,
+                    ..fresh()
+                };
+                new = true;
+            }
             (new, (new || *h != before).then(|| h.clone()))
         };
         if let Some(h) = ev {
@@ -467,7 +501,7 @@ pub async fn scan(
         },
         icmp: icmp.is_some(),
     });
-    let st = Arc::new(State { hosts: Mutex::new(HashMap::new()), emit: Box::new(emit) });
+    let st = Arc::new(State { hosts: Mutex::new(HashMap::new()), baseline: AtomicBool::new(false), emit: Box::new(emit) });
 
     // This machine and the router are known up front.
     if let Some(ip) = local.ip {
@@ -504,7 +538,9 @@ pub async fn scan(
             }
             let st = st.clone();
             let sem = sem.clone();
-            tasks.lock().unwrap().push(tokio::spawn(async move {
+            let mut tasks = tasks.lock().unwrap();
+            tasks.retain(|t| !t.is_finished());
+            tasks.push(tokio::spawn(async move {
                 let _permit = sem.acquire().await;
                 let (r, id) = tokio::join!(
                     tokio::time::timeout(Duration::from_secs(5), tokio::task::spawn_blocking(move || system_name(ip))),
@@ -585,99 +621,124 @@ pub async fn scan(
     #[cfg(not(windows))]
     let udp = tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok();
 
-    let done = AtomicUsize::new(0);
+    let mut done = 0usize;
     let ident = PingIdentifier((std::process::id() as u16) ^ 0x4c41);
-    let probes = futures_util::stream::iter(targets.into_iter().enumerate())
-        .take_while(|_| {
-            let go = !cancel.load(Ordering::Relaxed);
-            async move { go }
-        })
-        .map(|(i, ip)| {
-            let icmp = icmp.clone();
-            #[cfg(not(windows))]
-            let udp = &udp;
-            async move {
+    let watch = opts.watch;
+    // A pass costs a ping (and on phones a dozen TCP connects) per address: be gentler on batteries.
+    let interval = Duration::from_secs(if cfg!(any(target_os = "ios", target_os = "android")) { 15 } else { 4 });
+    let mut pass = 0u32;
+    loop {
+        let probes = futures_util::stream::iter(targets.iter().copied().enumerate())
+            .take_while(|_| {
+                let go = !cancel.load(Ordering::Relaxed);
+                async move { go }
+            })
+            .map(|(i, ip)| {
+                let icmp = icmp.clone();
                 #[cfg(not(windows))]
-                {
-                    // Any datagram makes the kernel resolve the address with ARP first.
-                    if let Some(u) = udp {
-                        let _ = u.send_to(b"exotools", (ip, 9)).await;
+                let udp = &udp;
+                async move {
+                    #[cfg(not(windows))]
+                    {
+                        // Any datagram makes the kernel resolve the address with ARP first.
+                        if let Some(u) = udp {
+                            let _ = u.send_to(b"exotools", (ip, 9)).await;
+                        }
                     }
+                    let ping = async {
+                        let c = icmp?;
+                        let mut p = c.pinger(IpAddr::V4(ip), ident).await;
+                        p.timeout(timeout);
+                        p.ping(PingSequence(i as u16), &[0u8; 16]).await.ok().map(|(_, rtt)| rtt.as_secs_f64() * 1000.0)
+                    };
+                    #[cfg(windows)]
+                    let (mac, rtt) = tokio::join!(arp_request(ip), ping);
+                    #[cfg(not(windows))]
+                    let (mac, rtt): (Option<[u8; 6]>, _) = (None, ping.await);
+                    // No ARP table on iOS: a device that ignores ping still answers (or refuses) TCP.
+                    let tcp = if cfg!(any(target_os = "ios", target_os = "android")) && rtt.is_none() { tcp_alive(ip, timeout).await } else { None };
+                    (ip, mac, rtt.or(tcp))
                 }
-                let ping = async {
-                    let c = icmp?;
-                    let mut p = c.pinger(IpAddr::V4(ip), ident).await;
-                    p.timeout(timeout);
-                    p.ping(PingSequence(i as u16), &[0u8; 16]).await.ok().map(|(_, rtt)| rtt.as_secs_f64() * 1000.0)
-                };
-                #[cfg(windows)]
-                let (mac, rtt) = tokio::join!(arp_request(ip), ping);
-                #[cfg(not(windows))]
-                let (mac, rtt): (Option<[u8; 6]>, _) = (None, ping.await);
-                // No ARP table on iOS: a device that ignores ping still answers (or refuses) TCP.
-                let tcp = if cfg!(any(target_os = "ios", target_os = "android")) && rtt.is_none() { tcp_alive(ip, timeout).await } else { None };
-                (ip, mac, rtt.or(tcp))
+            })
+            .buffer_unordered(if cfg!(windows) { 128 } else { 256 });
+        let mut probes = std::pin::pin!(probes);
+        let mut last = Instant::now();
+        while let Some((ip, mac, rtt)) = probes.next().await {
+            if pass == 0 {
+                done += 1;
             }
-        })
-        .buffer_unordered(if cfg!(windows) { 128 } else { 256 });
-    let mut probes = std::pin::pin!(probes);
-    let mut last = Instant::now();
-    while let Some((ip, mac, rtt)) = probes.next().await {
-        let n = done.fetch_add(1, Ordering::Relaxed) + 1;
-        if mac.is_some() || rtt.is_some() {
-            if st.update(ip, |h| {
-                if let Some(m) = mac {
-                    fill_mac(h, m);
+            if mac.is_some() || rtt.is_some() {
+                if st.update(ip, |h| {
+                    if let Some(m) = mac {
+                        fill_mac(h, m);
+                    }
+                    if rtt.is_some() && !h.is_self {
+                        h.rtt_ms = rtt;
+                    }
+                    mark(h, ip);
+                }) {
+                    lookup_name(ip);
                 }
-                if rtt.is_some() && !h.is_self {
-                    h.rtt_ms = rtt;
-                }
-                mark(h, ip);
-            }) {
-                lookup_name(ip);
+            }
+            if pass == 0 && last.elapsed() > Duration::from_millis(150) {
+                last = Instant::now();
+                (st.emit)(LanEvent::Progress { done, found: st.found() });
+            }
+            if cancel.load(Ordering::Relaxed) {
+                break;
             }
         }
-        if last.elapsed() > Duration::from_millis(150) {
-            last = Instant::now();
-            (st.emit)(LanEvent::Progress { done: n, found: st.found() });
+
+        // Late ARP replies.
+        #[cfg(not(windows))]
+        pause(Duration::from_millis(800), cancel).await;
+
+        // Watching: a second opening sweep catches devices that slept through the first one, so they
+        // are not reported as new.
+        let opening_passes = if watch { 2 } else { 1 };
+        pass += 1;
+        if pass == opening_passes || (pass < opening_passes && cancel.load(Ordering::Relaxed)) {
+            // Without `watch` the poller stops here, after one last look at the table.
+            #[cfg(not(windows))]
+            if !watch {
+                sweep_done.store(true, Ordering::Relaxed);
+                while !poller.is_finished() {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+            }
+            st.baseline.store(true, Ordering::Relaxed);
+            // Wait for the name lookups (bounded), unless cancelled.
+            let tasks: Vec<_> = std::mem::take(&mut *name_tasks.lock().unwrap());
+            tokio::select! {
+                _ = futures_util::future::join_all(tasks) => {}
+                _ = pause(Duration::from_secs(6), cancel) => {}
+            }
+            // After a full sweep the kernel always knows at least the router's MAC; an empty table means
+            // the OS hid it from us. macOS also hides our own MAC in that case.
+            let blocked = cfg!(target_os = "macos")
+                && !cancel.load(Ordering::Relaxed)
+                && done > 0
+                && arp_seen.load(Ordering::Relaxed) == 0;
+            (st.emit)(LanEvent::Done {
+                elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
+                done,
+                found: st.found(),
+                blocked,
+            });
+            if !watch || blocked {
+                break;
+            }
+        }
+        if pass >= opening_passes {
+            pause(interval, cancel).await;
         }
         if cancel.load(Ordering::Relaxed) {
             break;
         }
     }
-
-    // Late ARP replies, then one last look at the table.
-    #[cfg(not(windows))]
-    {
-        if !cancel.load(Ordering::Relaxed) {
-            tokio::time::sleep(Duration::from_millis(800)).await;
-        }
-        sweep_done.store(true, Ordering::Relaxed);
-        let _ = poller.await;
-    }
-    #[cfg(windows)]
     sweep_done.store(true, Ordering::Relaxed);
-
-    // Wait for the name lookups (bounded), unless cancelled.
-    let tasks: Vec<_> = std::mem::take(&mut *name_tasks.lock().unwrap());
-    let all = futures_util::future::join_all(tasks);
-    if !cancel.load(Ordering::Relaxed) {
-        let _ = tokio::time::timeout(Duration::from_secs(6), all).await;
-    }
-
-    let n = done.load(Ordering::Relaxed);
-    // After a full sweep the kernel always knows at least the router's MAC; an empty table means
-    // the OS hid it from us. macOS also hides our own MAC in that case.
-    let blocked = cfg!(target_os = "macos")
-        && !cancel.load(Ordering::Relaxed)
-        && n > 0
-        && arp_seen.load(Ordering::Relaxed) == 0;
-    (st.emit)(LanEvent::Done {
-        elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
-        done: n,
-        found: st.found(),
-        blocked,
-    });
+    #[cfg(not(windows))]
+    let _ = poller.await;
     Ok(())
 }
 
@@ -707,6 +768,54 @@ mod tests {
     }
 
     #[test]
+    fn new_devices_after_baseline() {
+        let st = State { hosts: Mutex::default(), baseline: AtomicBool::new(false), emit: Box::new(|_| {}) };
+        let (a, b): (Ipv4Addr, Ipv4Addr) = ("10.0.0.2".parse().unwrap(), "10.0.0.3".parse().unwrap());
+        let get = |ip: &Ipv4Addr| st.hosts.lock().unwrap()[ip].clone();
+        assert!(st.update(a, |h| fill_mac(h, [0, 1, 2, 3, 4, 5])));
+        assert!(!get(&a).is_new && get(&a).first_seen_ms > 0);
+        st.baseline.store(true, Ordering::Relaxed);
+        // Answering again does not make a known device new.
+        assert!(!st.update(a, |h| h.rtt_ms = Some(1.0)));
+        assert!(!get(&a).is_new);
+        // Found by ping first, MAC later: new once, and the time does not move.
+        assert!(st.update(b, |h| h.rtt_ms = Some(2.0)));
+        let t = get(&b).first_seen_ms;
+        assert!(!st.update(b, |h| fill_mac(h, [0, 1, 2, 3, 4, 6])));
+        assert!(get(&b).is_new && get(&b).first_seen_ms == t);
+        // Another device on a known address is new and drops the old name.
+        st.update(a, |h| h.hostname = Some("old".into()));
+        assert!(st.update(a, |h| fill_mac(h, [0, 1, 2, 3, 4, 7])));
+        assert!(get(&a).is_new && get(&a).hostname.is_none());
+    }
+
+    /// Watch mode keeps running after Done and stops on cancel.
+    #[tokio::test]
+    async fn watch_until_cancelled() {
+        let opts = LanOpts { network: String::new(), timeout_ms: 300, names: false, watch: true };
+        let cancel = Arc::new(AtomicBool::new(false));
+        let done_at = Arc::new(Mutex::new(None));
+        let (c, d, t0) = (cancel.clone(), done_at.clone(), Instant::now());
+        let emit = move |e| match e {
+            LanEvent::Done { blocked, .. } => {
+                *d.lock().unwrap() = Some((Instant::now(), blocked));
+                let c = c.clone();
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_secs(12)).await;
+                    c.store(true, Ordering::Relaxed);
+                });
+            }
+            LanEvent::Host(h) if h.is_new => println!("NEW at {:?}: {} {:?}", t0.elapsed(), h.ip, h.vendor),
+            _ => {}
+        };
+        scan(&opts, emit, &cancel).await.unwrap();
+        let (at, blocked) = done_at.lock().unwrap().expect("Done sent");
+        println!("opening {:?}, total {:?}, blocked {blocked}", at - t0, t0.elapsed());
+        assert!(blocked || at.elapsed() >= Duration::from_secs(12));
+        assert!(at.elapsed() < Duration::from_secs(15));
+    }
+
+    #[test]
     fn vendors() {
         assert_eq!(vendor([0xd0, 0x21, 0xf9, 0, 0, 0]), Some("Ubiquiti"));
         assert!(oui_db().len() > 30_000);
@@ -714,7 +823,7 @@ mod tests {
 
     #[tokio::test]
     async fn scan_local() {
-        let opts = LanOpts { network: String::new(), timeout_ms: 800, names: true };
+        let opts = LanOpts { network: String::new(), timeout_ms: 800, names: true, watch: false };
         let cancel = AtomicBool::new(false);
         scan(&opts, |e| match e {
             LanEvent::Progress { .. } => {}

@@ -174,6 +174,8 @@ export interface LanOpts {
   network: string;
   timeoutMs: number;
   names: boolean;
+  /** Keep scanning after the first result and flag devices that join, until cancelled. */
+  watch: boolean;
 }
 export interface LanHost {
   ip: string;
@@ -187,6 +189,10 @@ export interface LanHost {
   rttMs?: number | null;
   isSelf: boolean;
   isGateway: boolean;
+  /** When this scan first saw the device (Unix time, ms). */
+  firstSeenMs: number;
+  /** Joined the network while the scan was watching. */
+  isNew: boolean;
 }
 export type LanEvent =
   | { kind: "start"; network: string; interface: string; total: number; method: string; icmp: boolean }

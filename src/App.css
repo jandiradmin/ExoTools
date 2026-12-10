@@ -872,6 +872,25 @@ td .pill {
   font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
   font-size: 11px;
 }
+td .pill.new {
+  background: var(--good);
+  color: var(--panel);
+}
+td .role {
+  margin-top: 2px;
+}
+td .role .pill {
+  margin-left: 0;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+tr.fresh > td {
+  background: color-mix(in srgb, var(--good) 9%, transparent);
+}
+tr.fresh > td:first-child {
+  box-shadow: inset 3px 0 0 var(--good);
+}
 .statusline .filter {
   width: 160px;
   padding: 4px 8px;
