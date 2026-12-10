@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { api, errText, MOBILE, Job, LanEvent, LanHost, openTool, openInBrowser } from "../lib/api";
+import { api, errText, keepAwake, MOBILE, Job, LanEvent, LanHost, openTool, openInBrowser } from "../lib/api";
 import { t } from "../lib/i18n";
 import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
 
@@ -53,6 +53,12 @@ export function LanScanTool() {
     if (!running) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
+  }, [running]);
+
+  useEffect(() => {
+    if (!running) return;
+    keepAwake(true);
+    return () => keepAwake(false);
   }, [running]);
 
   const start = async (e?: FormEvent) => {

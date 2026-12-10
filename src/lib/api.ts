@@ -353,6 +353,14 @@ export function place(g?: Geo | null): string {
   return [g.city, g.regionName !== g.city ? g.regionName : "", g.country].filter(Boolean).join(", ");
 }
 
+/** Phones: keep the screen on while a long job runs (the system suspends the app when it locks). */
+export function keepAwake(on: boolean) {
+  if (!MOBILE) return;
+  const android = (window as { ExoScreen?: { keepOn(on: boolean): void } }).ExoScreen;
+  if (android) android.keepOn(on);
+  else invoke("keep_awake", { on }).catch(() => {});
+}
+
 export async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);

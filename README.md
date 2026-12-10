@@ -1,13 +1,35 @@
-# ExoTools — Exo Network Tools
+# ExoIPtools — Exo Network Tools
 
-Cross-platform (macOS / Windows / Linux) desktop app with network utilities in one window.
+Network utilities in one window for macOS, Windows, Android and iPhone. Free and open source.
 Built with Tauri 2 (Rust backend) + React/TypeScript UI.
+
+**Download:** [latest release](https://github.com/jandiradmin/ExoTools/releases/latest) (macOS `.dmg`, Windows `.exe`, Android `.apk`)
+or `brew install --cask jandiradmin/tap/exotools`. **Guide and screenshots:** https://exokey.top/exotools/
+
+## What's new
+
+**0.8.1**
+- macOS: the app is signed with a Developer ID and notarized by Apple, so it opens without "Open Anyway".
+- iPhone and Android: the screen stays on while LAN scan is running.
+- LAN scan opens fresh sockets for every sweep, so watching can continue after the phone was locked or the computer slept.
+
+**0.8.0**
+- LAN scan keeps running until Stop. Devices that join the network are marked **NEW** and move to the top; every device shows how long ago it appeared (`0:05 ago`, `1:30 ago`).
+
+**0.7.1**
+- LED Ping switches the port back on if the app quits in the middle of "port off/on".
+- LAN scan is first in the sidebar; the Light theme works when macOS is in dark mode.
+
+All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
+
+## Tools
 
 | Tool | What it does | Backend |
 |---|---|---|
 | My IP | Public IPv4/IPv6, geolocation, ISP/ASN, map, local interfaces, lookup any IP | ipify + ip-api.com, `if-addrs` |
 | IP Config | Host name, interfaces (IP/mask, MAC, MTU, state, traffic), default gateway, DNS servers — like `ipconfig /all` | `netdev`, system resolver config |
 | Ping | ICMP or TCP-connect ping, live RTT chart, loss/jitter/stddev | `surge-ping`, tokio |
+| LED Ping | Blinks the LED of a switch port in your pattern (blink, N flashes, Morse) to find which port a device is plugged into. On managed switches it finds the port by MAC | traffic bursts (any switch), MikroTik RouterOS API, SNMP v1/v2c |
 | Traceroute | Route to host (ICMP/UDP/TCP), 3 probes per hop | `trippy-core` |
 | MTR | Continuous traceroute with per-hop loss and latency stats | `trippy-core` |
 | Geo MTR | MTR + city/country/ASN per hop + route map | `trippy-core` + ip-api.com + Leaflet |
@@ -15,9 +37,22 @@ Built with Tauri 2 (Rust backend) + React/TypeScript UI.
 | DNS (dig) | Any record type, system/Cloudflare/Google/Quad9/custom resolver, UDP/TCP, PTR | `hickory-resolver` |
 | Whois | Domains, IPs, ASNs; follows referrals IANA → registry → registrar / RIR | raw TCP/43 |
 | Port scan | nmap-style TCP connect scan: top-100 / common / 1–1024 / all / custom, open/closed/filtered, service names, banners | tokio |
-| LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked NEW with the time since they appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
+| LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked **NEW**, and each device shows how long ago it appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
 | Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com |
+
+Also: interface in English, Ukrainian and Russian; text size and light / dark / auto theme; query history and favorites;
+in-app updates on macOS and Windows. Traceroute, MTR, Geo MTR and Net monitor are not available on phones.
+
+### LAN scan: watching for new devices
+
+1. Press **Scan** with **Watch for new** on. The network is swept twice: that is the starting list.
+2. Turn on or plug in a device. It appears at the top, marked **NEW**, with its own clock.
+3. **Stop** ends the scan and freezes the clocks. **Copy list** exports them as text.
+
+The network is swept again about every 5 seconds on computers and every 15 seconds on phones. A phone that was asleep during
+the first sweeps can also be marked NEW; a listed device that reconnects with the same address is not. Phones suspend
+apps in the background, so keep the app open on the screen.
 
 On macOS, LAN scan needs the Local Network permission (System Settings → Privacy & Security → Local Network); macOS asks on the first scan.
 
@@ -45,6 +80,8 @@ cd src-tauri && cargo test --lib -- --nocapture --test-threads 1
 npm run tauri build
 ```
 
+macOS release (signed, notarized, with the updater archive): `scripts/release-mac.sh`.
+
 Output goes to `src-tauri/target/release/bundle/` (`.app`/`.dmg` on macOS, `.msi`/`.exe` on Windows,
 `.deb`/`.rpm`/`.AppImage` on Linux). Each platform must be built on that platform.
 
@@ -58,5 +95,7 @@ src/                 React UI
   tools/*.tsx        one component per tool
 src-tauri/src/       Rust backend
   lib.rs             command registration, job cancellation, host resolution
+  lanscan.rs         LAN sweep, ARP table, watching for new devices; lanid.rs asks devices who they are
+  ledping.rs mikrotik.rs snmp.rs restore.rs   LED Ping methods; ports are switched back on at exit
   ping.rs trace.rs dns.rs whois.rs speedtest.rs myip.rs geo.rs ipconfig.rs portscan.rs
 ```

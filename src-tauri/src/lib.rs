@@ -47,6 +47,22 @@ fn cancel_job(jobs: tauri::State<'_, Jobs>, job_id: u32) {
     }
 }
 
+/// Keep the phone's screen on while a long scan runs: the system suspends the app once it locks.
+/// iOS only; Android does it in MainActivity.kt, computers do not need it.
+#[tauri::command]
+fn keep_awake(app: tauri::AppHandle, on: bool) {
+    #[cfg(target_os = "ios")]
+    let _ = app.run_on_main_thread(move || unsafe {
+        use objc2::{class, msg_send, runtime::AnyObject};
+        let ui: *mut AnyObject = msg_send![class!(UIApplication), sharedApplication];
+        if !ui.is_null() {
+            let _: () = msg_send![ui, setIdleTimerDisabled: on];
+        }
+    });
+    #[cfg(not(target_os = "ios"))]
+    let _ = (app, on);
+}
+
 /// IP family preference coming from the UI.
 #[derive(serde::Deserialize, Clone, Copy, Default, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -167,6 +183,7 @@ pub fn run() {
         .manage(netmon::SigningCache::default())
         .invoke_handler(tauri::generate_handler![
             cancel_job,
+            keep_awake,
             myip::my_ip,
             ping::ping,
             ledping::led_ping,

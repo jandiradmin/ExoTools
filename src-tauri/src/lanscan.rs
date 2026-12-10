@@ -418,6 +418,10 @@ async fn pause(d: Duration, cancel: &AtomicBool) {
     }
 }
 
+fn icmp_client() -> Option<Client> {
+    Client::new(&Config::builder().kind(ICMP::V4).build()).ok()
+}
+
 struct State {
     hosts: Mutex<HashMap<Ipv4Addr, Host>>,
     /// The opening sweeps are over: devices that appear from now on are new.
@@ -487,7 +491,7 @@ pub async fn scan(
     let total = targets.len();
     let timeout = Duration::from_millis(opts.timeout_ms.clamp(200, 5000));
 
-    let icmp = Client::new(&Config::builder().kind(ICMP::V4).build()).ok();
+    let mut icmp = icmp_client();
     emit(LanEvent::Start {
         network: format!("{net}/{prefix}"),
         interface: local.iface.clone(),
@@ -619,7 +623,7 @@ pub async fn scan(
         })
     };
     #[cfg(not(windows))]
-    let udp = tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok();
+    let mut udp = tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok();
 
     let mut done = 0usize;
     let ident = PingIdentifier((std::process::id() as u16) ^ 0x4c41);
@@ -628,6 +632,15 @@ pub async fn scan(
     let interval = Duration::from_secs(if cfg!(any(target_os = "ios", target_os = "android")) { 15 } else { 4 });
     let mut pass = 0u32;
     loop {
+        // Fresh sockets for every later pass: iOS closes them while the app is suspended, and they can
+        // go stale when a computer sleeps or changes networks. Watching has to survive both.
+        if pass > 0 {
+            icmp = icmp_client();
+            #[cfg(not(windows))]
+            {
+                udp = tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok();
+            }
+        }
         let probes = futures_util::stream::iter(targets.iter().copied().enumerate())
             .take_while(|_| {
                 let go = !cancel.load(Ordering::Relaxed);
