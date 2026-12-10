@@ -109,7 +109,7 @@ export interface WhoisStep {
 }
 
 export type SpeedEvent =
-  | { kind: "server"; colo: string; city: string; clientIp: string; isp: string }
+  | { kind: "server"; colo: string; clientIp: string; isp: string }
   | { kind: "latency"; sampleMs: number }
   | { kind: "latencyDone"; pingMs: number; jitterMs: number }
   | { kind: "progress"; phase: "download" | "upload"; mbps: number; bytes: number; elapsed: number }

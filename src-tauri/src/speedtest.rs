@@ -13,11 +13,12 @@ const BASE: &str = "https://speed.cloudflare.com";
 const STREAMS: usize = 4;
 const PHASE_TIME: Duration = Duration::from_secs(10);
 const PING_COUNT: usize = 20;
+const LATENCY_TIME: Duration = Duration::from_secs(6);
 
 #[derive(Serialize, Clone)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SpeedEvent {
-    Server { colo: String, city: String, client_ip: String, isp: String },
+    Server { colo: String, client_ip: String, isp: String },
     Latency { sample_ms: f64 },
     LatencyDone { ping_ms: f64, jitter_ms: f64 },
     Progress { phase: String, mbps: f64, bytes: u64, elapsed: f64 },
@@ -53,35 +54,29 @@ pub async fn speedtest(
 async fn run(tx: &Channel<SpeedEvent>, cancel: &Arc<AtomicBool>) -> Result<(), String> {
     let http = client();
 
-    // Server / client metadata.
-    if let Ok(r) = http.get(format!("{BASE}/meta")).send().await {
-        if let Ok(v) = r.json::<serde_json::Value>().await {
-            let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-            let colo = v
-                .get("colo")
-                .map(|c| match c {
-                    serde_json::Value::String(s) => s.clone(),
-                    serde_json::Value::Object(o) => {
-                        o.get("iata").and_then(|x| x.as_str()).unwrap_or("").to_string()
-                    }
-                    _ => String::new(),
-                })
-                .unwrap_or_default();
-            let _ = tx.send(SpeedEvent::Server {
-                colo,
-                city: s("city"),
-                client_ip: s("clientIp"),
-                isp: s("asOrganization"),
-            });
-        }
-    }
+    // The warm-up request also tells who we are: Cloudflare puts the server, our address and our
+    // network number into the response headers (the old /meta endpoint answers 403 now).
+    let warm = http
+        .get(format!("{BASE}/__down?bytes=0"))
+        .send()
+        .await
+        .map_err(|e| format!("Speed test server unreachable: {e}"))?;
+    let h = |k: &str| warm.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let (colo, client_ip, asn) = (h("colo"), h("cf-meta-ip"), h("asn"));
+    let isp = as_name(&asn).await;
+    let _ = tx.send(SpeedEvent::Server { colo, client_ip, isp });
+    let _ = warm.bytes().await;
 
     // Latency: sequential zero-byte downloads on a warm connection.
     let mut samples = Vec::new();
-    let _ = http.get(format!("{BASE}/__down?bytes=0")).send().await; // warm up
+    let started = Instant::now();
     for _ in 0..PING_COUNT {
         if cancel.load(Ordering::Relaxed) {
             return Ok(());
+        }
+        // The server sometimes stalls for seconds: what is measured by then is enough.
+        if samples.len() >= 5 && started.elapsed() > LATENCY_TIME {
+            break;
         }
         let t = Instant::now();
         let r = http
@@ -95,12 +90,7 @@ async fn run(tx: &Channel<SpeedEvent>, cancel: &Arc<AtomicBool>) -> Result<(), S
         let _ = tx.send(SpeedEvent::Latency { sample_ms: ms });
     }
     let min = samples.iter().cloned().fold(f64::MAX, f64::min);
-    let jitter = if samples.len() > 1 {
-        samples.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>() / (samples.len() - 1) as f64
-    } else {
-        0.0
-    };
-    let _ = tx.send(SpeedEvent::LatencyDone { ping_ms: min, jitter_ms: jitter });
+    let _ = tx.send(SpeedEvent::LatencyDone { ping_ms: min, jitter_ms: jitter(&samples) });
 
     for phase in ["download", "upload"] {
         if cancel.load(Ordering::Relaxed) {
@@ -110,6 +100,42 @@ async fn run(tx: &Channel<SpeedEvent>, cancel: &Arc<AtomicBool>) -> Result<(), S
         let _ = tx.send(SpeedEvent::PhaseDone { phase: phase.into(), mbps });
     }
     Ok(())
+}
+
+/// Typical change between neighbouring samples. The median, not the mean: one stalled answer
+/// from the server would otherwise turn a few milliseconds into hundreds.
+fn jitter(samples: &[f64]) -> f64 {
+    let mut d: Vec<f64> = samples.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
+    if d.is_empty() {
+        return 0.0;
+    }
+    d.sort_by(f64::total_cmp);
+    let m = d.len() / 2;
+    if d.len() % 2 == 1 { d[m] } else { (d[m - 1] + d[m]) / 2.0 }
+}
+
+/// Provider name for a network number, from Team Cymru's DNS service (only the number is sent).
+/// "AS7018" if the name cannot be found.
+async fn as_name(asn: &str) -> String {
+    if asn.is_empty() || !asn.chars().all(|c| c.is_ascii_digit()) {
+        return String::new();
+    }
+    let name = format!("AS{asn}.asn.cymru.com");
+    match tokio::time::timeout(Duration::from_secs(3), crate::dns::txt(&name)).await {
+        Ok(Some(txt)) => parse_as_name(&txt).map_or(format!("AS{asn}"), |n| format!("{n} (AS{asn})")),
+        _ => format!("AS{asn}"),
+    }
+}
+
+/// "7018 | US | arin | 1996-07-30 | ATT-INTERNET4 - AT&T Enterprises, LLC, US" → "AT&T Enterprises, LLC"
+fn parse_as_name(txt: &str) -> Option<String> {
+    let name = txt.trim_matches('"').split('|').nth(4)?.trim();
+    let name = name.split_once(" - ").map_or(name, |(_, n)| n);
+    let name = match name.rsplit_once(", ") {
+        Some((n, cc)) if cc.len() == 2 => n,
+        _ => name,
+    };
+    (!name.is_empty()).then(|| name.to_string())
 }
 
 async fn transfer(
@@ -216,4 +242,35 @@ async fn transfer(
 
 fn bytes_chunk() -> bytes::Bytes {
     bytes::Bytes::from(vec![0u8; 64 * 1024])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jitter_ignores_a_stall() {
+        assert_eq!(jitter(&[30.0]), 0.0);
+        assert_eq!(jitter(&[30.0, 34.0, 31.0, 22000.0, 33.0, 30.0, 35.0, 33.0]), 4.0);
+    }
+
+    #[test]
+    fn as_names() {
+        let p = |s| parse_as_name(s).unwrap();
+        assert_eq!(p("7018 | US | arin | 1996-07-30 | ATT-INTERNET4 - AT&T Enterprises, LLC, US"), "AT&T Enterprises, LLC");
+        assert_eq!(p("13335 | US | arin | 2010-07-14 | CLOUDFLARENET, US"), "CLOUDFLARENET");
+        assert!(parse_as_name("nonsense").is_none());
+    }
+
+    /// Needs internet.
+    #[tokio::test]
+    async fn server_headers() {
+        let r = client().get(format!("{BASE}/__down?bytes=0")).send().await.unwrap();
+        for k in ["colo", "cf-meta-ip", "asn"] {
+            assert!(r.headers().contains_key(k), "{k}");
+        }
+        let n = as_name("13335").await;
+        println!("{n}");
+        assert!(n.ends_with("(AS13335)"));
+    }
 }

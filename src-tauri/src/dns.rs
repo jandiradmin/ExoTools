@@ -157,6 +157,12 @@ pub async fn dns_lookup(opts: DnsOpts) -> Result<DnsResult, String> {
     })
 }
 
+/// First TXT record of a name through the system resolver.
+pub async fn txt(name: &str) -> Option<String> {
+    let opts = DnsOpts { name: name.into(), record_type: "TXT".into(), server: "system".into(), tcp: false };
+    dns_lookup(opts).await.ok()?.records.into_iter().next().map(|r| r.data)
+}
+
 fn to_record(r: &hickory_resolver::proto::rr::Record) -> DnsRecord {
     DnsRecord {
         name: r.name().to_string(),

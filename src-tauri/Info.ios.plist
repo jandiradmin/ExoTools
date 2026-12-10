@@ -6,6 +6,6 @@
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>ExoTools scans your local network to list devices (LAN scan) and pings and port-scans hosts on it.</string>
+  <string>ExoIPtools scans your local network to list devices (LAN scan) and pings and port-scans hosts on it.</string>
 </dict>
 </plist>

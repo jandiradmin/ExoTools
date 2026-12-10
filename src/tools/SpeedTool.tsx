@@ -29,7 +29,7 @@ function Gauge({ label, value, unit, active, max = 1000 }: { label: string; valu
 
 export function SpeedTool() {
   const [phase, setPhase] = useState<Phase>("idle");
-  const [server, setServer] = useState<{ colo: string; city: string; clientIp: string; isp: string } | null>(null);
+  const [server, setServer] = useState<{ colo: string; clientIp: string; isp: string } | null>(null);
   const [ping, setPing] = useState<number | null>(null);
   const [jitter, setJitter] = useState<number | null>(null);
   const [down, setDown] = useState<number | null>(null);
@@ -138,7 +138,7 @@ export function SpeedTool() {
           <dl className="kv">
             <dt>{t("Server")}</dt>
             <dd>
-              Cloudflare {server.colo} {server.city ? `(${server.city})` : ""}
+              Cloudflare {server.colo}
             </dd>
             <dt>{t("Your IP")}</dt>
             <dd className="mono">{server.clientIp}</dd>

@@ -8,6 +8,11 @@ or `brew install --cask jandiradmin/tap/exotools`. **Guide and screenshots:** ht
 
 ## What's new
 
+**0.8.2**
+- Speed test shows your IP address and provider again (Cloudflare had closed the address this came from).
+- Speed test: one stalled answer from the server no longer turns jitter into thousands of milliseconds.
+- Whois: the summary of a domain lists only its own name servers, not those of the whole .com zone.
+
 **0.8.1**
 - macOS: the app is signed with a Developer ID and notarized by Apple, so it opens without "Open Anyway".
 - iPhone and Android: the screen stays on while LAN scan is running.
@@ -39,7 +44,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | Port scan | nmap-style TCP connect scan: top-100 / common / 1–1024 / all / custom, open/closed/filtered, service names, banners | tokio |
 | LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked **NEW**, and each device shows how long ago it appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
 | Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
-| Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com |
+| Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com, provider name from Team Cymru DNS |
 
 Also: interface in English, Ukrainian and Russian; text size and light / dark / auto theme; query history and favorites;
 in-app updates on macOS and Windows. Traceroute, MTR, Geo MTR and Net monitor are not available on phones.

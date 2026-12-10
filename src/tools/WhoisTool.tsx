@@ -22,7 +22,7 @@ function highlights(text: string): [string, string][] {
   const out: [string, string][] = [];
   for (const [label, re] of want) {
     if (label === "Name servers") {
-      const all = [...text.matchAll(new RegExp(re.source, "gim"))].map((m) => m[1].trim().toLowerCase());
+      const all = [...text.matchAll(new RegExp(re.source, "gim"))].map((m) => m[1].trim().split(/\s+/)[0].replace(/\.$/, "").toLowerCase());
       if (all.length) out.push([label, [...new Set(all)].join(", ")]);
       continue;
     }
@@ -61,7 +61,9 @@ export function WhoisTool() {
   };
 
   const all = steps.map((s) => s.response).join("\n");
-  const hl = highlights(steps.slice().reverse().map((s) => s.response).join("\n"));
+  // IANA's answer describes the whole zone (.com) or address block, not the target: it only refers further.
+  const own = steps.length > 1 ? steps.filter((s) => s.server !== "whois.iana.org") : steps;
+  const hl = highlights(own.slice().reverse().map((s) => s.response).join("\n"));
 
   return (
     <div className="tool">
