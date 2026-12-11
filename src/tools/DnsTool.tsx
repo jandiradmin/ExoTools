@@ -109,7 +109,7 @@ export function DnsTool() {
             </span>
           </div>
           {r.records.length ? (
-            <table className="table">
+            <table className="table records">
               <thead>
                 <tr>
                   <th>{t("Name")}</th>
@@ -124,9 +124,9 @@ export function DnsTool() {
                     <td className="mono">
                       <Copyable value={x.name} />
                     </td>
-                    <td className="r mono">{x.ttl}</td>
-                    <td>{x.recordType}</td>
-                    <td className="mono wrap">
+                    <td className="r mono ttl">{x.ttl}</td>
+                    <td className="rtype">{x.recordType}</td>
+                    <td className="mono wrap data">
                       <Copyable value={x.data} />
                     </td>
                   </tr>

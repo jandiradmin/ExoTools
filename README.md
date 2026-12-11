@@ -8,6 +8,9 @@ or `brew install --cask jandiradmin/tap/exotools`. **Guide and screenshots:** ht
 
 ## What's new
 
+**0.8.3**
+- DNS on phones: every record takes two lines, so long addresses and TXT records are readable on any screen size.
+
 **0.8.2**
 - Speed test shows your IP address and provider again (Cloudflare had closed the address this came from).
 - Speed test: one stalled answer from the server no longer turns jitter into thousands of milliseconds.

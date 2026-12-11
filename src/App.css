@@ -1503,6 +1503,46 @@ tr:hover .copy-ico,
   font-weight: 500;
 }
 
+/* DNS records on phones: name, type and TTL on one line, the data below it at full width. */
+@media (max-width: 700px) {
+  .table.records,
+  .table.records tbody {
+    display: block;
+  }
+  .table.records thead {
+    display: none;
+  }
+  .table.records tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 2px 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .table.records tr:last-child {
+    border-bottom: 0;
+  }
+  .table.records td {
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .table.records .ttl,
+  .table.records .rtype {
+    order: 1;
+    font-size: 12px;
+    color: var(--muted);
+    align-self: center;
+  }
+  .table.records .ttl::before {
+    content: "TTL ";
+  }
+  .table.records .data {
+    order: 2;
+    grid-column: 1 / -1;
+  }
+}
+
 /* iOS zooms the page when a focused field's text is under 16px: keep fields at 16px on phones. */
 @media (max-width: 700px) {
   input,
