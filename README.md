@@ -4,7 +4,7 @@ Network utilities in one window for macOS, Windows, Android and iPhone. Free and
 Built with Tauri 2 (Rust backend) + React/TypeScript UI.
 
 **Download:** [latest release](https://github.com/jandiradmin/ExoTools/releases/latest) (macOS `.dmg`, Windows `.exe`, Android `.apk`)
-or `brew install --cask jandiradmin/tap/exotools`. **Guide and screenshots:** https://exokey.top/exotools/
+or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Store](https://apps.apple.com/app/exoiptools/id6843517289). **Guide and screenshots:** https://exokey.top/exotools/
 
 ## What's new
 
