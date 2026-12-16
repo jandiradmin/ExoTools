@@ -398,13 +398,14 @@ export function openTool(tool: string, query: string) {
   window.dispatchEvent(new CustomEvent("exotools:open", { detail: { tool, query } }));
 }
 
-/** iPhone/iPad: no traceroute engine yet (needs raw sockets) and no per-app traffic monitor (macOS only). */
-/** Phones and tablets (iOS, Android): no traceroute/MTR/net monitor, no in-app updater. */
+/** Phones and tablets (iOS, Android): no per-app traffic monitor (macOS only), no in-app updater. */
 export const MOBILE =
   /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ||
   // iPadOS reports itself as a Mac; a touch screen gives it away.
   (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-export const HIDDEN_ON_MOBILE = ["traceroute", "mtr", "geomtr", "netmon"];
+export const ANDROID = /Android/.test(navigator.userAgent);
+/** iPhone/iPad trace over ICMP only (no raw sockets); Android has no traceroute engine yet. */
+export const HIDDEN_ON_MOBILE = ANDROID ? ["traceroute", "mtr", "geomtr", "netmon"] : ["netmon"];
 
 export type AddrKind = "ip4" | "ip6" | "host" | "asn";
 /** What kind of address a string is, for the "open in another tool" menu (MACs and other text: null). */

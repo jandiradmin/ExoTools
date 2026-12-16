@@ -1,4 +1,4 @@
-//! iOS stand-in for the traceroute / MTR engine (trippy needs raw sockets, which iOS does not give apps).
+//! Android stand-in for the traceroute / MTR engine (trippy does not build for Android).
 
 use crate::Jobs;
 use tauri::ipc::Channel;

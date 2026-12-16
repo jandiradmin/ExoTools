@@ -1,4 +1,5 @@
-//! Traceroute / MTR with per-hop reverse DNS and geolocation, built on trippy-core.
+//! Traceroute / MTR with per-hop reverse DNS and geolocation, built on trippy-core
+//! (iPhone/iPad: on our own ICMP engine, `icmptrace`, since trippy does not build for iOS).
 //!
 //! trippy's `Tracer` has no stop method, so each round runs as its own
 //! one-round tracer and the statistics are accumulated here. That makes
@@ -14,7 +15,16 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
+#[cfg(not(target_os = "ios"))]
 use trippy_core::{Builder, PrivilegeMode, ProbeStatus, Protocol};
+
+/// iOS has one kind of socket for this: the unprivileged ICMP one.
+#[cfg(target_os = "ios")]
+#[derive(Clone, Copy, PartialEq)]
+enum PrivilegeMode {
+    Unprivileged,
+    Privileged,
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -106,6 +116,13 @@ pub async fn trace(
 /// One completed round: per TTL, `None` = sent but no reply.
 type RoundResult = Vec<(u8, Option<(IpAddr, f64)>)>;
 
+#[cfg(target_os = "ios")]
+fn run_round(target: IpAddr, opts: &TraceOpts, _mode: PrivilegeMode, trace_id: u16) -> Result<(RoundResult, bool), String> {
+    let timeout = Duration::from_millis(opts.timeout_ms.clamp(200, 10_000));
+    crate::icmptrace::round(target, opts.max_hops, trace_id, timeout).map_err(|e| e.to_string())
+}
+
+#[cfg(not(target_os = "ios"))]
 fn run_round(
     target: IpAddr,
     opts: &TraceOpts,
@@ -172,7 +189,9 @@ async fn run(
     if cfg!(not(windows)) && opts.protocol != "tcp" {
         modes.push(PrivilegeMode::Unprivileged);
     }
-    modes.push(PrivilegeMode::Privileged);
+    if cfg!(not(target_os = "ios")) {
+        modes.push(PrivilegeMode::Privileged);
+    }
 
     let opts_arc = Arc::new(clone_opts(opts));
     let mut mode_idx = 0;
@@ -206,7 +225,9 @@ async fn run(
                 continue;
             }
             Err(e) => {
-                return Err(if !started {
+                return Err(if !started && cfg!(target_os = "ios") {
+                    format!("Traceroute could not start: {e}")
+                } else if !started {
                     format!("{e}. Traceroute needs raw socket access: run ExoIPtools as administrator, or try ICMP mode.")
                 } else {
                     e

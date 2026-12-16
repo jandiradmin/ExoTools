@@ -1543,6 +1543,89 @@ tr:hover .copy-ico,
   }
 }
 
+/* Traceroute / MTR hops on phones: number, host, loss and average on one line; IP, place and
+   provider below. The other timing columns stay in the copied report. */
+.hops .unit {
+  display: none;
+}
+@media (max-width: 700px) {
+  .table.hops,
+  .table.hops tbody {
+    display: block;
+  }
+  .table.hops thead {
+    display: none;
+  }
+  .table.hops tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+    row-gap: 2px;
+    position: relative;
+    padding: 8px 0 8px 30px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table.hops tr:last-child {
+    border-bottom: 0;
+  }
+  .table.hops tr::after {
+    content: "";
+    order: 4;
+    flex-basis: 100%;
+  }
+  .table.hops td {
+    padding: 0;
+    border: 0;
+  }
+  .table.hops .h-n {
+    position: absolute;
+    left: 4px;
+    top: 8px;
+    color: var(--muted);
+  }
+  .table.hops .h-host {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .table.hops .ellip.host {
+    max-width: none;
+  }
+  .table.hops .h-loss {
+    order: 2;
+  }
+  .table.hops .h-avg {
+    order: 3;
+    min-width: 72px;
+  }
+  .hops .unit {
+    display: inline;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .table.hops .ip,
+  .table.hops .h-loc,
+  .table.hops .h-isp {
+    order: 5;
+    font-size: 13px;
+    color: var(--muted);
+    max-width: 100%;
+  }
+  .table.hops .ellip.loc,
+  .table.hops .ellip.isp {
+    max-width: 100%;
+  }
+  .table.hops .h-more {
+    display: none;
+  }
+  .table.hops .empty {
+    flex: 1;
+    padding: 20px 0;
+    margin-left: -30px;
+  }
+}
+
 /* iOS zooms the page when a focused field's text is under 16px: keep fields at 16px on phones. */
 @media (max-width: 700px) {
   input,

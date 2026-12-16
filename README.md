@@ -8,6 +8,10 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**0.9.0**
+- iPhone and iPad: Traceroute, MTR and Geo MTR with the route map (ICMP), on a new engine that needs no special access.
+- On phones the hop list fits the screen: host, loss and average on one line; IP, place and provider below.
+
 **0.8.3**
 - DNS on phones: every record takes two lines, so long addresses and TXT records are readable on any screen size.
 
@@ -38,7 +42,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | IP Config | Host name, interfaces (IP/mask, MAC, MTU, state, traffic), default gateway, DNS servers — like `ipconfig /all` | `netdev`, system resolver config |
 | Ping | ICMP or TCP-connect ping, live RTT chart, loss/jitter/stddev | `surge-ping`, tokio |
 | LED Ping | Blinks the LED of a switch port in your pattern (blink, N flashes, Morse) to find which port a device is plugged into. On managed switches it finds the port by MAC | traffic bursts (any switch), MikroTik RouterOS API, SNMP v1/v2c |
-| Traceroute | Route to host (ICMP/UDP/TCP), 3 probes per hop | `trippy-core` |
+| Traceroute | Route to host (ICMP/UDP/TCP; iPhone/iPad: ICMP), 3 probes per hop | `trippy-core`; iOS: own ICMP engine (`icmptrace.rs`) |
 | MTR | Continuous traceroute with per-hop loss and latency stats | `trippy-core` |
 | Geo MTR | MTR + city/country/ASN per hop + route map | `trippy-core` + ip-api.com + Leaflet |
 | NSLookup | Name → all IPv4/IPv6 + CNAME chain, or IP → name | `hickory-resolver` |
@@ -50,7 +54,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com, provider name from Team Cymru DNS |
 
 Also: interface in English, Ukrainian and Russian; text size and light / dark / auto theme; query history and favorites;
-in-app updates on macOS and Windows. Traceroute, MTR, Geo MTR and Net monitor are not available on phones.
+in-app updates on macOS and Windows. Net monitor is not available on phones; Traceroute, MTR and Geo MTR work on iPhone and iPad (ICMP only) but not yet on Android.
 
 ### LAN scan: watching for new devices
 

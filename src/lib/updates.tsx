@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState, ReactNode } from "react";
 import type { Update } from "@tauri-apps/plugin-updater";
-import { MOBILE } from "./api";
+import { ANDROID, MOBILE } from "./api";
 import { t, tx } from "./i18n";
 
 const RELEASES = "https://github.com/jandiradmin/ExoTools/releases/latest";
 const LATEST_API = "https://api.github.com/repos/jandiradmin/ExoTools/releases/latest";
-/** Android installs from an APK, so "update" = download the new APK; the system installer takes over. */
-const ANDROID = /Android/.test(navigator.userAgent);
+/* Android installs from an APK, so "update" = download the new APK; the system installer takes over. */
 
 /** An available update: desktop has the Tauri updater object, Android a link to the new APK. */
 type Upd = { version: string; body?: string | null; native?: Update; apk?: string };

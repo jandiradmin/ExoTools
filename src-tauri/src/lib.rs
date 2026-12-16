@@ -12,9 +12,12 @@ mod ping;
 mod restore;
 mod portscan;
 mod speedtest;
-// iOS: traceroute/MTR need a new engine (trippy uses raw sockets); a stub answers for now.
-#[cfg_attr(any(target_os = "ios", target_os = "android"), path = "trace_ios.rs")]
+// Android: no traceroute yet (its ICMP sockets report routers' answers differently); a stub answers.
+#[cfg_attr(target_os = "android", path = "trace_android.rs")]
 mod trace;
+// iPhone/iPad traceroute engine (also built on macOS for its tests).
+#[cfg(any(target_os = "ios", all(test, target_os = "macos")))]
+mod icmptrace;
 mod whois;
 #[cfg(test)]
 mod tests;

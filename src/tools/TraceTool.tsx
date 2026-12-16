@@ -1,5 +1,5 @@
 import { FormEvent, useMemo, useRef, useState } from "react";
-import { api, cleanHost, errText, Family, flag, HopView, Job, ms, place, TraceEvent } from "../lib/api";
+import { api, cleanHost, errText, Family, flag, HopView, Job, MOBILE, ms, place, TraceEvent } from "../lib/api";
 import { t } from "../lib/i18n";
 import { GeoMap, MapPoint } from "../lib/GeoMap";
 import { CopyButton, ErrorBox, Field, LossBadge, RunButton, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
@@ -113,8 +113,12 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
         <Field label={t("Protocol")}>
           <select value={protocol} onChange={(e) => setProtocol(e.target.value as "icmp" | "udp" | "tcp")}>
             <option value="icmp">ICMP</option>
-            <option value="udp">UDP</option>
-            <option value="tcp">TCP</option>
+            {MOBILE ? null : (
+              <>
+                <option value="udp">UDP</option>
+                <option value="tcp">TCP</option>
+              </>
+            )}
           </select>
         </Field>
         {protocol === "tcp" ? (
@@ -159,7 +163,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
             </span>
             <span>{t("round {n}", { n: round })}</span>
             <span className={reached ? "good" : "muted"}>{reached ? t("destination reached") : t("destination not reached yet")}</span>
-            {!info.privileged ? <span className="muted">{t("unprivileged sockets")}</span> : null}
+            {!info.privileged && !MOBILE ? <span className="muted">{t("unprivileged sockets")}</span> : null}
           </>
         ) : running ? (
           <span className="muted">{t("Resolving and sending first probes…")}</span>
@@ -201,8 +205,8 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
               const asNum = h.geo?.asn?.split(" ")[0] ?? "";
               return (
                 <tr key={h.ttl} className={h.ip ? "" : "muted"}>
-                  <td className="mono">{h.ttl}</td>
-                  <td>
+                  <td className="mono h-n">{h.ttl}</td>
+                  <td className="h-host">
                     <Copyable value={h.ip ? h.host : null}>
                       <div className="ellip host" title={[h.host, ...h.alt.map((a) => t("also: {ip}", { ip: a }))].filter(Boolean).join("\n")}>
                         {h.ip ? h.host ?? <span className="muted">—</span> : "* * *"}
@@ -214,7 +218,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
                     <Copyable value={h.ip} />
                   </td>
                   {geo ? (
-                    <td>
+                    <td className="h-loc">
                       <div className="ellip loc" title={full}>
                         {h.geo ? (
                           <>
@@ -227,21 +231,24 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
                     </td>
                   ) : null}
                   {geo ? (
-                    <td>
+                    <td className="h-isp">
                       <div className="ellip isp" title={h.geo ? `${h.geo.asn}\n${h.geo.isp}` : ""}>
                         {asNum ? <span className="mono">{asNum}</span> : null} {h.geo?.isp ?? ""}
                       </div>
                     </td>
                   ) : null}
-                  <td className="r">
+                  <td className="r h-loss">
                     <LossBadge loss={h.loss} sent={h.sent} />
                   </td>
-                  <td className="r mono">{h.sent}</td>
-                  <td className="r mono">{ms(h.last)}</td>
-                  <td className="r mono b">{ms(h.avg)}</td>
-                  <td className="r mono">{ms(h.best)}</td>
-                  <td className="r mono">{ms(h.worst)}</td>
-                  <td className="r mono">{ms(h.stdev)}</td>
+                  <td className="r mono h-more">{h.sent}</td>
+                  <td className="r mono h-more">{ms(h.last)}</td>
+                  <td className="r mono b h-avg">
+                    {ms(h.avg)}
+                    {h.avg != null ? <span className="unit"> ms</span> : null}
+                  </td>
+                  <td className="r mono h-more">{ms(h.best)}</td>
+                  <td className="r mono h-more">{ms(h.worst)}</td>
+                  <td className="r mono h-more">{ms(h.stdev)}</td>
                 </tr>
               );
             })}
