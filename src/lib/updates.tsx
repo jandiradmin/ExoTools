@@ -4,6 +4,14 @@ import { ANDROID, MOBILE } from "./api";
 import { t, tx } from "./i18n";
 
 const RELEASES = "https://github.com/jandiradmin/ExoTools/releases/latest";
+const COFFEE = "https://buymeacoffee.com/exokey";
+/* No donation link in App Store builds (iPhone/iPad here, Mac via VITE_APPSTORE): Apple 3.1.1 allows tips only through In-App Purchase. */
+const SHOW_COFFEE = !(MOBILE && !ANDROID) && !import.meta.env.VITE_APPSTORE;
+
+async function openCoffee() {
+  const { openUrl } = await import("@tauri-apps/plugin-opener");
+  await openUrl(COFFEE);
+}
 const LATEST_API = "https://api.github.com/repos/jandiradmin/ExoTools/releases/latest";
 /* Android installs from an APK, so "update" = download the new APK; the system installer takes over. */
 
@@ -144,6 +152,11 @@ export function UpdateBox({ children }: { children?: ReactNode }) {
           {st.s === "checking" ? t("Checking…") : st.s === "latest" ? t("Latest version ✓") : st.s === "restarting" ? t("Restarting…") : t("Check for updates")}
         </button>
       )}
+      {SHOW_COFFEE ? (
+        <button type="button" className="upd-link" onClick={() => void openCoffee()}>
+          ☕ {t("Buy me a coffee")}
+        </button>
+      ) : null}
       {children}
 
       {open && (upd || st.s === "error") ? (

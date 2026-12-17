@@ -6,7 +6,12 @@ Built with Tauri 2 (Rust backend) + React/TypeScript UI.
 **Download:** [latest release](https://github.com/jandiradmin/ExoTools/releases/latest) (macOS `.dmg`, Windows `.exe`, Android `.apk`)
 or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Store](https://apps.apple.com/app/exoiptools/id6843517289). **Guide and screenshots:** https://exokey.top/exotools/
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/exokey) If ExoIPtools is useful to you, you can support its development.
+
 ## What's new
+
+**0.9.1**
+- "Buy me a coffee" link at the bottom of the menu (macOS, Windows, Android), if you would like to support the app.
 
 **0.9.0**
 - iPhone and iPad: Traceroute, MTR and Geo MTR with the route map (ICMP), on a new engine that needs no special access.
