@@ -1,6 +1,6 @@
 [package]
 name = "exotools"
-version = "0.9.3"
+version = "0.10.0"
 description = "Exo Network Tools"
 authors = ["Yan Hordashevskyy"]
 edition = "2024"
@@ -35,6 +35,11 @@ netdev = "0.47.0"
 gethostname = "1.1.0"
 flate2 = "1"
 socket2 = "0.6"
+# LAN Chat: encryption (Noise), key from the room password, random ids, file pieces from the UI.
+snow = "0.10"
+argon2 = "0.5"
+getrandom = "0.3"
+base64 = "0.22"
 
 # Desktop only: trippy's raw-socket engine, window state and the updater do not build for iOS/Android.
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]

@@ -1221,23 +1221,62 @@ tr:hover .copy-ico,
 .mobile-bar {
   display: none;
 }
+.menu-shade,
+.menu-close {
+  display: none;
+}
 @media (max-width: 700px) {
   .app {
+    position: relative;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     height: 100dvh;
   }
   .sidebar {
+    position: absolute;
+    --menu-w: min(86vw, 360px);
+    top: 0;
+    bottom: 0;
+    /* Moved by left: a transform would tie the fixed Settings panel to the menu. */
+    left: calc(-1 * var(--menu-w));
+    z-index: 40;
+    width: var(--menu-w);
+    box-sizing: border-box;
+    padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 12px);
+    overscroll-behavior: contain;
     display: none;
+    transition: left 0.22s ease-out, display 0.22s allow-discrete;
   }
   .app.menu-open .sidebar {
     display: flex;
-    flex: 1;
-    border-right: 0;
-    padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 12px);
+    left: 0;
   }
-  .app.menu-open .content {
-    display: none;
+  @starting-style {
+    .app.menu-open .sidebar {
+      left: calc(-1 * var(--menu-w));
+    }
+  }
+  .app .sidebar.dragging {
+    display: flex;
+    transition: none;
+  }
+  .menu-shade {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: rgb(0 0 0 / 45%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s;
+  }
+  .app.menu-open .menu-shade {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .mobile-menu.menu-close {
+    margin: 0 -4px 0 auto;
   }
   .nav {
     padding: 12px;
@@ -1696,4 +1735,191 @@ tr:hover .copy-ico,
 }
 .help-card b {
   color: var(--text);
+}
+
+/* LAN Chat */
+.btn-pair {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.card-title .btn-pair {
+  margin-left: auto;
+}
+.card-title .btn-pair .btn {
+  margin-left: 0;
+}
+.nav > .nav-badge,
+.mobile-menu .nav-badge {
+  display: block;
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bad);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.mobile-menu {
+  position: relative;
+}
+.mobile-menu .nav-badge {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  min-width: 10px;
+  height: 10px;
+  padding: 0;
+}
+.chat-about p {
+  margin: 4px 0 8px;
+}
+.chat-about ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.tool.chat {
+  /* The list takes the window's height; title and paddings take the rest. */
+  height: calc(100vh - 90px);
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+}
+.chat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.chat-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chat-note {
+  align-self: center;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.chat-msg {
+  align-self: flex-start;
+  max-width: min(85%, 900px);
+  min-width: 0;
+}
+.chat-msg.mine {
+  align-self: flex-end;
+}
+.chat-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chat-msg.mine .chat-by {
+  justify-content: flex-end;
+}
+.chat-by .btn {
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-color: transparent;
+  color: var(--muted);
+  opacity: 0;
+}
+.chat-msg:hover .chat-by .btn,
+.chat-by .btn:focus-visible {
+  opacity: 1;
+}
+.chat-text,
+.chat-file {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--row-hover);
+  border: 1px solid var(--border);
+}
+.mine .chat-text,
+.mine .chat-file {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.chat-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.chat-text.report {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  white-space: pre;
+  overflow-x: auto;
+}
+.chat-file {
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chat-file-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.chat-file-info {
+  font-size: 12px;
+}
+.chat-file-btns {
+  display: flex;
+  gap: 6px;
+}
+.chat-send {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.chat-send .btn:first-of-type {
+  padding: 0 10px;
+}
+.chat-send textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  font: inherit;
+  color: var(--text);
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+  min-height: 34px;
+  line-height: 18px;
+}
+.chat-send textarea:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+@media (max-width: 700px) {
+  .tool.chat {
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 92px);
+  }
+  .chat-by .btn {
+    opacity: 1;
+  }
+  .chat-send textarea {
+    font-size: 16px;
+  }
 }

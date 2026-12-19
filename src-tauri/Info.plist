@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>ExoIPtools scans your local network to list devices (LAN scan) and pings, traces and port-scans hosts on it.</string>
+  <string>ExoIPtools scans your local network to list devices (LAN scan), pings, traces and port-scans hosts on it, and finds other copies of ExoIPtools for LAN Chat.</string>
 </dict>
 </plist>

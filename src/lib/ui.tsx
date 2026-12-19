@@ -1,5 +1,5 @@
 import { InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { addrKind, copy, HIDDEN_ON_MOBILE, MOBILE, isLocalAddr, openInBrowser, openTool } from "./api";
+import { addrKind, copy, HAS_CHAT, HIDDEN_ON_MOBILE, MOBILE, isLocalAddr, openInBrowser, openTool, shareBox } from "./api";
 import { t } from "./i18n";
 
 export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
@@ -93,9 +93,10 @@ export function ClearableInput({
   );
 }
 
-export function CopyButton({ text, label = t("Copy") }: { text: () => string; label?: string }) {
+/** Copies `text`. With a `label` of its own it is a whole report, which can also go to LAN Chat. */
+export function CopyButton({ text, label }: { text: () => string; label?: string }) {
   const [done, setDone] = useState(false);
-  return (
+  const button = (
     <button
       type="button"
       className="btn ghost small"
@@ -105,8 +106,17 @@ export function CopyButton({ text, label = t("Copy") }: { text: () => string; la
         setTimeout(() => setDone(false), 1200);
       }}
     >
-      {done ? t("Copied") : label}
+      {done ? t("Copied") : (label ?? t("Copy"))}
     </button>
+  );
+  if (!label || !HAS_CHAT) return button;
+  return (
+    <span className="btn-pair">
+      {button}
+      <button type="button" className="btn ghost small" onClick={() => shareBox.put(text())}>
+        {t("Send to chat")}
+      </button>
+    </span>
   );
 }
 

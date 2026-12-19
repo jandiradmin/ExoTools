@@ -311,11 +311,45 @@ export interface SnmpBlinkOpts {
   own: string | null;
 }
 
+export interface ChatPerson {
+  id: string;
+  name: string;
+  ip: string;
+}
+export type ChatEvent =
+  | { kind: "people"; people: ChatPerson[]; locked: number }
+  | { kind: "message"; name: string; ip: string; text: string; atMs: number }
+  | { kind: "file"; file: string; name: string; ip: string; fileName: string; size: number; atMs: number }
+  | { kind: "progress"; file: string; done: number }
+  | { kind: "saved"; file: string; path: string }
+  | { kind: "failed"; file: string; message: string }
+  | { kind: "delivered"; file: string; name: string }
+  | { kind: "blocked" };
+
 export const api = {
+  chatJoin: (name: string, password: string, on: (e: ChatEvent) => void) => {
+    askLocalNetwork();
+    const onEvent = new Channel<ChatEvent>();
+    onEvent.onmessage = on;
+    return invoke<void>("chat_join", { name, password, onEvent });
+  },
+  chatLeave: () => invoke<void>("chat_leave"),
+  chatSend: (text: string) => invoke<number>("chat_send", { text }),
+  chatFileBegin: (name: string, size: number) => invoke<string>("chat_file_begin", { name, size }),
+  chatFileChunk: (file: string, data: string) => invoke<void>("chat_file_chunk", { file, data }),
+  chatFileOffer: (file: string) => invoke<number>("chat_file_offer", { file }),
+  chatFileAccept: (file: string) => invoke<void>("chat_file_accept", { file }),
+  chatFileCancel: (file: string) => invoke<void>("chat_file_cancel", { file }),
+  chatReveal: (path: string) => invoke<void>("chat_reveal", { path }),
   myIp: () => invoke<MyIp>("my_ip"),
   geo: (host: string) => invoke<Geo>("geo_lookup", { host }),
-  dns: (name: string, recordType: string, server: string, tcp: boolean) =>
-    invoke<DnsResult>("dns_lookup", { opts: { name, recordType, server, tcp } }),
+  dns: (name: string, recordType: string, server: string, tcp: boolean) => {
+    if (ANDROID && (!server || server === "system")) {
+      const phone = (window as { ExoScreen?: { dnsServers?(): string } }).ExoScreen?.dnsServers?.().split(",") ?? [];
+      server = phone.find((s) => s.includes(".")) || phone[0] || "cloudflare";
+    }
+    return invoke<DnsResult>("dns_lookup", { opts: { name, recordType, server, tcp } });
+  },
   whois: (target: string) => invoke<WhoisStep[]>("whois", { target }),
   ping: (opts: PingOpts, on: (e: PingEvent) => void) => stream("ping", { opts }, on),
   ledPing: (opts: LedOpts, on: (e: LedEvent) => void) => stream("led_ping", { opts }, on),
@@ -327,7 +361,10 @@ export const api = {
   speedtest: (on: (e: SpeedEvent) => void) => stream("speedtest", {}, on),
   ipConfig: () => invoke<IpConfig>("ip_config"),
   portScan: (opts: ScanOpts, on: (e: ScanEvent) => void) => stream("port_scan", { opts }, on),
-  lanScan: (opts: LanOpts, on: (e: LanEvent) => void) => stream("lan_scan", { opts }, on),
+  lanScan: (opts: LanOpts, on: (e: LanEvent) => void) => {
+    askLocalNetwork();
+    return stream("lan_scan", { opts }, on);
+  },
   appSigning: (paths: string[]) => invoke<Record<string, Signing>>("app_signing", { paths }),
   geoBatch: (ips: string[]) => invoke<Record<string, Geo>>("geo_batch", { ips }),
   netMonitor: (intervalMs: number, on: (e: NetMonEvent) => void) => stream("net_monitor", { intervalMs }, on),
@@ -359,6 +396,11 @@ export function keepAwake(on: boolean) {
   const android = (window as { ExoScreen?: { keepOn(on: boolean): void } }).ExoScreen;
   if (android) android.keepOn(on);
   else invoke("keep_awake", { on }).catch(() => {});
+}
+
+/** Android 17 and later ask the user before an app may talk to the local network (a no-op once allowed). */
+export function askLocalNetwork() {
+  (window as { ExoScreen?: { localNetwork?(): void } }).ExoScreen?.localNetwork?.();
 }
 
 export async function copy(text: string) {
@@ -405,7 +447,24 @@ export const MOBILE =
   (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 export const ANDROID = /Android/.test(navigator.userAgent);
 /** iPhone/iPad trace over ICMP only (no raw sockets); Android has no traceroute engine yet. */
-export const HIDDEN_ON_MOBILE = ANDROID ? ["traceroute", "mtr", "geomtr", "netmon"] : ["netmon"];
+export const HIDDEN_ON_MOBILE = ANDROID ? ["traceroute", "mtr", "geomtr", "netmon"] : ["netmon", "lanchat"];
+/** LAN Chat is not in the App Store builds (iPhone/iPad, and Mac via VITE_APPSTORE): Apple 1.2 asks chats for reporting, blocking and filtering. */
+export const HAS_CHAT = !(MOBILE && !ANDROID) && !import.meta.env.VITE_APPSTORE;
+
+/** Text on its way from another tool to the chat's message box. */
+let shared = "";
+export const shareBox = {
+  put(text: string) {
+    shared = text;
+    window.dispatchEvent(new CustomEvent("exotools:show", { detail: "lanchat" }));
+    window.dispatchEvent(new Event("exotools:share"));
+  },
+  take() {
+    const s = shared;
+    shared = "";
+    return s;
+  },
+};
 
 export type AddrKind = "ip4" | "ip6" | "host" | "asn";
 /** What kind of address a string is, for the "open in another tool" menu (MACs and other text: null). */

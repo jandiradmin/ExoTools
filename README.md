@@ -10,6 +10,14 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**0.10.0**
+- **LAN Chat** (macOS, Windows, Android): messages and files between copies of ExoIPtools on the same network. No server and no internet needed; traffic is encrypted, a room password is optional.
+- "Send to chat" next to the copy buttons of reports: puts the report into the chat's message box.
+- Android: DNS and NSLookup with the system resolver work (they failed with "No such file or directory").
+- Phones: the menu slides in with a swipe from the left side of the screen; close it with a swipe left, the cross, or a tap beside it. On Android, Back closes it too.
+- Backspace in a text field only deletes text; it no longer jumps to the previous tool when the field is empty.
+- Android: the keyboard no longer covers the bottom of the page.
+
 **0.9.3**
 - Windows: the installer has the ExoIPtools icon.
 
@@ -63,9 +71,10 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked **NEW**, and each device shows how long ago it appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
 | Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com, provider name from Team Cymru DNS |
+| LAN Chat | Messages and files (up to 1 GB) between copies of ExoIPtools on one network, with an optional room password. macOS, Windows, Android | UDP discovery (port 47800), direct TCP links encrypted with Noise (`snow`), Argon2 |
 
 Also: interface in English, Ukrainian and Russian; text size and light / dark / auto theme; query history and favorites;
-in-app updates on macOS and Windows. Net monitor is not available on phones; Traceroute, MTR and Geo MTR work on iPhone and iPad (ICMP only) but not yet on Android.
+in-app updates on macOS and Windows. Net monitor is not available on phones; LAN Chat is not in the App Store version; Traceroute, MTR and Geo MTR work on iPhone and iPad (ICMP only) but not yet on Android.
 
 ### LAN scan: watching for new devices
 
@@ -78,6 +87,16 @@ the first sweeps can also be marked NEW; a listed device that reconnects with th
 apps in the background, so keep the app open on the screen.
 
 On macOS, LAN scan needs the Local Network permission (System Settings → Privacy & Security → Local Network); macOS asks on the first scan.
+
+### LAN Chat
+
+1. Open **LAN Chat** on each computer, enter a name and press **Join**. The copies find each other within a few seconds.
+2. Everyone with the same password is in one room. Without a password, anyone on the network who opens LAN Chat can join.
+3. **Ctrl+Enter** (or ⌘+Enter on a Mac) sends, **Enter** starts a new line.
+4. A file is only offered: nothing is saved until the receiver presses **Download file**. It goes to Downloads and never replaces an existing file.
+
+History is kept only until you leave the chat or close the app. If Windows asks about the firewall, allow ExoIPtools on private networks:
+two Windows computers that both block incoming connections cannot connect. Guest Wi-Fi often isolates devices from each other; the chat does not work there.
 
 No root needed on macOS and most Linux distros (unprivileged ICMP sockets).
 On Windows everything in ICMP mode works without administrator rights; only UDP and TCP traceroute need "Run as administrator".
@@ -119,6 +138,7 @@ src/                 React UI
 src-tauri/src/       Rust backend
   lib.rs             command registration, job cancellation, host resolution
   lanscan.rs         LAN sweep, ARP table, watching for new devices; lanid.rs asks devices who they are
+  chat.rs            LAN Chat: discovery, encrypted links, files; chatcmd.rs has its commands
   ledping.rs mikrotik.rs snmp.rs restore.rs   LED Ping methods; ports are switched back on at exit
   ping.rs trace.rs dns.rs whois.rs speedtest.rs myip.rs geo.rs ipconfig.rs portscan.rs
 ```

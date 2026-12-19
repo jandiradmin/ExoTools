@@ -1,3 +1,5 @@
+mod chat;
+mod chatcmd;
 mod dns;
 mod geo;
 mod ipconfig;
@@ -174,6 +176,7 @@ mod clean_tests {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use tauri::Manager;
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     // Restores window position and size from the previous session.
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
@@ -184,6 +187,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init());
     builder
         .manage(Jobs::default())
+        .manage(chatcmd::Chat::default())
         .manage(geo::GeoCache::default())
         .manage(netmon::SigningCache::default())
         .invoke_handler(tauri::generate_handler![
@@ -207,13 +211,24 @@ pub fn run() {
             netmon::net_monitor,
             netmon::app_signing,
             netmon::geo_batch,
+            chatcmd::chat_join,
+            chatcmd::chat_leave,
+            chatcmd::chat_send,
+            chatcmd::chat_file_begin,
+            chatcmd::chat_file_chunk,
+            chatcmd::chat_file_offer,
+            chatcmd::chat_file_accept,
+            chatcmd::chat_file_cancel,
+            chatcmd::chat_reveal,
         ])
         .build(tauri::generate_context!())
         .expect("error while running ExoIPtools")
-        .run(|_app, event| {
+        .run(|app, event| {
             // LED Ping "port off/on": never leave a switch port off when the app quits mid-cycle.
             if let tauri::RunEvent::Exit = event {
                 restore::restore_all();
+                // Say goodbye and remove the copies of files offered in the chat.
+                app.state::<chatcmd::Chat>().leave();
             }
         });
 }

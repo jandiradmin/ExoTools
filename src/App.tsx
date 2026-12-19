@@ -1,4 +1,4 @@
-import { MOBILE, HIDDEN_ON_MOBILE } from "./lib/api";
+import { MOBILE, HAS_CHAT, HIDDEN_ON_MOBILE } from "./lib/api";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { UpdateBox } from "./lib/updates";
@@ -6,6 +6,8 @@ import { Settings, SettingsBox, Theme, updateSettings, useSettings, useZoomKeys 
 import type { LangSetting } from "./lib/i18n";
 import { t } from "./lib/i18n";
 import logo from "./assets/logo.svg";
+import { useDrawer } from "./lib/drawer";
+import { ChatTool } from "./tools/ChatTool";
 import { DnsTool } from "./tools/DnsTool";
 import { IpConfigTool } from "./tools/IpConfigTool";
 import { LanScanTool } from "./tools/LanScanTool";
@@ -19,7 +21,7 @@ import { SpeedTool } from "./tools/SpeedTool";
 import { TraceTool } from "./tools/TraceTool";
 import { WhoisTool } from "./tools/WhoisTool";
 
-type ToolId = "myip" | "ipconfig" | "ping" | "ledping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "lanscan" | "netmon" | "speed";
+type ToolId = "myip" | "ipconfig" | "ping" | "ledping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "lanscan" | "netmon" | "speed" | "lanchat";
 
 const icon = (d: string) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -43,9 +45,10 @@ const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el:
   { id: "portscan", label: "Port scan", hint: "nmap-style TCP scan", icon: icon("M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"), el: () => <PortScanTool /> },
   { id: "netmon", label: "Net monitor", hint: "apps using the network", icon: icon("M3 20h18 M6 16v-4 M10 16V8 M14 16v-6 M18 16V5"), el: () => <NetMonTool /> },
   { id: "speed", label: "Speed test", hint: "down / up / ping", icon: icon("M12 14l4-6 M4.9 19a9 9 0 1 1 14.2 0"), el: () => <SpeedTool /> },
+  { id: "lanchat", label: "LAN Chat", hint: "messages and files on LAN", icon: icon("M4 5h16v11H11l-4 4v-4H4z M8 9h8 M8 12h5"), el: () => <ChatTool /> },
 ];
 
-const TOOLS = MOBILE ? ALL_TOOLS.filter((t) => !HIDDEN_ON_MOBILE.includes(t.id)) : ALL_TOOLS;
+const TOOLS = ALL_TOOLS.filter((t) => (t.id !== "lanchat" || HAS_CHAT) && !(MOBILE && HIDDEN_ON_MOBILE.includes(t.id)));
 
 const savedTool: ToolId = (() => {
   try {
@@ -60,8 +63,12 @@ export default function App() {
   const [active, setActive] = useState<ToolId>(savedTool);
   // Tools stay mounted after the first visit so running jobs and results survive tab switches.
   const [visited, setVisited] = useState<Set<ToolId>>(new Set([savedTool]));
-  // Phones: the tool list is a screen of its own, opened from the top bar.
+  // Phones: the tool list slides in from the left, by the button in the top bar or a swipe.
   const [menu, setMenu] = useState(false);
+  const drawer = useRef<HTMLElement>(null);
+  useDrawer(drawer, menu, setMenu);
+  // Chat messages that came while another tool was open.
+  const [unread, setUnread] = useState(0);
   useZoomKeys();
   // Re-render everything when the language (or another setting) changes.
   useSettings();
@@ -81,6 +88,7 @@ export default function App() {
       else backStack.current.push(cur);
     }
     activeRef.current = id;
+    if (id === "lanchat") setUnread(0);
     setActive(id);
     setVisited((v) => new Set(v).add(id));
     try {
@@ -126,11 +134,8 @@ export default function App() {
         return;
       }
       if (e.key !== "Backspace" || mod || e.altKey || e.shiftKey) return;
-      // In a text field Backspace deletes text; it goes back only once the field is empty
-      // (and not on key auto-repeat, so holding Backspace to clear a field does not jump away).
-      const el = editable(e.target);
-      if (el && ((el as HTMLInputElement).value ?? el.textContent ?? "") !== "") return;
-      if (el && e.repeat) return;
+      // In a text field Backspace only deletes text, also when the field is already empty.
+      if (editable(e.target) || e.repeat) return;
       if (go("back")) e.preventDefault();
     };
     // Mouse side buttons: 3 = Back, 4 = Forward.
@@ -172,8 +177,16 @@ export default function App() {
       const { tool, query } = (e as CustomEvent<{ tool: ToolId; query: string }>).detail;
       if (TOOLS.some((t) => t.id === tool)) runIn(tool, query);
     };
+    const show = (e: Event) => select((e as CustomEvent<ToolId>).detail);
+    const onUnread = () => activeRef.current !== "lanchat" && setUnread((n) => n + 1);
     window.addEventListener("exotools:open", on);
-    return () => window.removeEventListener("exotools:open", on);
+    window.addEventListener("exotools:show", show);
+    window.addEventListener("exotools:unread", onUnread);
+    return () => {
+      window.removeEventListener("exotools:open", on);
+      window.removeEventListener("exotools:show", show);
+      window.removeEventListener("exotools:unread", onUnread);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -213,13 +226,19 @@ export default function App() {
 
   return (
     <div className={"app" + (menu ? " menu-open" : "")}>
-      <nav className="sidebar">
+      <div className="menu-shade" onClick={() => setMenu(false)} />
+      <nav className="sidebar" ref={drawer}>
         <div className="brand">
           <img className="logo" src={logo} alt="" width={40} height={40} />
           <div>
             <div className="brand-name">ExoIPtools</div>
             <div className="brand-sub">Exo Network Tools</div>
           </div>
+          <button type="button" className="mobile-menu menu-close" onClick={() => setMenu(false)} aria-label={t("Close")}>
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+              <path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
         {TOOLS.map((tool) => (
           <button key={tool.id} className={"nav" + (active === tool.id ? " active" : "")} onClick={() => select(tool.id)}>
@@ -228,18 +247,20 @@ export default function App() {
               <span className="nav-label">{t(tool.label)}</span>
               <span className="nav-hint">{t(tool.hint)}</span>
             </span>
+            {tool.id === "lanchat" && unread ? <span className="nav-badge">{unread > 99 ? "99+" : unread}</span> : null}
           </button>
         ))}
         <UpdateBox>
           <SettingsBox />
         </UpdateBox>
       </nav>
-      <main className="content">
+      <main className="content" inert={menu}>
         <header className="mobile-bar">
           <button type="button" className="mobile-menu" onClick={() => setMenu(true)} aria-label={t("All tools")}>
             <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
               <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
+            {unread ? <span className="nav-badge" /> : null}
           </button>
           <span className="mobile-title">{t(TOOLS.find((tool) => tool.id === active)?.label ?? "")}</span>
           <img className="logo" src={logo} alt="" width={28} height={28} />
