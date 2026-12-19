@@ -10,6 +10,9 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**0.9.3**
+- Windows: the installer has the ExoIPtools icon.
+
 **0.9.2**
 - Windows: Traceroute, MTR, Geo MTR, Ping, LED Ping and the ping in LAN scan work without administrator rights (ICMP, through the same system API as `tracert`).
 
