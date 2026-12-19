@@ -17,6 +17,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+#[cfg(not(windows))]
 use surge_ping::{Client, Config, PingIdentifier, PingSequence, ICMP};
 use tauri::ipc::Channel;
 
@@ -418,6 +419,7 @@ async fn pause(d: Duration, cancel: &AtomicBool) {
     }
 }
 
+#[cfg(not(windows))]
 fn icmp_client() -> Option<Client> {
     Client::new(&Config::builder().kind(ICMP::V4).build()).ok()
 }
@@ -491,6 +493,7 @@ pub async fn scan(
     let total = targets.len();
     let timeout = Duration::from_millis(opts.timeout_ms.clamp(200, 5000));
 
+    #[cfg(not(windows))]
     let mut icmp = icmp_client();
     emit(LanEvent::Start {
         network: format!("{net}/{prefix}"),
@@ -503,6 +506,9 @@ pub async fn scan(
         } else {
             "ARP table + UDP sweep · Bonjour, UPnP, NetBIOS".into()
         },
+        #[cfg(windows)]
+        icmp: true,
+        #[cfg(not(windows))]
         icmp: icmp.is_some(),
     });
     let st = Arc::new(State { hosts: Mutex::new(HashMap::new()), baseline: AtomicBool::new(false), emit: Box::new(emit) });
@@ -626,6 +632,7 @@ pub async fn scan(
     let mut udp = tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok();
 
     let mut done = 0usize;
+    #[cfg(not(windows))]
     let ident = PingIdentifier((std::process::id() as u16) ^ 0x4c41);
     let watch = opts.watch;
     // A pass costs a ping (and on phones a dozen TCP connects) per address: be gentler on batteries.
@@ -635,9 +642,9 @@ pub async fn scan(
         // Fresh sockets for every later pass: iOS closes them while the app is suspended, and they can
         // go stale when a computer sleeps or changes networks. Watching has to survive both.
         if pass > 0 {
-            icmp = icmp_client();
             #[cfg(not(windows))]
             {
+                icmp = icmp_client();
                 udp = tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok();
             }
         }
@@ -647,6 +654,9 @@ pub async fn scan(
                 async move { go }
             })
             .map(|(i, ip)| {
+                #[cfg(windows)]
+                let _ = i; // the ping sequence number elsewhere
+                #[cfg(not(windows))]
                 let icmp = icmp.clone();
                 #[cfg(not(windows))]
                 let udp = &udp;
@@ -658,6 +668,13 @@ pub async fn scan(
                             let _ = u.send_to(b"exotools", (ip, 9)).await;
                         }
                     }
+                    #[cfg(windows)]
+                    let ping = async {
+                        let e = crate::winicmp::ping(IpAddr::V4(ip), vec![0u8; 16], timeout).await.ok()??;
+                        // A router's "unreachable" is not a device.
+                        (e.ok().is_ok() && e.from == IpAddr::V4(ip)).then_some(e.rtt_ms)
+                    };
+                    #[cfg(not(windows))]
                     let ping = async {
                         let c = icmp?;
                         let mut p = c.pinger(IpAddr::V4(ip), ident).await;

@@ -11,6 +11,7 @@ use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+#[cfg(not(windows))]
 use surge_ping::{Client, Config, PingIdentifier, PingSequence, ICMP};
 use tauri::ipc::Channel;
 use tokio::time::sleep_until;
@@ -61,7 +62,10 @@ pub async fn led_ping(
 }
 
 enum Sender {
+    #[cfg(not(windows))]
     Icmp { client: Client, ident: PingIdentifier },
+    #[cfg(windows)]
+    Icmp,
     Udp { sock: tokio::net::UdpSocket, to: SocketAddr },
 }
 
@@ -86,15 +90,23 @@ async fn run(opts: &LedOpts, tx: &Channel<LedEvent>, cancel: &AtomicBool) -> Res
         let port = if opts.port == 0 { 9 } else { opts.port };
         Sender::Udp { sock, to: SocketAddr::new(ip, port) }
     } else {
-        let kind = if ip.is_ipv4() { ICMP::V4 } else { ICMP::V6 };
-        let client = Client::new(&Config::builder().kind(kind).build())
-            .map_err(|e| format!("Cannot open ICMP socket ({e}). Switch Mode to UDP."))?;
-        Sender::Icmp { client, ident: PingIdentifier((std::process::id() as u16) ^ 0x4c44) }
+        #[cfg(windows)]
+        {
+            Sender::Icmp
+        }
+        #[cfg(not(windows))]
+        {
+            let kind = if ip.is_ipv4() { ICMP::V4 } else { ICMP::V6 };
+            let client = Client::new(&Config::builder().kind(kind).build())
+                .map_err(|e| format!("Cannot open ICMP socket ({e}). Switch Mode to UDP."))?;
+            Sender::Icmp { client, ident: PingIdentifier((std::process::id() as u16) ^ 0x4c44) }
+        }
     };
     let _ = tx.send(LedEvent::Start { ip: ip.to_string(), mode: opts.mode.clone() });
 
     let sent = Arc::new(AtomicU64::new(0));
     let received = Arc::new(AtomicU64::new(0));
+    #[cfg(not(windows))]
     let mut seq: u16 = 0;
     let mut last_stats = Instant::now();
     let report = |tx: &Channel<LedEvent>| {
@@ -132,6 +144,17 @@ async fn run(opts: &LedOpts, tx: &Channel<LedEvent>, cancel: &AtomicBool) -> Res
                             sent.fetch_add(1, Ordering::Relaxed);
                         }
                     }
+                    #[cfg(windows)]
+                    Sender::Icmp => {
+                        let (payload, received) = (payload.to_vec(), received.clone());
+                        sent.fetch_add(1, Ordering::Relaxed);
+                        tokio::spawn(async move {
+                            if matches!(crate::winicmp::ping(ip, payload, Duration::from_millis(1000)).await, Ok(Some(e)) if e.ok().is_ok()) {
+                                received.fetch_add(1, Ordering::Relaxed);
+                            }
+                        });
+                    }
+                    #[cfg(not(windows))]
                     Sender::Icmp { client, ident } => {
                         let (client, ident, payload, received) =
                             (client.clone(), *ident, payload.clone(), received.clone());

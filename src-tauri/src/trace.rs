@@ -1,5 +1,6 @@
 //! Traceroute / MTR with per-hop reverse DNS and geolocation, built on trippy-core
-//! (iPhone/iPad: on our own ICMP engine, `icmptrace`, since trippy does not build for iOS).
+//! (iPhone/iPad: on our own ICMP engine, `icmptrace`, since trippy does not build for iOS;
+//! Windows in ICMP mode: on the system ICMP API, `winicmp`, which needs no administrator rights).
 //!
 //! trippy's `Tracer` has no stop method, so each round runs as its own
 //! one-round tracer and the statistics are accumulated here. That makes
@@ -129,6 +130,11 @@ fn run_round(
     mode: PrivilegeMode,
     trace_id: u16,
 ) -> Result<(RoundResult, bool), String> {
+    #[cfg(windows)]
+    if mode == PrivilegeMode::Unprivileged {
+        let timeout = Duration::from_millis(opts.timeout_ms.clamp(200, 10_000));
+        return crate::winicmp::round(target, opts.max_hops, timeout).map_err(|e| e.to_string());
+    }
     let protocol = match opts.protocol.as_str() {
         "udp" => Protocol::Udp,
         "tcp" => Protocol::Tcp,
@@ -184,12 +190,14 @@ async fn run(
 ) -> Result<(), String> {
     let target = resolve_host(&opts.host, opts.family).await?;
 
-    // Prefer unprivileged sockets (no sudo on macOS/Linux); fall back to raw.
+    // Prefer unprivileged sockets (no sudo on macOS/Linux, no administrator on Windows); fall back to raw.
+    let icmp = !matches!(opts.protocol.as_str(), "udp" | "tcp");
     let mut modes = vec![];
-    if cfg!(not(windows)) && opts.protocol != "tcp" {
+    if if cfg!(windows) { icmp } else { opts.protocol != "tcp" } {
         modes.push(PrivilegeMode::Unprivileged);
     }
-    if cfg!(not(target_os = "ios")) {
+    // ICMP on Windows never needs raw sockets: its own error says more than a failed fallback.
+    if cfg!(not(target_os = "ios")) && !(cfg!(windows) && icmp) {
         modes.push(PrivilegeMode::Privileged);
     }
 
@@ -225,10 +233,10 @@ async fn run(
                 continue;
             }
             Err(e) => {
-                return Err(if !started && cfg!(target_os = "ios") {
+                return Err(if !started && (cfg!(target_os = "ios") || (cfg!(windows) && icmp)) {
                     format!("Traceroute could not start: {e}")
                 } else if !started {
-                    format!("{e}. Traceroute needs raw socket access: run ExoIPtools as administrator, or try ICMP mode.")
+                    format!("UDP and TCP traceroute need administrator rights. Choose the ICMP protocol: it works without them. ({e})")
                 } else {
                     e
                 })

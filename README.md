@@ -10,6 +10,9 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**0.9.2**
+- Windows: Traceroute, MTR, Geo MTR, Ping, LED Ping and the ping in LAN scan work without administrator rights (ICMP, through the same system API as `tracert`).
+
 **0.9.1**
 - "Buy me a coffee" link at the bottom of the menu (macOS, Windows, Android), if you would like to support the app.
 
@@ -74,7 +77,7 @@ apps in the background, so keep the app open on the screen.
 On macOS, LAN scan needs the Local Network permission (System Settings → Privacy & Security → Local Network); macOS asks on the first scan.
 
 No root needed on macOS and most Linux distros (unprivileged ICMP sockets).
-On Windows, ICMP ping and traceroute need "Run as administrator"; TCP ping works without it.
+On Windows everything in ICMP mode works without administrator rights; only UDP and TCP traceroute need "Run as administrator".
 
 ## Develop
 

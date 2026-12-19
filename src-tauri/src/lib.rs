@@ -18,6 +18,8 @@ mod trace;
 // iPhone/iPad traceroute engine (also built on macOS for its tests).
 #[cfg(any(target_os = "ios", all(test, target_os = "macos")))]
 mod icmptrace;
+#[cfg(windows)]
+mod winicmp;
 mod whois;
 #[cfg(test)]
 mod tests;

@@ -1,10 +1,13 @@
-//! ICMP echo ping (unprivileged where the OS allows it) and TCP-connect ping.
+//! ICMP echo ping (unprivileged; on Windows through the system ICMP API) and TCP-connect ping.
 
 use crate::{resolve_host, Family, Jobs};
 use serde::{Deserialize, Serialize};
-use std::net::{IpAddr, SocketAddr};
+#[cfg(not(windows))]
+use std::net::IpAddr;
+use std::net::SocketAddr;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
+#[cfg(not(windows))]
 use surge_ping::{Client, Config, IcmpPacket, PingIdentifier, PingSequence, ICMP};
 use tauri::ipc::Channel;
 
@@ -69,6 +72,7 @@ async fn run(
     let interval = Duration::from_millis(opts.interval_ms.max(100));
     let timeout = Duration::from_millis(opts.timeout_ms.max(100));
 
+    #[cfg(not(windows))]
     let client = if tcp {
         None
     } else {
@@ -77,6 +81,7 @@ async fn run(
             format!("Cannot open ICMP socket ({e}). Try TCP mode or run with admin rights.")
         })?)
     };
+    #[cfg(not(windows))]
     let mut pinger = match &client {
         Some(c) => {
             let mut p = c.pinger(ip, PingIdentifier(std::process::id() as u16)).await;
@@ -90,8 +95,24 @@ async fn run(
     let mut seq: u32 = 0;
     while !cancel.load(Ordering::Relaxed) && (opts.count == 0 || seq < opts.count) {
         let started = Instant::now();
-        let ev = if let Some(p) = pinger.as_mut() {
-            match p.ping(PingSequence(seq as u16), &payload).await {
+        let ev = if !tcp {
+            #[cfg(windows)]
+            match crate::winicmp::ping(ip, payload.clone(), timeout).await {
+                Ok(Some(e)) => match e.ok() {
+                    Ok(()) => PingEvent::Reply {
+                        seq,
+                        ip: e.from.to_string(),
+                        bytes: payload.len() + 8, // with the ICMP header
+                        ttl: e.ttl,
+                        rtt_ms: e.rtt_ms,
+                    },
+                    Err(why) => PingEvent::Error { seq, message: format!("{}: {why}", e.from) },
+                },
+                Ok(None) => PingEvent::Timeout { seq },
+                Err(e) => PingEvent::Error { seq, message: e.to_string() },
+            }
+            #[cfg(not(windows))]
+            match pinger.as_mut().expect("ICMP mode").ping(PingSequence(seq as u16), &payload).await {
                 Ok((packet, rtt)) => {
                     let (bytes, ttl, from) = match packet {
                         IcmpPacket::V4(p) => (p.get_size(), p.get_ttl(), IpAddr::V4(p.get_source())),
