@@ -367,6 +367,9 @@ export const api = {
     askLocalNetwork();
     return stream("lan_scan", { opts }, on);
   },
+  mapSave: (name: string, text: string) => invoke<string>("map_save", { name, text }),
+  /** Show a saved map in its folder, or open it (a web page) in the browser. */
+  mapReveal: (path: string, open: boolean) => invoke<void>("map_reveal", { path, open }),
   appSigning: (paths: string[]) => invoke<Record<string, Signing>>("app_signing", { paths }),
   geoBatch: (ips: string[]) => invoke<Record<string, Geo>>("geo_batch", { ips }),
   netMonitor: (intervalMs: number, on: (e: NetMonEvent) => void) => stream("net_monitor", { intervalMs }, on),
@@ -466,6 +469,21 @@ export const shareBox = {
   take() {
     const s = shared;
     shared = "";
+    return s;
+  },
+};
+
+/** Result of a LAN scan on its way to the network map. */
+let scanned: { network: string; hosts: LanHost[]; finished: boolean } | null = null;
+export const mapBox = {
+  put(s: { network: string; hosts: LanHost[]; finished: boolean }) {
+    scanned = s;
+    window.dispatchEvent(new CustomEvent("exotools:show", { detail: "netmap" }));
+    window.dispatchEvent(new Event("exotools:map"));
+  },
+  take() {
+    const s = scanned;
+    scanned = null;
     return s;
   },
 };

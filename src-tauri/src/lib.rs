@@ -5,6 +5,7 @@ mod geo;
 mod ipconfig;
 mod lanid;
 mod lanscan;
+mod mapfile;
 mod myip;
 mod netmon;
 mod osguess;
@@ -189,6 +190,7 @@ pub fn run() {
     builder
         .manage(Jobs::default())
         .manage(chatcmd::Chat::default())
+        .manage(mapfile::Saved::default())
         .manage(geo::GeoCache::default())
         .manage(netmon::SigningCache::default())
         .invoke_handler(tauri::generate_handler![
@@ -221,6 +223,8 @@ pub fn run() {
             chatcmd::chat_file_accept,
             chatcmd::chat_file_cancel,
             chatcmd::chat_reveal,
+            mapfile::map_save,
+            mapfile::map_reveal,
         ])
         .build(tauri::generate_context!())
         .expect("error while running ExoIPtools")

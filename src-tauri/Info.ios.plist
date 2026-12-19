@@ -5,6 +5,11 @@
   <!-- Only standard HTTPS/TLS: exempt from export-compliance questions in App Store Connect. -->
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
+  <!-- Saved network maps are visible in the Files app. -->
+  <key>UIFileSharingEnabled</key>
+  <true/>
+  <key>LSSupportsOpeningDocumentsInPlace</key>
+  <true/>
   <key>NSLocalNetworkUsageDescription</key>
   <string>ExoIPtools scans your local network to list devices (LAN scan) and pings and port-scans hosts on it.</string>
 </dict>

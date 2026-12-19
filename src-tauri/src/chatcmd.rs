@@ -26,7 +26,7 @@ impl Chat {
     }
 }
 
-fn download_dirs(app: &AppHandle) -> Vec<PathBuf> {
+pub fn download_dirs(app: &AppHandle) -> Vec<PathBuf> {
     let mut dirs = vec![];
     // The folder people see in the phone's Files app; Android 11+ lets an app add files there.
     #[cfg(target_os = "android")]

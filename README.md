@@ -10,6 +10,13 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**0.12.0**
+- **Network map**: the router in the middle, the devices around it with the logo of their system, name and address. Click a device for its details and quick actions: web page, Ping, LED Ping, Traceroute, port scan. Give it your own name and a note.
+- The map can be saved as a file and opened later or on another device. "Check" compares it with the network: who is online, who does not answer, who is new, whose address has changed. "Check every 30 s" keeps doing it while the map is open.
+- macOS and Windows: "Save as web page" makes one HTML file with the clickable map. It opens in any browser without ExoIPtools, and ExoIPtools can open it as a map again.
+- LAN scan: "Show as map".
+- iPhone and iPad: LAN scan has the Trace button.
+
 **0.11.0**
 - LAN scan shows the operating system of every device with its logo: Windows, macOS, iOS, Android, Linux, RouterOS, NAS and TV systems. "Probably" marks a guess; point at it to see what it is based on. When a device gives too few signs, it says "unknown OS".
 - LAN scan: the model of a device lines up with its name.
@@ -73,6 +80,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | Whois | Domains, IPs, ASNs; follows referrals IANA → registry → registrar / RIR | raw TCP/43 |
 | Port scan | nmap-style TCP connect scan: top-100 / common / 1–1024 / all / custom, open/closed/filtered, service names, banners | tokio |
 | LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), operating system, ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked **NEW**, and each device shows how long ago it appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
+| Network map | Devices of the local network around the router, with system logos, names and state. Saved to a file (`.json`), opened again and checked against the network. A ray means "in this network", not a real cable | Results of LAN scan; devices are recognised by MAC, then by address |
 | Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com, provider name from Team Cymru DNS |
 | LAN Chat | Messages and files (up to 1 GB) between copies of ExoIPtools on one network, with an optional room password. macOS, Windows, Android | UDP discovery (port 47800), direct TCP links encrypted with Noise (`snow`), Argon2 |

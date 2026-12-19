@@ -27,32 +27,41 @@
 		059CF251F54FDB83E08A3B3E /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		0618254529C5D0471E477743 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		0AFE141CB23CEFA84C395EE4 /* geo.rs */ = {isa = PBXFileReference; path = geo.rs; sourceTree = "<group>"; };
+		0BE4CE85770F072FB45138F2 /* icmptrace.rs */ = {isa = PBXFileReference; path = icmptrace.rs; sourceTree = "<group>"; };
+		0CFDC5AE391188DEE0573B9D /* mapfile.rs */ = {isa = PBXFileReference; path = mapfile.rs; sourceTree = "<group>"; };
 		12019EACE9987244996E15AE /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		17014BC83BA5DC32B03D2BA4 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		1AD695E68E9E15F15D3EB9B3 /* exotools_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = exotools_iOS.entitlements; sourceTree = "<group>"; };
 		1B77500B8B4A733A0B3FA34B /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
 		1CFE73FD5B33D2C561616C05 /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
-		20558CFA417335B1A5739083 /* trace_ios.rs */ = {isa = PBXFileReference; path = trace_ios.rs; sourceTree = "<group>"; };
 		3171237B53597F437629D3AF /* portscan.rs */ = {isa = PBXFileReference; path = portscan.rs; sourceTree = "<group>"; };
 		3D99E3AE33E01499C47A1EF8 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		431FF0181D80683DDCEACD18 /* ipconfig.rs */ = {isa = PBXFileReference; path = ipconfig.rs; sourceTree = "<group>"; };
 		48310FE6F5DF5909A390FA36 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		4A2EE24A3CFD3E3E4E1E28BB /* tests.rs */ = {isa = PBXFileReference; path = tests.rs; sourceTree = "<group>"; };
 		4D1F24E189EF89B3021651BB /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		4EFFE9C96927FAF46B1EF332 /* snmp.rs */ = {isa = PBXFileReference; path = snmp.rs; sourceTree = "<group>"; };
 		5A839D3CE01AF963F1912523 /* libresolv.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.tbd; path = usr/lib/libresolv.tbd; sourceTree = SDKROOT; };
 		5C5B46FD4FC32F2E603561D2 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		631F7E92ACD66B2FEAB4D4B4 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		66F4DD1E34947C059CC5128D /* trace_android.rs */ = {isa = PBXFileReference; path = trace_android.rs; sourceTree = "<group>"; };
+		6DB55D1E7CAD2E38CD06D864 /* chatcmd.rs */ = {isa = PBXFileReference; path = chatcmd.rs; sourceTree = "<group>"; };
 		7233962FAE0A6CE1160D5677 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		84694C55FF084F51B26474DA /* restore.rs */ = {isa = PBXFileReference; path = restore.rs; sourceTree = "<group>"; };
 		867FFF13517C43A849C61FB1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		88143B421B40CE8DE1CF533D /* speedtest.rs */ = {isa = PBXFileReference; path = speedtest.rs; sourceTree = "<group>"; };
+		890D13A46A0C8D99B0AD7DD8 /* winicmp.rs */ = {isa = PBXFileReference; path = winicmp.rs; sourceTree = "<group>"; };
 		8B2AB9D9C07F954C7B15DDEC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		8FCBDFAC24EDBEB985BBD78E /* lanid.rs */ = {isa = PBXFileReference; path = lanid.rs; sourceTree = "<group>"; };
 		9086C80259B5BBA1136A4F2D /* dns.rs */ = {isa = PBXFileReference; path = dns.rs; sourceTree = "<group>"; };
+		985FDBD76366570341441D99 /* mikrotik.rs */ = {isa = PBXFileReference; path = mikrotik.rs; sourceTree = "<group>"; };
 		9A3DA7979A1EBFB955072A98 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		9A8BF5FD7ADEC24427CAD1A8 /* chat.rs */ = {isa = PBXFileReference; path = chat.rs; sourceTree = "<group>"; };
 		9E323222085322B635A06A8C /* trace.rs */ = {isa = PBXFileReference; path = trace.rs; sourceTree = "<group>"; };
 		A9C556D0B7AA48B9E26150BE /* myip.rs */ = {isa = PBXFileReference; path = myip.rs; sourceTree = "<group>"; };
 		B25C5706F24BBDE635A81776 /* lanscan.rs */ = {isa = PBXFileReference; path = lanscan.rs; sourceTree = "<group>"; };
 		B60DEF2DF29BB0956C8A5E47 /* netmon.rs */ = {isa = PBXFileReference; path = netmon.rs; sourceTree = "<group>"; };
+		B7AF30B98784DC4DEE270DC9 /* osguess.rs */ = {isa = PBXFileReference; path = osguess.rs; sourceTree = "<group>"; };
 		BBEE4CCD91531EF3AC7D0CD2 /* oui.tsv.gz */ = {isa = PBXFileReference; lastKnownFileType = archive.gzip; path = oui.tsv.gz; sourceTree = "<group>"; };
 		C242C2BAD41E18D5B2BDB9A4 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		CFF34D2EA9AB22B95C0D06A1 /* whois.rs */ = {isa = PBXFileReference; path = whois.rs; sourceTree = "<group>"; };
@@ -138,24 +147,33 @@
 		CFA9D13D3118FCFD925A1D74 /* src */ = {
 			isa = PBXGroup;
 			children = (
+				9A8BF5FD7ADEC24427CAD1A8 /* chat.rs */,
+				6DB55D1E7CAD2E38CD06D864 /* chatcmd.rs */,
 				9086C80259B5BBA1136A4F2D /* dns.rs */,
 				0AFE141CB23CEFA84C395EE4 /* geo.rs */,
+				0BE4CE85770F072FB45138F2 /* icmptrace.rs */,
 				431FF0181D80683DDCEACD18 /* ipconfig.rs */,
 				8FCBDFAC24EDBEB985BBD78E /* lanid.rs */,
 				B25C5706F24BBDE635A81776 /* lanscan.rs */,
 				003F0CA9ED0D51EB9827A053 /* ledping.rs */,
 				1CFE73FD5B33D2C561616C05 /* lib.rs */,
 				631F7E92ACD66B2FEAB4D4B4 /* main.rs */,
+				0CFDC5AE391188DEE0573B9D /* mapfile.rs */,
+				985FDBD76366570341441D99 /* mikrotik.rs */,
 				A9C556D0B7AA48B9E26150BE /* myip.rs */,
 				B60DEF2DF29BB0956C8A5E47 /* netmon.rs */,
+				B7AF30B98784DC4DEE270DC9 /* osguess.rs */,
 				BBEE4CCD91531EF3AC7D0CD2 /* oui.tsv.gz */,
 				DE72E6A5A613827BA4FB99AC /* ping.rs */,
 				3171237B53597F437629D3AF /* portscan.rs */,
+				84694C55FF084F51B26474DA /* restore.rs */,
+				4EFFE9C96927FAF46B1EF332 /* snmp.rs */,
 				88143B421B40CE8DE1CF533D /* speedtest.rs */,
 				4A2EE24A3CFD3E3E4E1E28BB /* tests.rs */,
-				20558CFA417335B1A5739083 /* trace_ios.rs */,
+				66F4DD1E34947C059CC5128D /* trace_android.rs */,
 				9E323222085322B635A06A8C /* trace.rs */,
 				CFF34D2EA9AB22B95C0D06A1 /* whois.rs */,
+				890D13A46A0C8D99B0AD7DD8 /* winicmp.rs */,
 			);
 			name = src;
 			path = ../../src;
@@ -186,18 +204,18 @@
 			path = bindings;
 			sourceTree = "<group>";
 		};
-		"TEMP_3DF2B6FC-34EB-4391-9DE7-4AE31A82B637" /* arm64 */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = arm64;
-			sourceTree = "<group>";
-		};
-		"TEMP_BA1027D5-0DB6-4698-A352-D90237597777" /* x86_64 */ = {
+		"TEMP_5018BA1D-DCD7-4E0B-9322-D1A9FA7B5D34" /* x86_64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
 			path = x86_64;
+			sourceTree = "<group>";
+		};
+		"TEMP_5052E747-7245-4088-8F43-33E6CC874E96" /* arm64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = arm64;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */

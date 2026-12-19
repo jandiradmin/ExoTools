@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { api, errText, keepAwake, MOBILE, Job, LanEvent, LanHost, openTool, openInBrowser } from "../lib/api";
+import { api, errText, keepAwake, MOBILE, Job, HIDDEN_ON_MOBILE, LanEvent, LanHost, mapBox, openTool, openInBrowser } from "../lib/api";
 import { t } from "../lib/i18n";
 import { OsLogo } from "../lib/oslogo";
 import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
@@ -199,6 +199,11 @@ export function LanScanTool() {
         {all.length > 5 ? (
           <input className="filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Filter…")} spellCheck={false} />
         ) : null}
+        {all.length && info ? (
+          <button type="button" className="btn ghost small" onClick={() => mapBox.put({ network: info.network, hosts: all, finished: elapsed != null && done >= total && !blocked && !watch })}>
+            {t("Show as map")}
+          </button>
+        ) : null}
         {all.length ? <CopyButton text={report} label={t("Copy list")} /> : null}
       </div>
 
@@ -301,7 +306,7 @@ function OsCell({ h }: { h: LanHost }) {
 }
 
 /** Quick actions for one device: its web page, ping, traceroute, port scan. */
-function RowActions({ ip }: { ip: string }) {
+export function RowActions({ ip }: { ip: string }) {
   return (
     <div className="row-acts">
       <button type="button" title={t("Open http://{ip} in the browser", { ip })} onClick={() => openInBrowser(ip)}>
@@ -313,7 +318,7 @@ function RowActions({ ip }: { ip: string }) {
       <button type="button" title={t("Blink the switch port LED of {ip} (LED Ping)", { ip })} onClick={() => openTool("ledping", ip)}>
         LED
       </button>
-      {MOBILE ? null : (
+      {MOBILE && HIDDEN_ON_MOBILE.includes("traceroute") ? null : (
         <button type="button" title={t("Traceroute to {ip}", { ip })} onClick={() => openTool("traceroute", ip)}>
           Trace
         </button>

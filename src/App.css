@@ -1965,3 +1965,179 @@ tr:hover .copy-ico,
     font-size: 16px;
   }
 }
+
+/* Network map */
+.netmap {
+  position: relative;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.netmap:has(.map-details) {
+  overflow: visible;
+}
+.netmap > svg {
+  display: block;
+}
+.netmap > .empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.netmap .rays line {
+  stroke: var(--muted);
+  stroke-opacity: 0.45;
+  stroke-width: 1.2;
+}
+.netmap .rays line.on {
+  stroke: var(--accent);
+  stroke-opacity: 0.6;
+}
+.netmap .rays line.off {
+  stroke-dasharray: 4 5;
+}
+.node {
+  color: var(--text);
+  cursor: pointer;
+  outline: none;
+}
+.node.net {
+  cursor: default;
+  color: var(--muted);
+}
+.node > circle {
+  fill: var(--panel);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+.node.net > path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.node.unknown .pic {
+  color: var(--muted);
+}
+.node.self > circle:first-of-type {
+  stroke: var(--accent);
+}
+.node.off > .pic {
+  opacity: 0.4;
+}
+.node.off > text {
+  opacity: 0.6;
+}
+.node:hover > circle:first-of-type,
+.node:focus-visible > circle:first-of-type,
+.node.sel > circle:first-of-type {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.node.net:hover > circle:first-of-type {
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+.node > .dot {
+  fill: var(--good);
+  stroke: var(--panel);
+}
+.node.off > .dot {
+  fill: var(--bad);
+}
+.node text {
+  fill: var(--text);
+  font-size: 12.5px;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.node text.ip {
+  fill: var(--muted);
+  font-size: 11.5px;
+}
+.node text.tag {
+  fill: var(--good);
+  font-size: 10px;
+  font-weight: 700;
+}
+.map-details {
+  position: absolute;
+  z-index: 20;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+.map-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.map-head b {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.map-x {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.map-details .small-text {
+  margin-left: 0;
+  max-width: none;
+}
+.map-details .row-acts {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.map-details dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.map-details dt {
+  color: var(--muted);
+}
+.map-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.map-details textarea {
+  font: inherit;
+  resize: vertical;
+  color: var(--text);
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+}
+.map-saved {
+  overflow-wrap: anywhere;
+}
+/* Phones: the details come up from the bottom of the screen. */
+@media (max-width: 700px) {
+  .map-details {
+    position: fixed;
+    left: 8px !important;
+    right: 8px;
+    top: auto !important;
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
+    width: auto;
+    max-height: 75vh;
+    overflow-y: auto;
+  }
+}

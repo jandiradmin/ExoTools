@@ -205,7 +205,7 @@ pub fn clean_file_name(s: &str) -> String {
 }
 
 /// Create `name` in `dir`, or "name (2)", "name (3)"…: never overwrites.
-fn create_unique(dir: &Path, name: &str) -> io::Result<PathBuf> {
+pub fn create_unique(dir: &Path, name: &str) -> io::Result<PathBuf> {
     let (stem, ext) = match name.rsplit_once('.') {
         Some((a, b)) if !a.is_empty() => (a, format!(".{b}")),
         _ => (name, String::new()),
