@@ -367,6 +367,8 @@ export const api = {
   speedtest: (on: (e: SpeedEvent) => void) => stream("speedtest", {}, on),
   ipConfig: () => invoke<IpConfig>("ip_config"),
   portScan: (opts: ScanOpts, on: (e: ScanEvent) => void) => stream("port_scan", { opts }, on),
+  /** The network that LAN scan takes when no range is given; fails when there is none. */
+  lanNetwork: () => invoke<{ network: string; gatewayMac: string | null }>("lan_network"),
   lanScan: (opts: LanOpts, on: (e: LanEvent) => void) => {
     askLocalNetwork();
     return stream("lan_scan", { opts }, on);

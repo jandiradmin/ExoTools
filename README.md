@@ -10,6 +10,9 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**0.13.2**
+- Network map: an empty field means the network the device is on now, the same as in LAN scan. Every network keeps its own map with your names and notes.
+
 **0.13.1**
 - LAN Chat shows the IP address of the sender next to the name.
 

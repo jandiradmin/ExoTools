@@ -114,6 +114,21 @@ export function compare(map: NetMap | null, hosts: LanHost[], opts: { finished: 
   return { map: { network: base.network, devices: [...base.devices.map((d) => updated.get(d.id) ?? d), ...added] }, live, foreign: false };
 }
 
+// ---------------------------------------------------------------- one map per network
+
+const MAX_MAPS = 12;
+
+/** Is this the map of that network? Same addresses behind another router (home and office) are not. */
+export function fits(map: NetMap | null, network: string, gatewayMac?: string | null): map is NetMap {
+  if (!map || map.network !== network) return false;
+  const mac = map.devices.find((d) => d.isGateway)?.mac;
+  return !mac || !gatewayMac || mac === norm(gatewayMac);
+}
+export const findMap = (maps: NetMap[], network: string, gatewayMac?: string | null) => maps.find((m) => fits(m, network, gatewayMac)) ?? null;
+const routerMac = (map: NetMap) => map.devices.find((d) => d.isGateway)?.mac;
+/** The maps with this one in front, in place of the older map of the same network. */
+export const remember = (maps: NetMap[], map: NetMap) => [map, ...maps.filter((m) => !fits(m, map.network, routerMac(map)))].slice(0, MAX_MAPS);
+
 // ---------------------------------------------------------------- file
 
 export function toFile(map: NetMap, savedAt: Date): string {

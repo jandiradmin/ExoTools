@@ -1,20 +1,27 @@
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ANDROID, api, errText, isLocalAddr, Job, keepAwake, LanEvent, LanHost, mapBox, MOBILE } from "../lib/api";
-import { compare, deviceName, fromFile, inOrder, layout, Live, MapDevice, NetMap, toFile } from "../lib/netmap";
+import { compare, deviceName, findMap, fits, fromFile, inOrder, layout, Live, MapDevice, NetMap, remember, toFile } from "../lib/netmap";
 import { mapInPage, toPage } from "../lib/mappage";
 import { t } from "../lib/i18n";
 import { LogoPicture, OsLogo } from "../lib/oslogo";
 import { ClearableInput, Copyable, ErrorBox, Field, RunButton, Stat } from "../lib/ui";
 import { RowActions } from "./LanScanTool";
 
-const STORE_KEY = "exotools.netmap";
+/** The maps of the networks this device has been on, the last one first. */
+const STORE_KEY = "exotools.netmaps";
+/** Up to 0.13.1: one map. */
+const OLD_KEY = "exotools.netmap";
 const AUTO_MS = 30_000;
 
-function load(): NetMap | null {
+type Here = { network: string; gatewayMac: string | null };
+
+function loadMaps(): NetMap[] {
   try {
-    return fromFile(localStorage.getItem(STORE_KEY) ?? "");
+    const list: unknown = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
+    const texts = Array.isArray(list) ? list.map((m) => JSON.stringify(m)) : [localStorage.getItem(OLD_KEY) ?? ""];
+    return texts.map(fromFile).filter((m) => m !== null);
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -22,7 +29,10 @@ const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd(
 
 export function NetMapTool() {
   const [network, setNetwork] = useState("");
-  const [map, setMap] = useState<NetMap | null>(load);
+  const [first] = useState(loadMaps);
+  const [map, setMap] = useState<NetMap | null>(first[0] ?? null);
+  /** The network this device is on now. */
+  const [here, setHere] = useState<Here | null>(null);
   const [live, setLive] = useState<Record<string, Live>>({});
   /** The map that was here before a new one took its place. */
   const [before, setBefore] = useState<NetMap | null>(null);
@@ -42,11 +52,18 @@ export function NetMapTool() {
   const busy = useRef(false);
   const mapRef = useRef(map);
   mapRef.current = map;
+  const maps = useRef(first);
+  const hereRef = useRef(here);
+  hereRef.current = here;
+  const typedRef = useRef("");
+  typedRef.current = network.trim();
 
   useEffect(() => {
+    if (!map) return;
+    maps.current = remember(maps.current, map);
     try {
-      if (map) localStorage.setItem(STORE_KEY, toFile(map, new Date()));
-      else localStorage.removeItem(STORE_KEY);
+      localStorage.setItem(STORE_KEY, JSON.stringify(maps.current.map((m) => JSON.parse(toFile(m, new Date())))));
+      localStorage.removeItem(OLD_KEY);
     } catch {
       /* storage unavailable or full: the map can still be saved as a file */
     }
@@ -56,9 +73,21 @@ export function NetMapTool() {
     const el = box.current;
     if (!el) return;
     // Hidden tools have no width: keep the last one.
-    const ro = new ResizeObserver(() => el.clientWidth && setWidth(el.clientWidth));
+    let shown = false;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth) setWidth(el.clientWidth);
+      if (el.clientWidth && !shown) lookRef.current();
+      shown = !!el.clientWidth;
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    const back = () => shown && !document.hidden && lookRef.current();
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, []);
 
   const awake = running || auto;
@@ -68,12 +97,54 @@ export function NetMapTool() {
     return () => keepAwake(false);
   }, [awake]);
 
-  /** Scan `net` and put the answers over `on` (null: draw a new map). */
-  const scan = async (net: string, on: NetMap | null, names = true) => {
+  /** Show the map of the network this device is on, unless another range is asked for. */
+  const look = async () => {
+    const h = await api.lanNetwork().catch(() => null);
+    if (!h || busy.current) return;
+    setHere(h);
+    const m = mapRef.current;
+    if (fits(m, h.network, h.gatewayMac)) {
+      if (typedRef.current === h.network) setNetwork("");
+    } else if (!typedRef.current && m) {
+      const own = findMap(maps.current, h.network, h.gatewayMac);
+      setBefore(m);
+      setMap(own);
+      fresh();
+    }
+  };
+  const lookRef = useRef(look);
+  lookRef.current = look;
+
+  /** Forget what the last scan said. */
+  const fresh = () => {
+    setLive({});
+    setSel(null);
+    setForeign(false);
+    setError(null);
+    setSaved(null);
+    setChecked(false);
+  };
+
+  /** Scan `net` and put the answers over `on` (null: draw a new map). "auto": the current network and its own map. */
+  const scan = async (net: string, on: NetMap | null | "auto", names = true) => {
     if (busy.current) return;
     busy.current = true;
     const current = mapRef.current;
-    let base = on;
+    const auto = on === "auto";
+    let base = auto ? null : on;
+    if (auto) {
+      const h = await api.lanNetwork().catch(() => null);
+      if (h) {
+        setHere(h);
+        base = fits(current, h.network, h.gatewayMac) ? current : findMap(maps.current, h.network, h.gatewayMac);
+      }
+      if (base !== current) {
+        names = true;
+        fresh();
+        if (current) setBefore(current);
+        setMap(base);
+      }
+    }
     let real = net;
     let total = 0;
     let stopped = true;
@@ -86,7 +157,14 @@ export function NetMapTool() {
     if (names) setSel(null);
     const show = (finished: boolean) => {
       if (!hosts.size && !finished) return;
-      const c = compare(base, [...hosts.values()], { finished, names, network: real, now: Date.now() });
+      const all = [...hosts.values()];
+      const put = () => compare(base, all, { finished, names, network: real, now: Date.now() });
+      let c = put();
+      if (c.foreign && auto) {
+        // The same addresses behind another router: that network has its own map.
+        base = findMap(maps.current, real, all.find((h) => h.isGateway)?.mac);
+        c = put();
+      }
       setForeign(c.foreign);
       setLive(c.live);
       if (c.foreign || !c.map.devices.length) return;
@@ -97,6 +175,7 @@ export function NetMapTool() {
       if (ev.kind === "start") {
         real = ev.network;
         total = ev.total;
+        if (auto && base && base.network !== real) base = findMap(maps.current, real);
       } else if (ev.kind === "host") {
         const { kind: _k, ...h } = ev;
         hosts.set(h.ip, h);
@@ -129,8 +208,8 @@ export function NetMapTool() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const typed = network.trim();
-    if (typed && typed !== map?.network) scan(typed, null);
-    else scan(map?.network ?? "", map);
+    if (!typed) scan("", "auto");
+    else scan(typed, map?.network === typed ? map : findMap(maps.current, typed));
   };
 
   // "Check every 30 s": only while the map is on the screen.
@@ -138,7 +217,10 @@ export function NetMapTool() {
     if (!auto || running) return;
     const id = setInterval(() => {
       const m = mapRef.current;
-      if (m && box.current?.offsetParent && !document.hidden) scanRef.current(m.network, m, false);
+      if (m && box.current?.offsetParent && !document.hidden) {
+        if (typedRef.current) scanRef.current(m.network, m, false);
+        else scanRef.current("", "auto", false);
+      }
     }, AUTO_MS);
     return () => clearInterval(id);
   }, [auto, running]);
@@ -146,13 +228,10 @@ export function NetMapTool() {
   const replace = (m: NetMap) => {
     setBefore(mapRef.current);
     setMap(m);
-    setLive({});
-    setSel(null);
-    setForeign(false);
-    setError(null);
-    setSaved(null);
-    setChecked(false);
-    setNetwork("");
+    fresh();
+    // A map of another network keeps its range in the field: an empty field means the current network.
+    const h = hereRef.current;
+    setNetwork(h && fits(m, h.network, h.gatewayMac) ? "" : m.network);
   };
 
   // LAN scan → "Show as map".
@@ -160,9 +239,11 @@ export function NetMapTool() {
     const take = () => {
       const s = mapBox.take();
       if (!s) return;
-      const m = mapRef.current?.network === s.network ? mapRef.current : null;
+      const mac = s.hosts.find((h) => h.isGateway)?.mac;
+      const now = mapRef.current;
+      const m = fits(now, s.network, mac) ? now : findMap(maps.current, s.network, mac);
       const c = compare(m, s.hosts, { finished: s.finished, names: true, network: s.network, now: Date.now() });
-      if (!m) replace(c.map);
+      if (!m || m !== now) replace(c.map);
       else setMap(c.map);
       setForeign(c.foreign);
       setLive(c.live);
@@ -238,15 +319,15 @@ export function NetMapTool() {
   return (
     <div className="tool">
       <form className="toolbar form" onSubmit={submit}>
-        <Field label={t("Network")} grow hint={t("Leave empty to check the map below, or to scan the network this device is on when there is no map. Another range starts a new map.")}>
-          <ClearableInput value={network} onValue={setNetwork} placeholder={map?.network ?? t("auto — e.g. 192.168.1.0/24")} spellCheck={false} data-main />
+        <Field label={t("Network")} grow hint={t("Leave empty for the network this device is on, the same as in LAN scan. Every network keeps its own map.")}>
+          <ClearableInput value={network} onValue={setNetwork} placeholder={here ? t("auto ({network})", { network: here.network }) : t("auto — e.g. 192.168.1.0/24")} spellCheck={false} data-main />
         </Field>
         <div className="checks">
           <label title={t("Check who is online again and again while the map is open")}>
             <input type="checkbox" checked={auto} disabled={!map} onChange={(e) => setAuto(e.target.checked)} /> {t("Check every 30 s")}
           </label>
         </div>
-        <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} label={map && !network.trim() ? t("Check") : t("Scan")} />
+        <RunButton running={running} onRun={() => {}} onStop={() => job.current?.cancel()} label={map && (!network.trim() || network.trim() === map.network) ? t("Check") : t("Scan")} />
       </form>
       <ErrorBox error={error} />
       {blocked ? (
@@ -304,7 +385,7 @@ export function NetMapTool() {
           </button>
         ) : null}
         {map ? (
-          <button type="button" className="btn ghost small" disabled={running} onClick={() => scan("", null)} title={t("Scan the network this device is on and draw it from scratch")}>
+          <button type="button" className="btn ghost small" disabled={running} onClick={() => (setNetwork(""), scan("", null))} title={t("Scan the network this device is on and draw it from scratch")}>
             {t("New map")}
           </button>
         ) : null}

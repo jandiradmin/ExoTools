@@ -1,6 +1,6 @@
 // Run: node scripts/test-netmap.mjs
 import assert from "node:assert/strict";
-import { compare, fromFile, layout, nodeSize, toFile } from "../src/lib/netmap.ts";
+import { compare, findMap, fits, fromFile, layout, nodeSize, remember, toFile } from "../src/lib/netmap.ts";
 import { mapInPage, toPage } from "../src/lib/mappage.ts";
 
 const host = (n, mac, extra = {}) => ({ ip: `192.168.1.${n}`, mac, services: [], randomMac: false, isSelf: false, isGateway: false, firstSeenMs: 1, isNew: false, ...extra });
@@ -37,6 +37,21 @@ assert.equal(new Set(other.map.devices.map((d) => d.id)).size, 5);
 // The same addresses at home and in the office.
 const foreign = run(first.map, [host(1, M(7), { isGateway: true }), host(2, M(6))]);
 assert.ok(foreign.foreign && foreign.map === first.map);
+
+// Every network has its own map; the router tells apart networks with the same addresses.
+const office = run(null, [host(1, M(7), { isGateway: true })]).map;
+const cafe = { network: "10.0.0.0/24", devices: [] };
+let maps = [first.map, office, cafe].reduce(remember, []);
+assert.deepEqual(maps, [cafe, office, first.map]);
+assert.equal(findMap(maps, "192.168.1.0/24", M(1)), first.map);
+assert.equal(findMap(maps, "192.168.1.0/24", M(7).toUpperCase()), office);
+assert.equal(findMap(maps, "192.168.1.0/24", M(9)), null);
+assert.equal(findMap(maps, "172.16.0.0/24"), null);
+assert.ok(fits(cafe, "10.0.0.0/24", M(1)) && !fits(null, "10.0.0.0/24"));
+maps = remember(maps, next.map);
+assert.deepEqual(maps, [next.map, cafe, office], "a newer map replaces the older one of the same network only");
+for (let i = 0; i < 30; i++) maps = remember(maps, { network: `10.1.${i}.0/24`, devices: [] });
+assert.equal(maps.length, 12);
 
 // File.
 const back = fromFile(toFile(first.map, new Date(0)));

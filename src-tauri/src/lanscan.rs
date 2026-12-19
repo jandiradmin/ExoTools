@@ -489,6 +489,20 @@ impl State {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentNetwork {
+    network: String,
+    gateway_mac: Option<String>,
+}
+
+/// The network a scan takes when no range is given.
+#[tauri::command]
+pub async fn lan_network() -> Result<CurrentNetwork, String> {
+    let (net, prefix, local) = tauri::async_runtime::spawn_blocking(|| plan("")).await.map_err(|e| e.to_string())??;
+    Ok(CurrentNetwork { network: format!("{net}/{prefix}"), gateway_mac: local.gateway_mac.filter(|m| *m != [0; 6]).map(fmt_mac) })
+}
+
 #[tauri::command]
 pub async fn lan_scan(
     jobs: tauri::State<'_, Jobs>,

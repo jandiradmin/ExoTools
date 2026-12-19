@@ -213,6 +213,7 @@ pub fn run() {
             ipconfig::ip_config,
             portscan::port_scan,
             lanscan::lan_scan,
+            lanscan::lan_network,
             netmon::net_monitor,
             netmon::app_signing,
             netmon::geo_batch,
