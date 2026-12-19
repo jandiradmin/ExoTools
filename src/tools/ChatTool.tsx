@@ -455,10 +455,9 @@ export function ChatTool() {
             <div key={i.key} className={"chat-msg" + (i.mine ? " mine" : "")}>
               <div className="chat-by">
                 {i.mine ? null : (
-                  <b style={{ color: `hsl(${hue(i.name)} 65% 42%)` }} title={i.ip}>
-                    {show(i.name)}
-                  </b>
+                  <b style={{ color: `hsl(${hue(i.name)} 65% 42%)` }}>{show(i.name)}</b>
                 )}
+                {i.ip ? <span className="chat-ip">{i.ip}</span> : null}
                 <span>{clock(i.at)}</span>
                 {i.type === "text" ? <CopyButton text={() => i.text} /> : null}
                 {i.mine ? null : (

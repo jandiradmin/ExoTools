@@ -10,6 +10,9 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**0.13.1**
+- LAN Chat shows the IP address of the sender next to the name.
+
 **0.13.0**
 - LAN Chat on iPhone and iPad. Computers and Android phones need 0.13.0 too to talk to them.
 - LAN Chat: the ⋯ button next to a message reports or blocks its author. Blocked people stay blocked after a restart. Offensive words are hidden (can be turned off, except in the App Store version).

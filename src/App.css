@@ -1903,6 +1903,12 @@ tr:hover .copy-ico,
   font-size: 12px;
   color: var(--muted);
 }
+.chat-ip {
+  font-size: 0.85em;
+  opacity: 0.8;
+  user-select: text;
+  -webkit-user-select: text;
+}
 .chat-msg.mine .chat-by {
   justify-content: flex-end;
 }
