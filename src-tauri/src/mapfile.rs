@@ -42,9 +42,6 @@ fn save_in(dirs: &[PathBuf], name: &str, text: &str) -> Result<PathBuf, String> 
 
 #[tauri::command]
 pub async fn map_save(app: AppHandle, saved: State<'_, Saved>, name: String, text: String) -> Result<String, String> {
-    #[cfg(target_os = "ios")]
-    let dirs: Vec<PathBuf> = tauri::Manager::path(&app).document_dir().into_iter().collect();
-    #[cfg(not(target_os = "ios"))]
     let dirs = crate::chatcmd::download_dirs(&app);
     let path = save_in(&dirs, &name, &text)?.to_string_lossy().into_owned();
     saved.0.lock().unwrap().insert(path.clone());

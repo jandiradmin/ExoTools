@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- Only standard HTTPS/TLS: exempt from export-compliance questions in App Store Connect. -->
+  <!-- HTTPS/TLS, and for LAN Chat the encryption of iOS itself (CryptoKit): exempt from export-compliance questions in App Store Connect. -->
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
   <!-- Saved network maps are visible in the Files app. -->
@@ -11,6 +11,11 @@
   <key>LSSupportsOpeningDocumentsInPlace</key>
   <true/>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>ExoIPtools scans your local network to list devices (LAN scan) and pings and port-scans hosts on it.</string>
+  <string>ExoIPtools scans your local network to list devices (LAN scan), pings and port-scans hosts on it, and connects LAN Chat with your other devices.</string>
+  <!-- The paperclip in LAN Chat offers "Take Photo or Video": without these texts iOS closes the app. -->
+  <key>NSCameraUsageDescription</key>
+  <string>ExoIPtools uses the camera only when you take a photo or video to send in LAN Chat.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>ExoIPtools uses the microphone only to record sound in a video you take to send in LAN Chat.</string>
 </dict>
 </plist>

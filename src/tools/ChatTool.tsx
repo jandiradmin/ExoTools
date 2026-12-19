@@ -1,16 +1,18 @@
 import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ANDROID, api, ChatEvent, ChatPerson, errText, MOBILE, shareBox } from "../lib/api";
+import { ANDROID, api, ChatEvent, ChatPerson, copy, errText, MOBILE, openFeedback, shareBox, STORE } from "../lib/api";
+import { BlockedPerson, clean, deviceId, loadBlocked, loadFilter, reportText, saveBlocked, saveFilter } from "../lib/chatguard";
 import { plural, t, currentLang } from "../lib/i18n";
 import { CopyButton, ErrorBox, Field } from "../lib/ui";
 
 type FileState = "preparing" | "offered" | "shared" | "receiving" | "saved" | "failed";
 type Item =
   | { key: number; type: "note"; text: string }
-  | { key: number; type: "text"; mine: boolean; name: string; ip: string; text: string; at: number }
+  | { key: number; type: "text"; mine: boolean; from: string; name: string; ip: string; text: string; at: number }
   | {
       key: number;
       type: "file";
       mine: boolean;
+      from: string;
       name: string;
       ip: string;
       at: number;
@@ -25,6 +27,7 @@ type Item =
     };
 type FileItem = Extract<Item, { type: "file" }>;
 
+const IOS = MOBILE && !ANDROID;
 const MAC = /Mac/.test(navigator.userAgent);
 const NAME_KEY = "exotools.chat.name";
 const MAX_FILE = 1024 ** 3;
@@ -66,9 +69,18 @@ export function ChatTool() {
   const [items, setItems] = useState<Item[]>([]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [banned, setBanned] = useState(loadBlocked);
+  const [filter, setFilter] = useState(loadFilter);
+  /** Whose menu is open, and for which message. */
+  const [menu, setMenu] = useState<null | { id: string; name: string; item?: Exclude<Item, { type: "note" }> }>(null);
+  const [notice, setNotice] = useState("");
+  // Apple wants the filter in its stores always on.
+  const hide = filter || STORE;
+  const show = (s: string) => (hide ? clean(s) : s);
   const nextKey = useRef(1);
   const known = useRef(new Map<string, string>());
   const session = useRef(0);
+  const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -96,6 +108,46 @@ export function ChatTool() {
   }, []);
 
   useEffect(() => () => void api.chatLeave().catch(() => {}), []);
+
+  // iOS takes the connections of a suspended app away.
+  useEffect(() => {
+    if (!IOS || !joined) return;
+    let left = 0;
+    const on = () => {
+      if (document.hidden) left = Date.now();
+      else if (left && Date.now() - left > 3000) api.chatWake().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, [joined]);
+
+  // iOS lays its keyboard over the page and pushes the page up: fit the chat into what is left instead.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!IOS || !joined || !vv) return;
+    const fit = () => {
+      const el = root.current;
+      if (!el) return;
+      // innerHeight shrinks together with the visible part here; the document does not.
+      const keyboard = document.documentElement.clientHeight - vv.height > 120 && el.contains(document.activeElement);
+      if (!keyboard) {
+        el.style.height = el.style.minHeight = "";
+        return;
+      }
+      // Set straight to the new height: clearing it first would make the list jump to its top.
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.minHeight = "0";
+      el.style.height = `${Math.max(180, vv.height - top - 12)}px`;
+      window.scrollTo(0, 0);
+    };
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    fit();
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+    };
+  }, [joined]);
 
   // Follow new messages unless the reader has scrolled up.
   useLayoutEffect(() => {
@@ -136,11 +188,11 @@ export function ChatTool() {
         break;
       }
       case "message":
-        add({ type: "text", mine: false, name: e.name, ip: e.ip, text: e.text, at: e.atMs });
+        add({ type: "text", mine: false, from: e.from, name: e.name, ip: e.ip, text: e.text, at: e.atMs });
         unread();
         break;
       case "file":
-        add({ type: "file", mine: false, name: e.name, ip: e.ip, at: e.atMs, file: e.file, fileName: e.fileName, size: e.size, done: 0, state: "offered", to: [] });
+        add({ type: "file", mine: false, from: e.from, name: e.name, ip: e.ip, at: e.atMs, file: e.file, fileName: e.fileName, size: e.size, done: 0, state: "offered", to: [] });
         unread();
         break;
       case "progress":
@@ -172,7 +224,7 @@ export function ChatTool() {
     const mine = ++session.current;
     try {
       // Events of a room we have already left are dropped.
-      await api.chatJoin(n, password, (ev) => mine === session.current && onEvent(ev));
+      await api.chatJoin(n, password, deviceId(), banned, (ev) => mine === session.current && onEvent(ev));
       localStorage.setItem(NAME_KEY, n);
       setJoined({ name: n, secret: !!password });
       setPassword("");
@@ -193,17 +245,61 @@ export function ChatTool() {
     setLocked(0);
     setItems([]);
     setError(null);
+    setMenu(null);
+    setNotice("");
   };
+
+  const ban = async (id: string) => {
+    setMenu(null);
+    try {
+      const p = await api.chatBlock(id);
+      known.current.delete(id); // no "left" note
+      const l = [...banned.filter((b) => !(b.device ? b.device === p.device : b.ip === p.ip)), p];
+      setBanned(l);
+      saveBlocked(l);
+      setItems((all) => all.filter((i) => i.type === "note" || i.from !== id));
+    } catch (err) {
+      setError(t(errText(err)));
+    }
+  };
+  const unban = (p: BlockedPerson) => {
+    const l = banned.filter((b) => b !== p);
+    setBanned(l);
+    saveBlocked(l);
+    api.chatSetBlocked(l).catch(() => {});
+  };
+  const report = async () => {
+    if (!menu) return;
+    const i = menu.item;
+    await copy(reportText(__APP_VERSION__, menu.name, i?.at ?? null, i ? (i.type === "text" ? i.text : i.fileName) : null));
+    if (i) setItems((all) => all.filter((x) => x.key !== i.key));
+    setMenu(null);
+    setNotice(t("The report is copied. Paste it on the page that opened: the developer reads every message. If nothing opened: exokey.top/feedback"));
+    openFeedback().catch(() => {});
+  };
+  const bans = banned.length ? (
+    <details className="chat-bans">
+      <summary>{t("Blocked people: {n}", { n: String(banned.length) })}</summary>
+      {banned.map((b, i) => (
+        <span key={i} className="pill">
+          {show(b.name)}{" "}
+          <button type="button" className="btn ghost small" onClick={() => unban(b)}>
+            {t("Unblock")}
+          </button>
+        </span>
+      ))}
+    </details>
+  ) : null;
 
   const send = async (e?: FormEvent) => {
     e?.preventDefault();
-    const text = draft.trimEnd();
+    const text = show(draft.trimEnd());
     if (!text.trim() || !people.length || !joined) return;
     setError(null);
     try {
       if ((await api.chatSend(text)) === 0) throw new Error(t("The message did not reach anyone."));
       atEnd.current = true;
-      add({ type: "text", mine: true, name: joined.name, ip: "", text, at: Date.now() });
+      add({ type: "text", mine: true, from: "", name: joined.name, ip: "", text, at: Date.now() });
       setDraft("");
       box.current?.focus();
     } catch (err) {
@@ -223,7 +319,7 @@ export function ChatTool() {
       try {
         id = await api.chatFileBegin(f.name, f.size);
         atEnd.current = true;
-        add({ type: "file", mine: true, name: joined.name, ip: "", at: Date.now(), file: id, fileName: f.name, size: f.size, done: 0, state: "preparing", to: [] });
+        add({ type: "file", mine: true, from: "", name: joined.name, ip: "", at: Date.now(), file: id, fileName: f.name, size: f.size, done: 0, state: "preparing", to: [] });
         for (let at = 0; at < f.size; at += PART) {
           await api.chatFileChunk(id, await base64(f.slice(at, at + PART)));
           patchFile(id, { done: Math.min(at + PART, f.size) });
@@ -265,31 +361,71 @@ export function ChatTool() {
             <li>{t("Open LAN Chat on the other computers and press Join. They find each other by themselves.")}</li>
             <li>{t("Everyone with the same password is in one room. Without a password, anyone on this network can join.")}</li>
             <li>{t("Traffic between the computers is encrypted. History is kept only until you leave.")}</li>
-            <li>{t("Windows may ask to allow ExoIPtools on private networks: allow it, or other Windows computers may not find this one.")}</li>
+            {IOS ? (
+              <li>{t("Other devices need ExoIPtools 0.13.0 or newer. The chat pauses while the iPhone is locked or another app is open.")}</li>
+            ) : (
+              <li>{t("Windows may ask to allow ExoIPtools on private networks: allow it, or other Windows computers may not find this one.")}</li>
+            )}
+            <li>
+              {t("By joining you agree to the rules: no insults, threats, sexual or illegal content. You can report or block anyone with the ⋯ button.")}{" "}
+              <button type="button" className="linklike" onClick={() => openFeedback().catch(() => {})}>
+                {t("Contact the developer")}
+              </button>
+            </li>
           </ul>
+          {STORE ? null : (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={filter}
+                onChange={(e) => {
+                  setFilter(e.target.checked);
+                  saveFilter(e.target.checked);
+                }}
+              />
+              {t("Hide offensive words")}
+            </label>
+          )}
+          {bans}
         </div>
       </div>
     );
 
   return (
-    <div className="tool chat">
+    <div className="tool chat" ref={root}>
       <div className="chat-head">
         <span className="chat-dot" />
         <b>{joined.name}</b>
         <span className="muted">{joined.secret ? t("room with a password") : t("open room")}</span>
         {people.map((p) => (
-          <span key={p.id} className="pill" title={p.ip}>
-            {p.name}
-          </span>
+          <button key={p.id} type="button" className="pill chat-person" title={p.ip} onClick={() => setMenu({ id: p.id, name: p.name })}>
+            {show(p.name)}
+          </button>
         ))}
         <span className="spacer" />
         <button type="button" className="btn small" onClick={leave}>
           {t("Leave")}
         </button>
       </div>
+      {bans}
+      {menu ? (
+        <div className="card chat-menu" role="dialog" aria-label={show(menu.name)}>
+          <b>{show(menu.name)}</b>
+          <button type="button" className="btn small" onClick={report}>
+            {t(menu.item ? "Report message" : "Report person")}
+          </button>
+          <button type="button" className="btn small" onClick={() => ban(menu.id)}>
+            {t("Block")}
+          </button>
+          <button type="button" className="btn ghost small" onClick={() => setMenu(null)}>
+            {t("Cancel")}
+          </button>
+        </div>
+      ) : null}
+      {notice ? <div className="statusline">{notice}</div> : null}
       {blocked ? (
         <div className="error">
-          {t("macOS does not let ExoIPtools use the local network. Turn it on in System Settings → Privacy & Security → Local Network, then join again.")}
+          {IOS ? t("ExoIPtools may not use the local network. Turn it on in Settings → Privacy & Security → Local Network, then join again.") : t("macOS does not let ExoIPtools use the local network. Turn it on in System Settings → Privacy & Security → Local Network, then join again.")}
         </div>
       ) : null}
       {locked ? (
@@ -320,16 +456,21 @@ export function ChatTool() {
               <div className="chat-by">
                 {i.mine ? null : (
                   <b style={{ color: `hsl(${hue(i.name)} 65% 42%)` }} title={i.ip}>
-                    {i.name}
+                    {show(i.name)}
                   </b>
                 )}
                 <span>{clock(i.at)}</span>
                 {i.type === "text" ? <CopyButton text={() => i.text} /> : null}
+                {i.mine ? null : (
+                  <button type="button" className="btn ghost small chat-more" aria-label={t("Report or block")} title={t("Report or block")} onClick={() => setMenu({ id: i.from, name: i.name, item: i })}>
+                    ⋯
+                  </button>
+                )}
               </div>
               {i.type === "text" ? (
-                <div className={"chat-text" + (/\n.* {3}/.test(i.text) ? " report" : "")}>{i.text}</div>
+                <div className={"chat-text" + (/\n.* {3}/.test(i.text) ? " report" : "")}>{i.mine ? i.text : show(i.text)}</div>
               ) : (
-                <FileCard f={i} onAccept={() => accept(i)} onCancel={() => api.chatFileCancel(i.file).catch(() => {})} />
+                <FileCard f={i} fileName={i.mine ? i.fileName : show(i.fileName)} onAccept={() => accept(i)} onCancel={() => api.chatFileCancel(i.file).catch(() => {})} />
               )}
             </div>
           ),
@@ -369,7 +510,8 @@ export function ChatTool() {
             }
           }}
         />
-        <button type="submit" className="btn primary" disabled={!draft.trim() || !people.length}>
+        {/* Keeps the focus in the message box, and with it a phone's keyboard open. */}
+        <button type="submit" className="btn primary" disabled={!draft.trim() || !people.length} onMouseDown={(e) => e.preventDefault()}>
           {t("Send")}
         </button>
       </form>
@@ -377,17 +519,17 @@ export function ChatTool() {
   );
 }
 
-function FileCard({ f, onAccept, onCancel }: { f: FileItem; onAccept: () => void; onCancel: () => void }) {
+function FileCard({ f, fileName, onAccept, onCancel }: { f: FileItem; fileName: string; onAccept: () => void; onCancel: () => void }) {
   const moving = f.state === "preparing" || f.state === "receiving";
   const pct = f.size ? Math.round((100 * f.done) / f.size) : 100;
   return (
     <div className="chat-file">
-      <div className="chat-file-name">{f.fileName}</div>
+      <div className="chat-file-name">{fileName}</div>
       <div className="muted chat-file-info">
         {sizeText(f.size)}
         {moving ? ` · ${pct}%` : null}
         {f.state === "shared" ? " · " + (f.to.length ? t("received by: {names}", { names: f.to.join(", ") }) : t("offered, waiting for someone to download it")) : null}
-        {f.state === "saved" ? " · " + t("saved to Downloads") : null}
+        {f.state === "saved" ? " · " + (IOS ? t("saved: Files → On My iPhone → ExoIPtools") : t("saved to Downloads")) : null}
       </div>
       {moving ? (
         <div className="upd-progress">
@@ -407,7 +549,7 @@ function FileCard({ f, onAccept, onCancel }: { f: FileItem; onAccept: () => void
               {t("Cancel")}
             </button>
           ) : null}
-          {f.state === "saved" && !ANDROID ? (
+          {f.state === "saved" && !MOBILE ? (
             <button type="button" className="btn small" onClick={() => api.chatReveal(f.path!).catch(() => {})}>
               {t("Show in folder")}
             </button>

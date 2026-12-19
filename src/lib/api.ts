@@ -1,3 +1,4 @@
+import type { BlockedPerson } from "./chatguard";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
 
@@ -320,8 +321,8 @@ export interface ChatPerson {
 }
 export type ChatEvent =
   | { kind: "people"; people: ChatPerson[]; locked: number }
-  | { kind: "message"; name: string; ip: string; text: string; atMs: number }
-  | { kind: "file"; file: string; name: string; ip: string; fileName: string; size: number; atMs: number }
+  | { kind: "message"; from: string; name: string; ip: string; text: string; atMs: number }
+  | { kind: "file"; file: string; from: string; name: string; ip: string; fileName: string; size: number; atMs: number }
   | { kind: "progress"; file: string; done: number }
   | { kind: "saved"; file: string; path: string }
   | { kind: "failed"; file: string; message: string }
@@ -329,12 +330,15 @@ export type ChatEvent =
   | { kind: "blocked" };
 
 export const api = {
-  chatJoin: (name: string, password: string, on: (e: ChatEvent) => void) => {
+  chatJoin: (name: string, password: string, device: string, blocked: BlockedPerson[], on: (e: ChatEvent) => void) => {
     askLocalNetwork();
     const onEvent = new Channel<ChatEvent>();
     onEvent.onmessage = on;
-    return invoke<void>("chat_join", { name, password, onEvent });
+    return invoke<void>("chat_join", { name, password, device, blocked, onEvent });
   },
+  chatWake: () => invoke<void>("chat_wake"),
+  chatBlock: (id: string) => invoke<BlockedPerson>("chat_block", { id }),
+  chatSetBlocked: (list: BlockedPerson[]) => invoke<void>("chat_set_blocked", { list }),
   chatLeave: () => invoke<void>("chat_leave"),
   chatSend: (text: string) => invoke<number>("chat_send", { text }),
   chatFileBegin: (name: string, size: number) => invoke<string>("chat_file_begin", { name, size }),
@@ -433,6 +437,12 @@ export function cleanHost(input: string): string {
     .replace(/^as(\d+)$/, "AS$1");
 }
 
+/** Where people reach the developer. */
+export async function openFeedback() {
+  const { openUrl } = await import("@tauri-apps/plugin-opener");
+  await openUrl("https://exokey.top/feedback/?product=exotools");
+}
+
 /** Switch to another tool and run it on `query` (handled by App). */
 /** Open a device's web page (router, printer, camera…) in the default browser. */
 export async function openInBrowser(addr: string) {
@@ -452,11 +462,11 @@ export const MOBILE =
   (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 export const ANDROID = /Android/.test(navigator.userAgent);
 /** iPhone/iPad trace over ICMP only (no raw sockets); Android has no traceroute engine yet. */
-export const HIDDEN_ON_MOBILE = ANDROID ? ["traceroute", "mtr", "geomtr", "netmon"] : ["netmon", "lanchat"];
+export const HIDDEN_ON_MOBILE = ANDROID ? ["traceroute", "mtr", "geomtr", "netmon"] : ["netmon"];
 /** A build for Apple's stores: iPhone/iPad, and Mac via VITE_APPSTORE. */
 export const STORE = (MOBILE && !ANDROID) || !!import.meta.env.VITE_APPSTORE;
-/** LAN Chat is not in the App Store builds (iPhone/iPad, and Mac via VITE_APPSTORE): Apple 1.2 asks chats for reporting, blocking and filtering. */
-export const HAS_CHAT = !STORE;
+/** Not in the Mac App Store build yet: its encryption is not the system's there, which France wants declared. */
+export const HAS_CHAT = !import.meta.env.VITE_APPSTORE;
 
 /** Text on its way from another tool to the chat's message box. */
 let shared = "";

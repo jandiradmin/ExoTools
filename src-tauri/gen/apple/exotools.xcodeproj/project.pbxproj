@@ -12,6 +12,7 @@
 		260221E278A49316D22558E2 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C242C2BAD41E18D5B2BDB9A4 /* MetalKit.framework */; };
 		2A10EF51B4EC48BD0F2B319D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 867FFF13517C43A849C61FB1 /* Assets.xcassets */; };
 		2F8ACAE9BE7A165E8D8A0243 /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 5A839D3CE01AF963F1912523 /* libresolv.tbd */; };
+		59FB666A3893EC33C2D5E71B /* Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14B73FF6B14EB9BD8B4C0471 /* Crypto.swift */; };
 		7E2AC2E92C0A1D5F4D2D3F86 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3D99E3AE33E01499C47A1EF8 /* UIKit.framework */; };
 		A78BD5A2D80D8B2051DD9829 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 4D1F24E189EF89B3021651BB /* libapp.a */; };
 		B2751DCC2777A2153FD644C6 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 059CF251F54FDB83E08A3B3E /* LaunchScreen.storyboard */; };
@@ -30,10 +31,12 @@
 		0BE4CE85770F072FB45138F2 /* icmptrace.rs */ = {isa = PBXFileReference; path = icmptrace.rs; sourceTree = "<group>"; };
 		0CFDC5AE391188DEE0573B9D /* mapfile.rs */ = {isa = PBXFileReference; path = mapfile.rs; sourceTree = "<group>"; };
 		12019EACE9987244996E15AE /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		14B73FF6B14EB9BD8B4C0471 /* Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Crypto.swift; sourceTree = "<group>"; };
 		17014BC83BA5DC32B03D2BA4 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		1AD695E68E9E15F15D3EB9B3 /* exotools_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = exotools_iOS.entitlements; sourceTree = "<group>"; };
 		1B77500B8B4A733A0B3FA34B /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
 		1CFE73FD5B33D2C561616C05 /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		2BE6809ACE234A1DC1989ECC /* applecrypto.rs */ = {isa = PBXFileReference; path = applecrypto.rs; sourceTree = "<group>"; };
 		3171237B53597F437629D3AF /* portscan.rs */ = {isa = PBXFileReference; path = portscan.rs; sourceTree = "<group>"; };
 		3D99E3AE33E01499C47A1EF8 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		431FF0181D80683DDCEACD18 /* ipconfig.rs */ = {isa = PBXFileReference; path = ipconfig.rs; sourceTree = "<group>"; };
@@ -147,6 +150,7 @@
 		CFA9D13D3118FCFD925A1D74 /* src */ = {
 			isa = PBXGroup;
 			children = (
+				2BE6809ACE234A1DC1989ECC /* applecrypto.rs */,
 				9A8BF5FD7ADEC24427CAD1A8 /* chat.rs */,
 				6DB55D1E7CAD2E38CD06D864 /* chatcmd.rs */,
 				9086C80259B5BBA1136A4F2D /* dns.rs */,
@@ -190,6 +194,7 @@
 		E994B0248E610F5D8BFD1374 /* exotools */ = {
 			isa = PBXGroup;
 			children = (
+				14B73FF6B14EB9BD8B4C0471 /* Crypto.swift */,
 				48310FE6F5DF5909A390FA36 /* main.mm */,
 				FFE21EBC7F3385C5A59AB09B /* bindings */,
 			);
@@ -204,18 +209,18 @@
 			path = bindings;
 			sourceTree = "<group>";
 		};
-		"TEMP_5018BA1D-DCD7-4E0B-9322-D1A9FA7B5D34" /* x86_64 */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = x86_64;
-			sourceTree = "<group>";
-		};
-		"TEMP_5052E747-7245-4088-8F43-33E6CC874E96" /* arm64 */ = {
+		"TEMP_28FAACFD-0062-4964-A081-3D9FC552C2FD" /* arm64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
 			path = arm64;
+			sourceTree = "<group>";
+		};
+		"TEMP_DA6E455A-151D-4C80-A656-6F00D2D35329" /* x86_64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = x86_64;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -317,6 +322,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				59FB666A3893EC33C2D5E71B /* Crypto.swift in Sources */,
 				EC978FD24F19E05E6C4F2CDD /* main.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -352,6 +358,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = top.exokey.exoiptools;
 				PRODUCT_NAME = "ExoIPtools";
 				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
 			};
@@ -448,6 +455,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = top.exokey.exoiptools;
 				PRODUCT_NAME = "ExoIPtools";
 				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
 			};

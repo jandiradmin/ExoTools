@@ -1,6 +1,6 @@
 //! LAN Chat commands for the UI; the chat itself is in `chat`.
 
-use crate::chat::{ChatEvent, Room};
+use crate::chat::{BlockedPerson, ChatEvent, Me, Room};
 use base64::Engine;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -26,7 +26,16 @@ impl Chat {
     }
 }
 
+/// Where files go. On iOS: the app's folder in the Files app.
 pub fn download_dirs(app: &AppHandle) -> Vec<PathBuf> {
+    #[cfg(target_os = "ios")]
+    return app.path().document_dir().into_iter().collect();
+    #[cfg(not(target_os = "ios"))]
+    desktop_or_android_dirs(app)
+}
+
+#[cfg(not(target_os = "ios"))]
+fn desktop_or_android_dirs(app: &AppHandle) -> Vec<PathBuf> {
     let mut dirs = vec![];
     // The folder people see in the phone's Files app; Android 11+ lets an app add files there.
     #[cfg(target_os = "android")]
@@ -36,7 +45,7 @@ pub fn download_dirs(app: &AppHandle) -> Vec<PathBuf> {
 }
 
 #[tauri::command]
-pub async fn chat_join(app: AppHandle, chat: State<'_, Chat>, name: String, password: String, on_event: Channel<ChatEvent>) -> Result<(), String> {
+pub async fn chat_join(app: AppHandle, chat: State<'_, Chat>, name: String, password: String, device: String, blocked: Vec<BlockedPerson>, on_event: Channel<ChatEvent>) -> Result<(), String> {
     chat.leave();
     let outbox = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("chat");
     // Left behind by a crash.
@@ -47,7 +56,7 @@ pub async fn chat_join(app: AppHandle, chat: State<'_, Chat>, name: String, pass
         }
     }
     let saved = chat.saved.clone();
-    let room = Room::join(&name, &password, download_dirs(&app), &outbox, move |e| {
+    let room = Room::join(Me { name, device, blocked }, &password, download_dirs(&app), &outbox, move |e| {
         if let ChatEvent::Saved { path, .. } = &e {
             saved.lock().unwrap().insert(path.clone());
         }
@@ -63,6 +72,25 @@ pub async fn chat_join(app: AppHandle, chat: State<'_, Chat>, name: String, pass
 #[tauri::command]
 pub fn chat_leave(chat: State<'_, Chat>) {
     chat.leave();
+}
+
+#[tauri::command]
+pub fn chat_wake(chat: State<'_, Chat>) {
+    if let Ok(r) = chat.room() {
+        r.wake();
+    }
+}
+
+#[tauri::command]
+pub async fn chat_block(chat: State<'_, Chat>, id: String) -> Result<BlockedPerson, String> {
+    chat.room()?.block(&id).await
+}
+
+#[tauri::command]
+pub fn chat_set_blocked(chat: State<'_, Chat>, list: Vec<BlockedPerson>) {
+    if let Ok(r) = chat.room() {
+        r.set_blocked(list);
+    }
 }
 
 #[tauri::command]

@@ -7,6 +7,11 @@
 //! Every connection is encrypted with Noise (NNpsk0). The key comes from the room password through
 //! Argon2, so a copy with another password cannot even finish the handshake. Without a password the
 //! key is the same everywhere: eavesdroppers see nothing, but anyone on the network may join.
+//! There are two suites. 0.10–0.12 know only the first one (BLAKE2s). iPhones know only the second one
+//! (SHA-256), because there the algorithms must be the system's. Other copies know both.
+//!
+//! Blocked people do not notice it: the connection stays, but nothing they send is shown and nothing is
+//! sent to them.
 //!
 //! Files are only offered. Nothing is sent or written until the receiver accepts.
 
@@ -14,7 +19,7 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -24,8 +29,19 @@ use tokio::net::{TcpListener, TcpStream, UdpSocket};
 use tokio::sync::{mpsc, watch, Semaphore};
 
 const PORT: u16 = 47_800;
-const MAGIC: &[u8; 8] = b"EXOCHAT1";
-const NOISE: &str = "Noise_NNpsk0_25519_ChaChaPoly_BLAKE2s";
+/// The encryption suites: what discovery datagrams start with, and the Noise protocol.
+struct Suite {
+    magic: &'static [u8; 8],
+    noise: &'static str,
+}
+#[cfg(not(target_os = "ios"))]
+static OLD: Suite = Suite { magic: b"EXOCHAT1", noise: "Noise_NNpsk0_25519_ChaChaPoly_BLAKE2s" };
+static NEW: Suite = Suite { magic: b"EXOCHAT2", noise: "Noise_NNpsk0_25519_ChaChaPoly_SHA256" };
+/// Best first.
+#[cfg(not(target_os = "ios"))]
+static SUITES: [&Suite; 2] = [&NEW, &OLD];
+#[cfg(target_os = "ios")]
+static SUITES: [&Suite; 1] = [&NEW];
 const PROLOGUE: &[u8] = b"ExoIPtools LAN chat 1";
 /// Largest plaintext piece in one Noise message (the limit is 65535 with a 16-byte tag).
 const PIECE: usize = 60_000;
@@ -62,13 +78,39 @@ pub struct Person {
     pub ip: String,
 }
 
+/// Someone we do not want to hear from. `device` outlives restarts; old versions do not have it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct BlockedPerson {
+    pub device: Option<String>,
+    pub ip: String,
+    pub name: String,
+}
+
+impl BlockedPerson {
+    fn is(&self, o: &BlockedPerson) -> bool {
+        match (&self.device, &o.device) {
+            (Some(a), Some(b)) => a == b,
+            _ => self.ip == o.ip,
+        }
+    }
+}
+
+/// Who we are in the room.
+pub struct Me {
+    pub name: String,
+    /// A random id of this copy, the same every time.
+    pub device: String,
+    pub blocked: Vec<BlockedPerson>,
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ChatEvent {
     /// Everyone in the room except us. `locked`: copies on this network that use another password.
     People { people: Vec<Person>, locked: usize },
-    Message { name: String, ip: String, text: String, at_ms: u64 },
-    File { file: String, name: String, ip: String, file_name: String, size: u64, at_ms: u64 },
+    /// `from`: the person's id in this room.
+    Message { from: String, name: String, ip: String, text: String, at_ms: u64 },
+    File { file: String, from: String, name: String, ip: String, file_name: String, size: u64, at_ms: u64 },
     Progress { file: String, done: u64 },
     Saved { file: String, path: String },
     /// Receiving stopped: the other side left, the disk is full…
@@ -82,7 +124,7 @@ pub enum ChatEvent {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "camelCase")]
 enum Msg {
-    Hello { id: String, name: String },
+    Hello { id: String, name: String, #[serde(default, skip_serializing_if = "Option::is_none")] device: Option<String> },
     Text { text: String },
     Offer { file: String, name: String, size: u64 },
     Accept { file: String },
@@ -146,14 +188,20 @@ struct InFile {
 pub struct Room {
     id: Id,
     name: String,
+    device: String,
     psk: [u8; 32],
-    port: u16,
+    port: AtomicU16,
     emit: Box<dyn Fn(ChatEvent) + Send + Sync>,
     /// Where accepted files go: the first folder that can be written to.
     downloads: Vec<PathBuf>,
     /// Copies of the files we offer, removed when we leave.
     outbox: PathBuf,
     stop: watch::Sender<bool>,
+    /// Changes when all sockets must be opened again.
+    wake: watch::Sender<u32>,
+    /// Everyone met in this room, also those who left.
+    seen: Mutex<HashMap<Id, BlockedPerson>>,
+    blocked: Mutex<Vec<BlockedPerson>>,
     next_link: AtomicU64,
     conns: Arc<Semaphore>,
     peers: Mutex<HashMap<Id, Peer>>,
@@ -299,45 +347,62 @@ impl From<io::Error> for ConnError {
     }
 }
 
+fn open_udp() -> Result<UdpSocket, String> {
+    use socket2::{Domain, Protocol, Socket, Type};
+    let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).map_err(|e| e.to_string())?;
+    // Two copies on one computer can both listen.
+    let _ = s.set_reuse_address(true);
+    #[cfg(unix)]
+    let _ = s.set_reuse_port(true);
+    s.set_broadcast(true).map_err(|e| e.to_string())?;
+    s.set_nonblocking(true).map_err(|e| e.to_string())?;
+    s.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, PORT)).into())
+        .map_err(|e| format!("UDP port {PORT} is not available: {e}"))?;
+    UdpSocket::from_std(s.into()).map_err(|e| e.to_string())
+}
+
 // ---------------------------------------------------------------- the room
 
 impl Room {
     /// Join: start listening and looking for others. Must run inside a tokio runtime.
     pub async fn join(
-        name: &str,
+        me: Me,
         password: &str,
         downloads: Vec<PathBuf>,
         outbox: &Path,
         emit: impl Fn(ChatEvent) + Send + Sync + 'static,
     ) -> Result<Arc<Room>, String> {
-        let room = Self::open(name, password, downloads, outbox, emit).await?;
-        let udp = {
-            use socket2::{Domain, Protocol, Socket, Type};
-            let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).map_err(|e| e.to_string())?;
-            // Two copies on one computer can both listen.
-            let _ = s.set_reuse_address(true);
-            #[cfg(unix)]
-            let _ = s.set_reuse_port(true);
-            s.set_broadcast(true).map_err(|e| e.to_string())?;
-            s.set_nonblocking(true).map_err(|e| e.to_string())?;
-            s.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, PORT)).into())
-                .map_err(|e| format!("UDP port {PORT} is not available: {e}"))?;
-            Arc::new(UdpSocket::from_std(s.into()).map_err(|e| e.to_string())?)
-        };
-        room.spawn(room.clone().announce(udp.clone()));
-        room.spawn(room.clone().hear(udp));
+        let room = Self::open(me, password, downloads, outbox, emit).await?;
+        let mut udp = Arc::new(open_udp()?);
+        let me = room.clone();
+        room.spawn(async move {
+            let mut wake = me.wake.subscribe();
+            loop {
+                tokio::select! {
+                    _ = me.clone().announce(udp.clone()) => {}
+                    _ = me.clone().hear(udp.clone()) => {}
+                    _ = wake.changed() => {}
+                }
+                udp = loop {
+                    match open_udp() {
+                        Ok(u) => break Arc::new(u),
+                        Err(_) => tokio::time::sleep(Duration::from_secs(1)).await,
+                    }
+                };
+            }
+        });
         Ok(room)
     }
 
     /// The room without discovery (tests connect by address).
     async fn open(
-        name: &str,
+        me: Me,
         password: &str,
         downloads: Vec<PathBuf>,
         outbox: &Path,
         emit: impl Fn(ChatEvent) + Send + Sync + 'static,
     ) -> Result<Arc<Room>, String> {
-        let name = clean_name(name);
+        let name = clean_name(&me.name);
         if name.is_empty() {
             return Err("Enter your name".into());
         }
@@ -349,12 +414,16 @@ impl Room {
         let room = Arc::new(Room {
             id,
             name,
+            device: me.device,
             psk,
-            port: listener.local_addr().map_err(|e| e.to_string())?.port(),
+            port: listener.local_addr().map_err(|e| e.to_string())?.port().into(),
             emit: Box::new(emit),
             downloads,
             outbox: outbox.join(hex(&id)),
             stop: watch::channel(false).0,
+            wake: watch::channel(0).0,
+            seen: Mutex::default(),
+            blocked: Mutex::new(me.blocked),
             next_link: AtomicU64::new(1),
             conns: Arc::new(Semaphore::new(MAX_CONNS)),
             peers: Mutex::default(),
@@ -395,18 +464,57 @@ impl Room {
         }
     }
 
+    /// iOS takes the sockets of a suspended app away: open them again and reconnect.
+    pub fn wake(&self) {
+        self.retry_at.lock().unwrap().clear();
+        self.wake.send_modify(|n| *n += 1);
+    }
+
+    // ---------------- blocked people
+
+    fn is_blocked(&self, id: &Id) -> bool {
+        let Some(p) = self.seen.lock().unwrap().get(id).cloned() else { return false };
+        self.blocked.lock().unwrap().iter().any(|b| b.is(&p))
+    }
+
+    /// Block someone met in this room. Returns the entry to keep for the next time.
+    pub async fn block(&self, id: &str) -> Result<BlockedPerson, String> {
+        let id = parse_id(id).ok_or("Unknown person")?;
+        let p = self.seen.lock().unwrap().get(&id).cloned().ok_or("Unknown person")?;
+        if !self.is_blocked(&id) {
+            self.blocked.lock().unwrap().push(p.clone());
+        }
+        let links: Vec<u64> = self.peers.lock().unwrap().get(&id).map(|x| x.links.iter().map(|l| l.n).collect()).unwrap_or_default();
+        for ((_, l), stop) in self.sending.lock().unwrap().iter() {
+            if links.contains(l) {
+                stop.store(true, Ordering::Relaxed);
+            }
+        }
+        let files: Vec<String> = self.offered.lock().unwrap().iter().filter(|(_, f)| f.peer == id).map(|(k, _)| k.clone()).collect();
+        for f in files {
+            self.file_cancel(&f).await;
+            self.offered.lock().unwrap().remove(&f);
+        }
+        self.emit_people();
+        Ok(p)
+    }
+
+    pub fn set_blocked(&self, list: Vec<BlockedPerson>) {
+        *self.blocked.lock().unwrap() = list;
+        self.emit_people();
+    }
+
     // ---------------- discovery
 
-    fn beacon(&self, kind: u8) -> Vec<u8> {
-        let mut b = MAGIC.to_vec();
+    fn beacon(&self, suite: &Suite, kind: u8) -> Vec<u8> {
+        let mut b = suite.magic.to_vec();
         b.push(kind);
         b.extend_from_slice(&self.id);
-        b.extend_from_slice(&self.port.to_be_bytes());
+        b.extend_from_slice(&self.port.load(Ordering::Relaxed).to_be_bytes());
         b
     }
 
     async fn announce(self: Arc<Self>, udp: Arc<UdpSocket>) {
-        let b = self.beacon(0);
         let mut told_blocked = false;
         for round in 0u32.. {
             let (mut ok, mut refused) = (0, 0);
@@ -415,17 +523,28 @@ impl Room {
                     continue;
                 }
                 let (net, m) = (u32::from(ip) & mask(prefix), mask(prefix));
-                match udp.send_to(&b, (Ipv4Addr::from(net | !m), PORT)).await {
+                let mut count = |r: io::Result<usize>| match r {
                     Ok(_) => ok += 1,
-                    // EHOSTUNREACH: how macOS says "no Local Network permission".
-                    Err(e) if cfg!(target_os = "macos") && e.raw_os_error() == Some(65) => refused += 1,
+                    // EHOSTUNREACH: how Apple's systems say "no Local Network permission".
+                    Err(e) if cfg!(target_vendor = "apple") && e.raw_os_error() == Some(65) => refused += 1,
                     Err(_) => {}
+                };
+                // iOS allows broadcasts only with a special permission from Apple.
+                if !cfg!(target_os = "ios") {
+                    for s in SUITES {
+                        count(udp.send_to(&self.beacon(s, 0), (Ipv4Addr::from(net | !m), PORT)).await);
+                    }
                 }
-                // Every address of a small network: at once, then every 30 s.
-                if round % 10 == 0 && prefix >= 22 {
+                // Every address of a small network: at once, then every 30 s (15 s on iOS).
+                if round % (if cfg!(target_os = "ios") { 5 } else { 10 }) == 0 && prefix >= 22 {
                     for a in net + 1..(net | !m) {
                         if a != u32::from(ip) {
-                            let _ = udp.send_to(&b, (Ipv4Addr::from(a), PORT)).await;
+                            for s in SUITES {
+                                let r = udp.send_to(&self.beacon(s, 0), (Ipv4Addr::from(a), PORT)).await;
+                                if cfg!(target_os = "ios") {
+                                    count(r);
+                                }
+                            }
                         }
                         if a % 16 == 0 {
                             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -433,7 +552,8 @@ impl Room {
                     }
                 }
             }
-            if refused > 0 && ok == 0 && !told_blocked {
+            // On iOS the first round runs while the system is still asking the user.
+            if refused > 0 && ok == 0 && !told_blocked && !(cfg!(target_os = "ios") && round == 0) {
                 told_blocked = true;
                 (self.emit)(ChatEvent::Blocked);
             }
@@ -455,23 +575,21 @@ impl Room {
                 tokio::time::sleep(Duration::from_millis(1)).await;
                 continue;
             };
-            if n != 27 || &b[..8] != MAGIC {
-                continue;
-            }
+            let Some(suite) = SUITES.into_iter().find(|s| n == 27 && b[..8] == s.magic[..]) else { continue };
             let id: Id = b[9..25].try_into().unwrap();
             let port = u16::from_be_bytes([b[25], b[26]]);
             if id == self.id || !on_link(from.ip()) {
                 continue;
             }
             if b[8] == 0 {
-                let _ = udp.send_to(&self.beacon(1), from).await;
+                let _ = udp.send_to(&self.beacon(suite, 1), from).await;
             }
-            self.meet(id, SocketAddr::new(from.ip(), port));
+            self.meet(id, SocketAddr::new(from.ip(), port), suite);
         }
     }
 
     /// Connect to a copy we heard of, unless we are connected (or tried just now).
-    fn meet(self: &Arc<Self>, id: Id, at: SocketAddr) {
+    fn meet(self: &Arc<Self>, id: Id, at: SocketAddr, suite: &'static Suite) {
         if self.peers.lock().unwrap().contains_key(&id) {
             return;
         }
@@ -490,7 +608,7 @@ impl Room {
             let mut wait = 5;
             if let Ok(Ok(s)) = stream {
                 let me2 = me.clone();
-                if let Err(ConnError::Password) = me.clone().talk(s, at.ip(), true, move || { me2.busy.lock().unwrap().remove(&id); }).await {
+                if let Err(ConnError::Password) = me.clone().talk(s, at.ip(), Some(suite), move || { me2.busy.lock().unwrap().remove(&id); }).await {
                     wait = 15;
                     let new = me.locked.lock().unwrap().insert(id, Instant::now()).is_none();
                     if new {
@@ -506,9 +624,20 @@ impl Room {
         });
     }
 
-    async fn accept(self: Arc<Self>, listener: TcpListener) {
+    async fn accept(self: Arc<Self>, mut listener: TcpListener) {
+        let mut wake = self.wake.subscribe();
         loop {
-            let Ok((s, from)) = listener.accept().await else {
+            let next = tokio::select! {
+                r = listener.accept() => r,
+                _ = wake.changed() => {
+                    if let Ok(l) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).await {
+                        self.port.store(l.local_addr().map_or(0, |a| a.port()), Ordering::Relaxed);
+                        listener = l;
+                    }
+                    continue;
+                }
+            };
+            let Ok((s, from)) = next else {
                 tokio::time::sleep(Duration::from_millis(200)).await;
                 continue;
             };
@@ -517,21 +646,27 @@ impl Room {
             }
             let me = self.clone();
             self.spawn(async move {
-                let _ = me.talk(s, from.ip(), false, || {}).await;
+                let _ = me.talk(s, from.ip(), None, || {}).await;
             });
         }
     }
 
     // ---------------- one connection
 
-    async fn handshake(&self, s: &mut TcpStream, initiator: bool) -> Result<snow::StatelessTransportState, ConnError> {
-        let build = || -> Result<snow::HandshakeState, snow::Error> {
-            let b = snow::Builder::new(NOISE.parse()?).prologue(PROLOGUE)?.psk(0, &self.psk)?;
-            if initiator { b.build_initiator() } else { b.build_responder() }
+    /// `start`: we open the conversation with this suite. Otherwise the other side chooses.
+    async fn handshake(&self, s: &mut TcpStream, start: Option<&Suite>) -> Result<snow::StatelessTransportState, ConnError> {
+        let build = |suite: &Suite| -> Result<snow::HandshakeState, snow::Error> {
+            #[cfg(target_os = "ios")]
+            let b = snow::Builder::with_resolver(suite.noise.parse()?, Box::new(crate::applecrypto::Apple));
+            #[cfg(not(target_os = "ios"))]
+            let b = snow::Builder::new(suite.noise.parse()?);
+            let b = b.prologue(PROLOGUE)?.psk(0, &self.psk)?;
+            if start.is_some() { b.build_initiator() } else { b.build_responder() }
         };
-        let mut hs = build().map_err(|_| ConnError::Other)?;
         let mut buf = vec![0u8; 1024];
-        if initiator {
+        let mut hs;
+        if let Some(suite) = start {
+            hs = build(suite).map_err(|_| ConnError::Other)?;
             let n = hs.write_message(&[], &mut buf).map_err(|_| ConnError::Other)?;
             write_frame(s, &buf[..n]).await?;
             // The other side hangs up when it cannot read our first message.
@@ -539,17 +674,22 @@ impl Room {
             hs.read_message(&m, &mut buf).map_err(|_| ConnError::Password)?;
         } else {
             let m = read_frame(s).await?;
-            hs.read_message(&m, &mut buf).map_err(|_| ConnError::Password)?;
+            hs = SUITES
+                .into_iter()
+                .filter_map(|s| build(s).ok())
+                .find_map(|mut h| h.read_message(&m, &mut buf).is_ok().then_some(h))
+                .ok_or(ConnError::Password)?;
             let n = hs.write_message(&[], &mut buf).map_err(|_| ConnError::Other)?;
             write_frame(s, &buf[..n]).await?;
         }
         hs.into_stateless_transport_mode().map_err(|_| ConnError::Other)
     }
 
-    async fn talk(self: Arc<Self>, mut s: TcpStream, ip: IpAddr, initiator: bool, connected: impl FnOnce() + Send) -> Result<(), ConnError> {
+    async fn talk(self: Arc<Self>, mut s: TcpStream, ip: IpAddr, start: Option<&Suite>, connected: impl FnOnce() + Send) -> Result<(), ConnError> {
         let _permit = self.conns.clone().try_acquire_owned().map_err(|_| ConnError::Other)?;
+        let mut wake = self.wake.subscribe();
         let _ = s.set_nodelay(true);
-        let noise = tokio::time::timeout(Duration::from_secs(6), self.handshake(&mut s, initiator))
+        let noise = tokio::time::timeout(Duration::from_secs(6), self.handshake(&mut s, start))
             .await
             .map_err(|_| ConnError::Other)??;
         let noise = Arc::new(noise);
@@ -557,7 +697,7 @@ impl Room {
 
         let (tx, mut rx) = mpsc::channel::<Packet>(16);
         let link = Link { n: self.next_link.fetch_add(1, Ordering::Relaxed), tx };
-        link.send(&Msg::Hello { id: hex(&self.id), name: self.name.clone() }).await;
+        link.send(&Msg::Hello { id: hex(&self.id), name: self.name.clone(), device: Some(self.device.clone()) }).await;
         let seal = noise.clone();
         let writer = async move {
             let mut nonce = 0u64;
@@ -615,10 +755,20 @@ impl Room {
                         }
                         let msg = serde_json::from_slice::<Msg>(&std::mem::take(&mut whole));
                         match (msg, who) {
-                            (Ok(Msg::Hello { id, name }), None) => {
+                            (Ok(Msg::Hello { id, name, device }), None) => {
                                 let Some(id) = parse_id(&id).filter(|i| *i != me.id) else { break };
                                 let name = clean_name(&name);
-                                me.add_peer(id, if name.is_empty() { ip.to_string() } else { name }, ip, l.clone());
+                                let name = if name.is_empty() { ip.to_string() } else { name };
+                                let device = device.filter(|d| parse_id(d).is_some());
+                                let seen = BlockedPerson { device, ip: ip.to_string(), name: name.clone() };
+                                {
+                                    let mut all = me.seen.lock().unwrap();
+                                    if all.len() >= 10_000 && !all.contains_key(&id) {
+                                        break;
+                                    }
+                                    all.entry(id).or_insert(seen);
+                                }
+                                me.add_peer(id, name, ip, l.clone());
                                 who = Some(id);
                                 if let Some(f) = connected.take() {
                                     f();
@@ -645,6 +795,7 @@ impl Room {
         let who = tokio::select! {
             who = reader => who,
             _ = &mut writer => None,
+            _ = wake.changed() => None,
         };
         self.drop_link(who, link.n).await;
         Ok(())
@@ -658,6 +809,9 @@ impl Room {
         self.locked.lock().unwrap().remove(&id);
         self.gone.lock().unwrap().remove(&id);
         self.emit_people();
+        if self.is_blocked(&id) {
+            return;
+        }
         let missed: Vec<Msg> = self
             .out
             .lock()
@@ -708,9 +862,13 @@ impl Room {
     }
 
     fn emit_people(&self) {
+        let hidden: HashSet<Id> = {
+            let all: Vec<Id> = self.peers.lock().unwrap().keys().copied().collect();
+            all.into_iter().filter(|id| self.is_blocked(id)).collect()
+        };
         let peers = self.peers.lock().unwrap();
         let mut people: Vec<Person> =
-            peers.iter().map(|(id, p)| Person { id: hex(id), name: p.name.clone(), ip: p.ip.to_string() }).collect();
+            peers.iter().filter(|(id, _)| !hidden.contains(*id)).map(|(id, p)| Person { id: hex(id), name: p.name.clone(), ip: p.ip.to_string() }).collect();
         let locked = self.locked.lock().unwrap().keys().filter(|id| !peers.contains_key(*id)).count();
         drop(peers);
         people.sort_by(|a, b| (a.name.to_lowercase(), &a.id).cmp(&(b.name.to_lowercase(), &b.id)));
@@ -723,8 +881,9 @@ impl Room {
 
     /// Send to everyone; returns how many it was handed to.
     async fn broadcast(&self, m: Msg) -> usize {
-        let links: Vec<Link> = self.peers.lock().unwrap().values().filter_map(|p| p.links.first().cloned()).collect();
-        futures_util::future::join_all(links.iter().map(|l| l.send(&m))).await.into_iter().filter(|ok| *ok).count()
+        let mut links: Vec<(Id, Link)> = self.peers.lock().unwrap().iter().filter_map(|(id, p)| Some((*id, p.links.first()?.clone()))).collect();
+        links.retain(|(id, _)| !self.is_blocked(id));
+        futures_util::future::join_all(links.iter().map(|(_, l)| l.send(&m))).await.into_iter().filter(|ok| *ok).count()
     }
 
     pub async fn say(&self, text: &str) -> Result<usize, String> {
@@ -930,11 +1089,15 @@ impl Room {
 
     async fn on_msg(self: Arc<Self>, from: Id, link: &Link, m: Msg) {
         let Some((name, ip)) = self.peers.lock().unwrap().get(&from).map(|p| (p.name.clone(), p.ip.to_string())) else { return };
+        if self.is_blocked(&from) {
+            return;
+        }
+        let id = hex(&from);
         match m {
             Msg::Hello { .. } => {}
             Msg::Text { text } => {
                 if text.len() <= MAX_TEXT {
-                    (self.emit)(ChatEvent::Message { name, ip, text, at_ms: now_ms() });
+                    (self.emit)(ChatEvent::Message { from: id, name, ip, text, at_ms: now_ms() });
                 }
             }
             Msg::Offer { file, name: file_name, size } => {
@@ -950,7 +1113,7 @@ impl Room {
                     }
                     o.insert(file.clone(), Offered { peer: from, name: file_name.clone(), size });
                 }
-                (self.emit)(ChatEvent::File { file, name, ip, file_name, size, at_ms: now_ms() });
+                (self.emit)(ChatEvent::File { file, from: id, name, ip, file_name, size, at_ms: now_ms() });
             }
             Msg::Accept { file } => {
                 let (me, link) = (self.clone(), link.clone());
@@ -999,13 +1162,16 @@ mod tests {
     async fn side(name: &str, password: &str) -> Side {
         let dir = std::env::temp_dir().join(format!("exochat-{}", hex(&random_id())));
         let (tx, ev) = mpsc::unbounded_channel();
-        let room = Room::open(name, password, vec![dir.join("in")], &dir.join("out"), move |e| { let _ = tx.send(e); }).await.unwrap();
+        let room = Room::open(Me { name: name.into(), device: hex(&random_id()), blocked: vec![] }, password, vec![dir.join("in")], &dir.join("out"), move |e| { let _ = tx.send(e); }).await.unwrap();
         Side { room, ev, dir }
     }
 
     impl Side {
         fn meet(&self, o: &Side) {
-            self.room.meet(o.room.id, (Ipv4Addr::LOCALHOST, o.room.port).into());
+            self.meet_with(o, &NEW);
+        }
+        fn meet_with(&self, o: &Side, suite: &'static Suite) {
+            self.room.meet(o.room.id, (Ipv4Addr::LOCALHOST, o.room.port.load(Ordering::Relaxed)).into(), suite);
         }
         async fn wait<T>(&mut self, f: impl Fn(&ChatEvent) -> Option<T>) -> T {
             tokio::time::timeout(Duration::from_secs(20), async {
@@ -1036,7 +1202,7 @@ mod tests {
         let (mut a, mut b, mut c) = tokio::join!(side("Anna", "pw"), side("Борис", "pw"), side("C", "pw"));
         a.meet(&b);
         b.meet(&a); // both at once: two connections, one person
-        c.meet(&a);
+        c.meet_with(&a, &OLD); // as 0.12 does
         c.meet(&b);
         a.people(2).await;
         b.people(2).await;
@@ -1147,11 +1313,97 @@ mod tests {
         assert!(c.room.offered.lock().unwrap().is_empty());
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn blocked_people_are_not_heard() {
+        let (mut a, mut b, mut c) = tokio::join!(side("A", ""), side("B", ""), side("C", ""));
+        b.meet(&a);
+        c.meet(&a);
+        c.meet(&b);
+        a.people(2).await;
+        b.people(2).await;
+        c.people(2).await;
+        let text = |e: &ChatEvent| match e { ChatEvent::Message { from, text, .. } => Some((from.clone(), text.clone())), ChatEvent::File { file_name, .. } => Some(("file".into(), file_name.clone())), _ => None };
+        b.room.say("bad").await.unwrap();
+        let (bid, _) = a.wait(text).await;
+        assert_eq!(bid, hex(&b.room.id));
+        let entry = a.room.block(&bid).await.unwrap();
+        assert_eq!((entry.name.as_str(), entry.device.as_deref()), ("B", Some(b.room.device.as_str())));
+        assert_eq!(a.people(1).await[0].name, "C");
+        // B talks and offers a file, then C talks: A hears only C. A talks: only C hears it.
+        b.room.say("again").await.unwrap();
+        let f = b.room.file_begin("x.txt", 0).unwrap();
+        b.room.file_offer(&f).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        c.room.say("hello").await.unwrap();
+        assert_eq!(a.wait(text).await.1, "hello");
+        assert_eq!(a.room.say("for C").await.unwrap(), 1);
+        // The same device is still blocked after a restart of both, and by address when it has no id.
+        assert!(entry.is(&BlockedPerson { device: entry.device.clone(), ip: "10.0.0.9".into(), name: "new name".into() }));
+        assert!(!entry.is(&BlockedPerson { device: Some("0".repeat(32)), ..entry.clone() }));
+        assert!(entry.is(&BlockedPerson { device: None, ..entry.clone() }));
+        a.room.set_blocked(vec![]);
+        a.people(2).await;
+        b.room.say("sorry").await.unwrap();
+        assert_eq!(a.wait(text).await.1, "sorry");
+        assert!(a.room.block("nobody").await.is_err());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn wakes_up_with_new_sockets() {
+        let (mut a, mut b) = tokio::join!(side("A", ""), side("B", ""));
+        b.meet(&a);
+        a.people(1).await;
+        b.people(1).await;
+        let port = a.room.port.load(Ordering::Relaxed);
+        a.room.wake();
+        a.people(0).await;
+        b.people(0).await;
+        tokio::time::timeout(Duration::from_secs(5), async { while a.room.port.load(Ordering::Relaxed) == port { tokio::time::sleep(Duration::from_millis(10)).await } }).await.unwrap();
+        b.room.retry_at.lock().unwrap().clear();
+        b.room.busy.lock().unwrap().clear();
+        b.meet(&a);
+        b.people(1).await;
+        assert_eq!(b.room.say("back").await.unwrap(), 1);
+        a.wait(|e| matches!(e, ChatEvent::Message { .. }).then_some(())).await;
+    }
+
+    /// Someone to talk to when testing a phone: `cargo test --lib chat_partner -- --ignored --nocapture`
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn chat_partner() {
+        let dir = std::env::temp_dir().join("exochat-partner");
+        let (tx, mut ev) = mpsc::unbounded_channel();
+        let me = Me { name: "Partner".into(), device: "ab".repeat(16), blocked: vec![] };
+        let room = Room::join(me, "", vec![dir.join("in")], &dir.join("out"), move |e| { let _ = tx.send(e); }).await.unwrap();
+        let end = Instant::now() + Duration::from_secs(1500);
+        while let Ok(Some(e)) = tokio::time::timeout_at(end.into(), ev.recv()).await {
+            println!("{e:?}");
+            match e {
+                ChatEvent::Message { text, .. } if text == "file" => {
+                    let f = room.file_begin("hello.txt", 3_000_000).unwrap();
+                    room.file_chunk(&f, &vec![b'x'; 3_000_000]).unwrap();
+                    room.file_offer(&f).await.unwrap();
+                }
+                ChatEvent::Message { text, .. } => {
+                    room.say(&format!("You wrote: {text}")).await.unwrap();
+                }
+                ChatEvent::File { file, .. } => room.file_accept(&file).await.unwrap(),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn hello_of_old_versions_is_understood() {
+        let m = serde_json::from_str::<Msg>(r#"{"t":"hello","id":"x","name":"Old"}"#).unwrap();
+        assert!(matches!(m, Msg::Hello { device: None, .. }));
+    }
+
     #[tokio::test]
     async fn strangers_bytes_are_ignored() {
         let mut a = side("A", "").await;
         for junk in [&b"GET / HTTP/1.1\r\n\r\n"[..], &[0xff; 3000], &[0, 0], &[]] {
-            let mut s = TcpStream::connect((Ipv4Addr::LOCALHOST, a.room.port)).await.unwrap();
+            let mut s = TcpStream::connect((Ipv4Addr::LOCALHOST, a.room.port.load(Ordering::Relaxed))).await.unwrap();
             let _ = s.write_all(junk).await;
         }
         let b = side("B", "").await;

@@ -1,5 +1,7 @@
 mod chat;
 mod chatcmd;
+#[cfg(target_os = "ios")]
+mod applecrypto;
 mod dns;
 mod geo;
 mod ipconfig;
@@ -216,6 +218,9 @@ pub fn run() {
             netmon::geo_batch,
             chatcmd::chat_join,
             chatcmd::chat_leave,
+            chatcmd::chat_wake,
+            chatcmd::chat_block,
+            chatcmd::chat_set_blocked,
             chatcmd::chat_send,
             chatcmd::chat_file_begin,
             chatcmd::chat_file_chunk,

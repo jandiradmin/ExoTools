@@ -1,6 +1,6 @@
 [package]
 name = "exotools"
-version = "0.12.0"
+version = "0.13.0"
 description = "Exo Network Tools"
 authors = ["Yan Hordashevskyy"]
 edition = "2024"
@@ -36,7 +36,6 @@ gethostname = "1.1.0"
 flate2 = "1"
 socket2 = "0.6"
 # LAN Chat: encryption (Noise), key from the room password, random ids, file pieces from the UI.
-snow = "0.10"
 argon2 = "0.5"
 getrandom = "0.3"
 base64 = "0.22"
@@ -52,8 +51,13 @@ tauri-plugin-process = "2"
 [target.'cfg(target_os = "android")'.dependencies]
 webpki-root-certs = "1"
 
-# iOS: keep the screen on while a scan is running.
+# The chat's encryption. On iOS the algorithms are the system's (applecrypto.rs), so none are built in.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+snow = "0.10"
+
+# iOS: objc2 keeps the screen on while a scan is running.
 [target.'cfg(target_os = "ios")'.dependencies]
+snow = { version = "0.10", default-features = false, features = ["std"] }
 objc2 = "0.6"
 
 [target.'cfg(unix)'.dependencies]
