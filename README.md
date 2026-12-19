@@ -10,6 +10,10 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**0.11.0**
+- LAN scan shows the operating system of every device with its logo: Windows, macOS, iOS, Android, Linux, RouterOS, NAS and TV systems. "Probably" marks a guess; point at it to see what it is based on. When a device gives too few signs, it says "unknown OS".
+- LAN scan: the model of a device lines up with its name.
+
 **0.10.0**
 - **LAN Chat** (macOS, Windows, Android): messages and files between copies of ExoIPtools on the same network. No server and no internet needed; traffic is encrypted, a room password is optional.
 - "Send to chat" next to the copy buttons of reports: puts the report into the chat's message box.
@@ -68,7 +72,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | DNS (dig) | Any record type, system/Cloudflare/Google/Quad9/custom resolver, UDP/TCP, PTR | `hickory-resolver` |
 | Whois | Domains, IPs, ASNs; follows referrals IANA → registry → registrar / RIR | raw TCP/43 |
 | Port scan | nmap-style TCP connect scan: top-100 / common / 1–1024 / all / custom, open/closed/filtered, service names, banners | tokio |
-| LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked **NEW**, and each device shows how long ago it appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
+| LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), operating system, ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked **NEW**, and each device shows how long ago it appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
 | Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com, provider name from Team Cymru DNS |
 | LAN Chat | Messages and files (up to 1 GB) between copies of ExoIPtools on one network, with an optional room password. macOS, Windows, Android | UDP discovery (port 47800), direct TCP links encrypted with Noise (`snow`), Argon2 |
@@ -85,6 +89,8 @@ in-app updates on macOS and Windows. Net monitor is not available on phones; LAN
 The network is swept again about every 5 seconds on computers and every 15 seconds on phones. A phone that was asleep during
 the first sweeps can also be marked NEW; a listed device that reconnects with the same address is not. Phones suspend
 apps in the background, so keep the app open on the screen.
+
+The operating system is told from what a device shows by itself: Bonjour, UPnP and NetBIOS records, the greeting of its SSH and web server, a few typical open ports (22, 80, 135, 445, 3389, 8291, 62078), the ping TTL and the vendor. Nothing is logged in to. A computer whose firewall answers nothing stays "unknown OS". Turn **Names** off to skip these questions.
 
 On macOS, LAN scan needs the Local Network permission (System Settings → Privacy & Security → Local Network); macOS asks on the first scan.
 

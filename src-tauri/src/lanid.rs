@@ -26,13 +26,17 @@ pub struct Ident {
     pub services: Vec<String>,
     /// MAC reported by the device itself (NetBIOS, AirPlay deviceid).
     pub mac: Option<[u8; 6]>,
+    /// What hints at its operating system.
+    pub signs: crate::osguess::Signs,
 }
 
 /// Ask `ip` everything at once; each probe gives up after about a second.
 pub async fn identify(ip: Ipv4Addr) -> Ident {
-    let (m, n, u) = tokio::join!(mdns(ip), netbios(ip), ssdp(ip));
+    let (m, n, u, p) = tokio::join!(mdns(ip), netbios(ip), ssdp(ip), crate::osguess::probe(ip));
     let mut id = m.unwrap_or_default();
+    id.signs = crate::osguess::Signs { darwin: id.signs.darwin, os_version: id.signs.os_version.take(), ..p };
     if let Some((name, mac)) = n {
+        id.signs.netbios_mac = Some(mac.is_some());
         if id.hostname.is_none() {
             id.hostname = name;
         }
@@ -41,7 +45,8 @@ pub async fn identify(ip: Ipv4Addr) -> Ident {
         }
         id.services.push("SMB".into());
     }
-    if let Some((friendly, model)) = u {
+    if let Some((friendly, model, server)) = u {
+        id.signs.upnp_server = server;
         if id.friendly.is_none() {
             id.friendly = friendly;
         }
@@ -226,6 +231,7 @@ async fn mdns(ip: Ipv4Addr) -> Option<Ident> {
         }
         let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).filter(|v| !v.is_empty());
         if owner.contains("._device-info._tcp") {
+            id.signs.darwin = id.signs.darwin.or(get("osxvers").and_then(|v| v.parse().ok()));
             if let Some(m) = get("model") {
                 id.model.get_or_insert(apple_model(&m));
             }
@@ -239,6 +245,10 @@ async fn mdns(ip: Ipv4Addr) -> Option<Ident> {
         } else if owner.contains("._airplay._tcp") || owner.contains("._raop._tcp") {
             if owner.contains("._airplay._tcp") {
                 id.friendly.get_or_insert(first_label(r));
+                // Only plain version numbers ("18.2"), whatever else the device writes there.
+                if let Some(v) = get("osvers").filter(|v| v.len() < 12 && v.chars().all(|c| c.is_ascii_digit() || c == '.')) {
+                    id.signs.os_version.get_or_insert(v);
+                }
             }
             if let Some(m) = get("model").or_else(|| get("am")) {
                 id.model.get_or_insert(apple_model(&m));
@@ -318,8 +328,8 @@ pub fn parse_nbstat(r: &[u8]) -> Option<(Option<String>, Option<[u8; 6]>)> {
 
 // ---------------------------------------------------------------- UPnP
 
-/// Unicast SSDP search, then the device description: (friendly name, "manufacturer · model").
-async fn ssdp(ip: Ipv4Addr) -> Option<(Option<String>, Option<String>)> {
+/// Unicast SSDP search, then the device description: (friendly name, "manufacturer · model", server line).
+async fn ssdp(ip: Ipv4Addr) -> Option<(Option<String>, Option<String>, Option<String>)> {
     let q = b"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: upnp:rootdevice\r\n\r\n".to_vec();
     let replies = ask(SocketAddr::from((ip, 1900)), &[q], Duration::from_millis(1200)).await;
     let text = String::from_utf8_lossy(replies.first()?).into_owned();
@@ -353,9 +363,9 @@ async fn ssdp(ip: Ipv4Addr) -> Option<(Option<String>, Option<String>)> {
     let model = match (tag("manufacturer"), tag("modelName")) {
         (Some(a), Some(b)) if b.to_lowercase().contains(&a.to_lowercase()) => Some(b),
         (Some(a), Some(b)) => Some(format!("{a} · {b}")),
-        (a, b) => a.or(b).or(server),
+        (a, b) => a.or(b).or(server.clone()),
     };
-    Some((friendly, model))
+    Some((friendly, model, server))
 }
 
 #[cfg(test)]

@@ -1403,6 +1403,48 @@ tr:hover .copy-ico,
   color: var(--accent);
 }
 
+.os {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.oslogo {
+  flex: none;
+}
+.os-maybe {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (max-width: 700px) {
+  .table.hops .os-col {
+    flex-basis: 100%;
+  }
+  .os-maybe {
+    display: inline;
+    margin-left: 6px;
+  }
+}
+
+.table .small-text {
+  margin-left: 0;
+}
+.table.lan th {
+  white-space: normal;
+}
+@media (min-width: 701px) {
+  .table.lan :is(th, td):not(:first-child, :last-child) {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+/* Two rows of buttons leave room for the OS column. */
+.acts-col .row-acts {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  width: 152px;
+}
+
 /* LAN scan: per-device quick actions */
 .row-acts {
   display: inline-flex;

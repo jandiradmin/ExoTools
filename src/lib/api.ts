@@ -193,6 +193,8 @@ export interface LanHost {
   firstSeenMs: number;
   /** Joined the network while the scan was watching. */
   isNew: boolean;
+  /** Operating system; empty = unknown. `sure`: the device named it itself. `why`: the sign it was told by. */
+  os?: { logo: string; name: string; sure: boolean; why: string } | null;
 }
 export type LanEvent =
   | { kind: "start"; network: string; interface: string; total: number; method: string; icmp: boolean }
@@ -448,8 +450,10 @@ export const MOBILE =
 export const ANDROID = /Android/.test(navigator.userAgent);
 /** iPhone/iPad trace over ICMP only (no raw sockets); Android has no traceroute engine yet. */
 export const HIDDEN_ON_MOBILE = ANDROID ? ["traceroute", "mtr", "geomtr", "netmon"] : ["netmon", "lanchat"];
+/** A build for Apple's stores: iPhone/iPad, and Mac via VITE_APPSTORE. */
+export const STORE = (MOBILE && !ANDROID) || !!import.meta.env.VITE_APPSTORE;
 /** LAN Chat is not in the App Store builds (iPhone/iPad, and Mac via VITE_APPSTORE): Apple 1.2 asks chats for reporting, blocking and filtering. */
-export const HAS_CHAT = !(MOBILE && !ANDROID) && !import.meta.env.VITE_APPSTORE;
+export const HAS_CHAT = !STORE;
 
 /** Text on its way from another tool to the chat's message box. */
 let shared = "";

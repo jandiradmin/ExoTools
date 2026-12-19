@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 #[cfg(not(windows))]
-use surge_ping::{Client, Config, PingIdentifier, PingSequence, ICMP};
+use surge_ping::{Client, Config, IcmpPacket, PingIdentifier, PingSequence, ICMP};
 use tauri::ipc::Channel;
 
 #[derive(Deserialize)]
@@ -64,6 +64,30 @@ pub struct Host {
     pub first_seen_ms: u64,
     /// Joined while the scan was watching, i.e. it was not there in the opening sweeps.
     pub is_new: bool,
+    /// Operating system, None = unknown.
+    pub os: Option<crate::osguess::Os>,
+    #[serde(skip)]
+    pub signs: crate::osguess::Signs,
+}
+
+impl Host {
+    fn guess_os(&mut self) {
+        self.os = if self.is_self {
+            Some(crate::osguess::this_device())
+        } else {
+            let t = |v: &Option<String>| v.clone().unwrap_or_default();
+            crate::osguess::guess(
+                &self.signs,
+                &crate::osguess::Known {
+                    vendor: &t(&self.vendor),
+                    hostname: &t(&self.hostname),
+                    friendly: &t(&self.friendly),
+                    model: &t(&self.model),
+                    services: &self.services,
+                },
+            )
+        };
+    }
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -452,6 +476,7 @@ impl State {
                 };
                 new = true;
             }
+            h.guess_os();
             (new, (new || *h != before).then(|| h.clone()))
         };
         if let Some(h) = ev {
@@ -575,6 +600,8 @@ pub async fn scan(
                     if h.model.is_none() {
                         h.model = id.model;
                     }
+                    // The TTL comes from the ping, the rest from the questions above.
+                    h.signs = crate::osguess::Signs { ttl: h.signs.ttl, ..id.signs };
                     for s in id.services {
                         if !h.services.contains(&s) {
                             h.services.push(s);
@@ -672,14 +699,20 @@ pub async fn scan(
                     let ping = async {
                         let e = crate::winicmp::ping(IpAddr::V4(ip), vec![0u8; 16], timeout).await.ok()??;
                         // A router's "unreachable" is not a device.
-                        (e.ok().is_ok() && e.from == IpAddr::V4(ip)).then_some(e.rtt_ms)
+                        (e.ok().is_ok() && e.from == IpAddr::V4(ip)).then_some((e.rtt_ms, e.ttl))
                     };
                     #[cfg(not(windows))]
                     let ping = async {
                         let c = icmp?;
                         let mut p = c.pinger(IpAddr::V4(ip), ident).await;
                         p.timeout(timeout);
-                        p.ping(PingSequence(i as u16), &[0u8; 16]).await.ok().map(|(_, rtt)| rtt.as_secs_f64() * 1000.0)
+                        p.ping(PingSequence(i as u16), &[0u8; 16]).await.ok().map(|(reply, rtt)| {
+                            let ttl = match reply {
+                                IcmpPacket::V4(r) => r.get_ttl(),
+                                IcmpPacket::V6(_) => None,
+                            };
+                            (rtt.as_secs_f64() * 1000.0, ttl)
+                        })
                     };
                     #[cfg(windows)]
                     let (mac, rtt) = tokio::join!(arp_request(ip), ping);
@@ -687,13 +720,13 @@ pub async fn scan(
                     let (mac, rtt): (Option<[u8; 6]>, _) = (None, ping.await);
                     // No ARP table on iOS: a device that ignores ping still answers (or refuses) TCP.
                     let tcp = if cfg!(any(target_os = "ios", target_os = "android")) && rtt.is_none() { tcp_alive(ip, timeout).await } else { None };
-                    (ip, mac, rtt.or(tcp))
+                    (ip, mac, rtt.map(|r| r.0).or(tcp), rtt.and_then(|r| r.1))
                 }
             })
             .buffer_unordered(if cfg!(windows) { 128 } else { 256 });
         let mut probes = std::pin::pin!(probes);
         let mut last = Instant::now();
-        while let Some((ip, mac, rtt)) = probes.next().await {
+        while let Some((ip, mac, rtt, ttl)) = probes.next().await {
             if pass == 0 {
                 done += 1;
             }
@@ -705,6 +738,7 @@ pub async fn scan(
                     if rtt.is_some() && !h.is_self {
                         h.rtt_ms = rtt;
                     }
+                    h.signs.ttl = ttl.or(h.signs.ttl);
                     mark(h, ip);
                 }) {
                     lookup_name(ip);

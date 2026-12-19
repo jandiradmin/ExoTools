@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api, errText, keepAwake, MOBILE, Job, LanEvent, LanHost, openTool, openInBrowser } from "../lib/api";
 import { t } from "../lib/i18n";
+import { OsLogo } from "../lib/oslogo";
 import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
 
 const ipNum = (ip: string) => ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
@@ -28,6 +29,7 @@ function merge(a: LanHost | undefined, b: LanHost): LanHost {
     rttMs: b.rttMs ?? a.rttMs,
     isSelf: a.isSelf || b.isSelf,
     isGateway: a.isGateway || b.isGateway,
+    os: b.os ?? a.os,
   };
 }
 
@@ -110,7 +112,7 @@ export function LanScanTool() {
   const ago = (h: LanHost) => clock(now - h.firstSeenMs);
   const q = filter.trim().toLowerCase();
   const list = q
-    ? all.filter((h) => [h.ip, h.mac, h.vendor, h.hostname, h.friendly, h.model, ...(h.services ?? [])].some((v) => v?.toLowerCase().includes(q)))
+    ? all.filter((h) => [h.ip, h.mac, h.vendor, h.hostname, h.friendly, h.model, h.os?.name, ...(h.services ?? [])].some((v) => v?.toLowerCase().includes(q)))
     : all;
   const pct = total ? Math.round((100 * done) / total) : 0;
   const vendorText = (h: LanHost, ui = false) => h.vendor ?? (h.randomMac ? (ui ? t("private (random) MAC") : "private (random) MAC") : "");
@@ -119,10 +121,10 @@ export function LanScanTool() {
     [
       `LAN scan of ${info?.network ?? network} (${info?.iface ?? ""}): ${all.length} devices`,
       "",
-      "IP               SEEN           MAC                VENDOR                          NAME",
+      "IP               SEEN           MAC                OS                   VENDOR                          NAME",
       ...all.map(
         (h) =>
-          `${h.ip.padEnd(16)} ${`${ago(h)} ago${h.isNew ? " NEW" : ""}`.padEnd(14)} ${(h.mac ?? "—").padEnd(18)} ${vendorText(h).slice(0, 30).padEnd(31)} ${[h.hostname, h.friendly, h.model].filter(Boolean).join(" · ")}${
+          `${h.ip.padEnd(16)} ${`${ago(h)} ago${h.isNew ? " NEW" : ""}`.padEnd(14)} ${(h.mac ?? "—").padEnd(18)} ${(h.os ? h.os.name + (h.os.sure ? "" : "?") : "unknown").slice(0, 20).padEnd(20)} ${vendorText(h).slice(0, 30).padEnd(31)} ${[h.hostname, h.friendly, h.model].filter(Boolean).join(" · ")}${
             h.isSelf ? " (this computer)" : h.isGateway ? " (router)" : ""
           }`,
       ),
@@ -144,7 +146,7 @@ export function LanScanTool() {
           <NumInput value={timeout} onChange={setTimeoutMs} min={200} max={5000} step={100} />
         </Field>
         <div className="checks">
-          <label title={t("Look up device names (DNS, mDNS/Bonjour, NetBIOS)")}>
+          <label title={t("Look up device names and systems (DNS, mDNS/Bonjour, NetBIOS, UPnP, greetings of a few typical ports)")}>
             <input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> {t("Names")}
           </label>
           <label title={t("Keep scanning until Stop and mark devices that join the network as NEW")}>
@@ -201,12 +203,13 @@ export function LanScanTool() {
       </div>
 
       <div className="card table-wrap">
-        <table className="table hops">
+        <table className="table hops lan">
           <thead>
             <tr>
               <th>{t("IP address")}</th>
               <th>{t("Appeared")}</th>
               <th>{t("Name")}</th>
+              <th>{t("OS")}</th>
               <th>{t("MAC address · vendor")}</th>
               <th className="r">{t("Ping")}</th>
               <th className="r acts-col">{t("Actions")}</th>
@@ -244,6 +247,9 @@ export function LanScanTool() {
                     </div>
                   ) : null}
                 </td>
+                <td className="os-col">
+                  <OsCell h={h} />
+                </td>
                 <td>
                   <div className="mono nowrap">{h.mac ? <Copyable value={h.mac} /> : <span className="muted">—</span>}</div>
                   {h.mac ? (
@@ -262,7 +268,7 @@ export function LanScanTool() {
             ))}
             {list.length === 0 ? (
               <tr>
-                <td colSpan={6} className="empty">
+                <td colSpan={7} className="empty">
                   {running
                     ? t("Scanning… devices appear here as they answer.")
                     : q && all.length
@@ -276,6 +282,20 @@ export function LanScanTool() {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Logo and name of the system; a guess says so, and the tooltip tells what it is based on. */
+function OsCell({ h }: { h: LanHost }) {
+  const os = h.os;
+  return (
+    <div className={os ? "os" : "os muted"} title={os ? `${os.sure ? t("The device says so") : t("A guess")}: ${os.why}` : t("The device gives too few signs to tell its system")}>
+      <OsLogo logo={os?.logo} />
+      <span>
+        {os ? os.name : t("unknown OS")}
+        {os && !os.sure ? <span className="os-maybe">{t("probably")}</span> : null}
+      </span>
     </div>
   );
 }

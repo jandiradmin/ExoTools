@@ -7,6 +7,7 @@ mod lanid;
 mod lanscan;
 mod myip;
 mod netmon;
+mod osguess;
 mod ledping;
 mod mikrotik;
 mod snmp;
