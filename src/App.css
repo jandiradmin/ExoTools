@@ -206,13 +206,13 @@ h2 {
 input,
 select {
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--text);
   background: var(--input);
   border: 1px solid var(--border);
   border-radius: 7px;
-  padding: 7px 9px;
-  height: 34px;
+  padding: 7px 10px;
+  height: 38px;
   text-transform: none;
   letter-spacing: normal;
   font-weight: 400;
@@ -227,12 +227,17 @@ input::placeholder {
   opacity: 0.7;
 }
 input.num {
-  width: 92px;
+  width: 100px;
+}
+/* Monospace fields keep the size of the others (.mono alone would shrink them). */
+input.mono,
+textarea.mono {
+  font-size: 16px;
 }
 .checks {
   display: flex;
   gap: 12px;
-  height: 34px;
+  height: 38px;
   align-items: center;
 }
 .checks label {
@@ -249,7 +254,7 @@ input.num {
 .btn {
   font: inherit;
   font-weight: 600;
-  height: 34px;
+  height: 38px;
   padding: 0 16px;
   border-radius: 7px;
   border: 1px solid var(--border);
@@ -1982,9 +1987,10 @@ tr:hover .copy-ico,
   background: var(--input);
   border: 1px solid var(--border);
   border-radius: 7px;
-  padding: 7px 9px;
-  min-height: 34px;
-  line-height: 18px;
+  padding: 8px 10px;
+  min-height: 38px;
+  font-size: 16px;
+  line-height: 20px;
 }
 .chat-send textarea:focus {
   outline: 2px solid var(--accent-soft);
@@ -2154,6 +2160,7 @@ tr:hover .copy-ico,
 }
 .map-details textarea {
   font: inherit;
+  font-size: 16px;
   resize: vertical;
   color: var(--text);
   background: var(--input);
@@ -2235,7 +2242,7 @@ tr:hover .copy-ico,
 }
 .subnet-area {
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   resize: vertical;
   color: var(--text);
   background: var(--input);
