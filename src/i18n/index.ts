@@ -1,12 +1,13 @@
 import * as app from "./app";
 import * as chat from "./chat";
 import * as netmap from "./netmap";
+import * as subnet from "./subnet";
 import * as tools1 from "./tools1";
 import * as tools2 from "./tools2";
 import * as tools3 from "./tools3";
 import * as tools4 from "./tools4";
 
-const parts = [app, chat, netmap, tools1, tools2, tools3, tools4];
+const parts = [app, chat, netmap, subnet, tools1, tools2, tools3, tools4];
 
 export const dictionaries: Record<"uk" | "ru", Record<string, string>> = {
   uk: Object.assign({}, ...parts.map((p) => p.uk)),

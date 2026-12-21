@@ -2177,3 +2177,99 @@ tr:hover .copy-ico,
     overflow-y: auto;
   }
 }
+
+/* Subnet calculator */
+.subnet-note {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.subnet-stats {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin: 4px 0 14px;
+}
+.subnet-big {
+  font-size: 22px;
+  font-weight: 600;
+}
+.subnet-bits {
+  display: grid;
+  gap: 4px;
+  overflow-x: auto;
+}
+.subnet-bits-row {
+  display: grid;
+  grid-template-columns: 90px auto 1fr;
+  gap: 14px;
+  align-items: center;
+  white-space: nowrap;
+}
+.subnet-bits .octet {
+  margin-right: 8px;
+  letter-spacing: 1px;
+}
+.subnet-bits .nb {
+  color: var(--accent);
+  font-weight: 600;
+}
+.subnet-bits .hb {
+  color: var(--warn);
+}
+.subnet-dec {
+  color: var(--muted);
+}
+.subnet-check {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.subnet-list {
+  columns: 220px;
+}
+.subnet-more {
+  font-size: 12.5px;
+  padding: 8px 12px;
+}
+.subnet-split-head select {
+  max-width: 100%;
+}
+.subnet-area {
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+  color: var(--text);
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+@media (max-width: 700px) {
+  .subnet-bits-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-bottom: 6px;
+  }
+  .subnet-bits .octet {
+    margin-right: 5px;
+    letter-spacing: 0;
+  }
+  .subnet-area {
+    font-size: 16px;
+  }
+}
+.subnet-table td {
+  white-space: nowrap;
+}
+section[data-tool="subnet"] .card-title {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.subnet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}

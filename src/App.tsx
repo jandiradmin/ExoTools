@@ -19,10 +19,11 @@ import { MyIpTool } from "./tools/MyIpTool";
 import { PingTool } from "./tools/PingTool";
 import { LedPingTool } from "./tools/LedPingTool";
 import { SpeedTool } from "./tools/SpeedTool";
+import { SubnetTool } from "./tools/SubnetTool";
 import { TraceTool } from "./tools/TraceTool";
 import { WhoisTool } from "./tools/WhoisTool";
 
-type ToolId = "myip" | "ipconfig" | "ping" | "ledping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "lanscan" | "netmap" | "netmon" | "speed" | "lanchat";
+type ToolId = "myip" | "ipconfig" | "ping" | "ledping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "lanscan" | "netmap" | "subnet" | "netmon" | "speed" | "lanchat";
 
 const icon = (d: string) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -36,6 +37,7 @@ const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el:
   { id: "netmap", label: "Network map", hint: "devices around the router", icon: icon("M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z M12 9.500V5 M9.800 13.300L6 16 M14.200 13.300L18 16 M12 5a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z M4.700 18.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z M19.300 18.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z"), el: () => <NetMapTool /> },
   { id: "myip", label: "My IP", hint: "public IP, geo, interfaces", icon: icon("M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z M12 10.5a2 2 0 1 0 0-.01"), el: () => <MyIpTool /> },
   { id: "ipconfig", label: "IP Config", hint: "interfaces, gateway, DNS", icon: icon("M3 6h18v10H3z M8 20h8 M12 16v4"), el: () => <IpConfigTool /> },
+  { id: "subnet", label: "Subnet calculator", hint: "mask, range, split, VLSM", icon: icon("M4 7h7 M4 12h7 M4 17h7 M14 20l6-16"), el: () => <SubnetTool /> },
   { id: "ping", label: "Ping", hint: "ICMP / TCP", icon: icon("M3 12h4l3-8 4 16 3-8h4"), el: () => <PingTool /> },
   { id: "ledping", label: "LED Ping", hint: "blink a switch port LED", icon: icon("M12 4a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9z M10 19h4 M3 9h2 M19 9h2 M5.6 3.6l1.4 1.4 M18.4 3.6L17 5"), el: () => <LedPingTool /> },
   { id: "traceroute", label: "Traceroute", hint: "route to host", icon: icon("M4 19h4v-4h4v-4h4V7h4"), el: () => <TraceTool mode="traceroute" /> },

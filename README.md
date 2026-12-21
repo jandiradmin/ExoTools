@@ -10,6 +10,9 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**0.14.0**
+- Subnet calculator: mask, network, broadcast, first and last address, number of devices, wildcard and the bits of an IPv4 or IPv6 network. Ranges become networks; a network can be split, planned with VLSM, or merged with others. Works without internet, on every platform.
+
 **0.13.2**
 - Network map: an empty field means the network the device is on now, the same as in LAN scan. Every network keeps its own map with your names and notes.
 
@@ -21,6 +24,7 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 - LAN Chat: the ⋯ button next to a message reports or blocks its author. Blocked people stay blocked after a restart. Offensive words are hidden (can be turned off, except in the App Store version).
 
 **0.12.0**
+- **Subnet calculator**: type `192.168.1.10/26`, a mask, a wildcard or a range, and see the network, broadcast, devices from–to and the bits. Split a network, plan one with VLSM, or merge several into one route.
 - **Network map**: the router in the middle, the devices around it with the logo of their system, name and address. Click a device for its details and quick actions: web page, Ping, LED Ping, Traceroute, port scan. Give it your own name and a note.
 - The map can be saved as a file and opened later or on another device. "Check" compares it with the network: who is online, who does not answer, who is new, whose address has changed. "Check every 30 s" keeps doing it while the map is open.
 - macOS and Windows: "Save as web page" makes one HTML file with the clickable map. It opens in any browser without ExoIPtools, and ExoIPtools can open it as a map again.
@@ -91,6 +95,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | Port scan | nmap-style TCP connect scan: top-100 / common / 1–1024 / all / custom, open/closed/filtered, service names, banners | tokio |
 | LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), operating system, ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked **NEW**, and each device shows how long ago it appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
 | Network map | Devices of the local network around the router, with system logos, names and state. Saved to a file (`.json`), opened again and checked against the network. A ray means "in this network", not a real cable | Results of LAN scan; devices are recognised by MAC, then by address |
+| Subnet calculator | Network, mask, wildcard, broadcast, first/last address, number of devices, class, address type, reverse zone, bits; "is this address inside?"; range → networks; split into subnets; VLSM plan; merge (supernet). IPv4 and IPv6 | Own code (`lib/subnet.ts`), no network needed |
 | Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com, provider name from Team Cymru DNS |
 | LAN Chat | Messages and files (up to 1 GB) between copies of ExoIPtools on one network, with an optional room password. macOS, Windows, Android, iPhone, iPad | UDP discovery (port 47800), direct TCP links encrypted with Noise (`snow`; on iOS with the system's CryptoKit), Argon2 |
