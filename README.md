@@ -8,6 +8,8 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/exokey) If ExoIPtools is useful to you, you can support its development.
 
+**All Exo products:** [exokey.top](https://exokey.top)
+
 ## What's new
 
 **0.14.0**

@@ -12,6 +12,20 @@ async function openCoffee() {
   const { openUrl } = await import("@tauri-apps/plugin-opener");
   await openUrl(COFFEE);
 }
+/* The developer's site with all Exo products; shown in every build, stores included. */
+const PRODUCTS = "https://exokey.top";
+
+function ProductsLink() {
+  const open = async () => {
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(PRODUCTS);
+  };
+  return (
+    <button type="button" className="upd-link" title={PRODUCTS} onClick={() => void open()}>
+      {t("All products: exokey.top")}
+    </button>
+  );
+}
 const LATEST_API = "https://api.github.com/repos/jandiradmin/ExoTools/releases/latest";
 /* Android installs from an APK, so "update" = download the new APK; the system installer takes over. */
 
@@ -134,6 +148,7 @@ export function UpdateBox({ children }: { children?: ReactNode }) {
     return (
       <div className="sidebar-foot upd">
         {ver}
+        <ProductsLink />
         {children}
       </div>
     );
@@ -157,6 +172,7 @@ export function UpdateBox({ children }: { children?: ReactNode }) {
           ☕ {t("Buy me a coffee")}
         </button>
       ) : null}
+      <ProductsLink />
       {children}
 
       {open && (upd || st.s === "error") ? (
