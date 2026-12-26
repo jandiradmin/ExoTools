@@ -3,7 +3,7 @@ import { ANDROID, api, errText, keepAwake, WINDOWS } from "../lib/api";
 import { t, tx } from "../lib/i18n";
 import { advise, Band, bandName, BANDS, CHANNELS, EXTENT, freq, hintsFor, hue, sameRouter, signalTone, span, WifiNet, WifiScan } from "../lib/wifi";
 import { CoverageMap } from "./CoverageMap";
-import { CopyButton, ErrorBox, Field, NumInput, RunButton, Stat } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, useColumns } from "../lib/ui";
 
 /** A network that misses a scan stays this long: weak ones come and go. */
 const KEEP_MS = 60_000;
@@ -175,10 +175,12 @@ function Channels() {
       ["SSID", "BSSID", t("Band"), t("Channel"), t("Width"), t("Signal"), t("Security")].join("\t"),
       ...listed.map((r) => [title(r, named), r.bssid ?? "", `${bandName(r.band)} GHz`, r.channel, `${r.width} MHz`, `${r.rssi} dBm`, r.security].join("\t")),
     ].join("\n");
-  const head = (id: typeof sort, label: string) => (
+  const cols = useColumns("wifi", 701);
+  const head = (id: typeof sort, label: string, n: number) => (
     <th className={`sortable${sort === id ? " sorted" : ""}`} onClick={() => setSort(id)}>
       {label}
       {sort === id ? " ↓" : ""}
+      {cols.grip(n)}
     </th>
   );
 
@@ -295,17 +297,28 @@ function Channels() {
             <CopyButton text={report} label={t("Copy list")} />
           </div>
           <div className="card table-wrap">
-            <table className="table wifi-table snug">
+            {cols.style}
+            <table className="table wifi-table snug" data-cols="wifi">
               <thead>
                 <tr>
-                  {head("name", t("Network"))}
-                  {head("channel", t("Channel"))}
-                  <th>{t("Width")}</th>
-                  {head("rssi", t("Signal"))}
-                  <th className="wifi-wide">{t("Security")}</th>
-                  <th className="wifi-wide">{t("Standard")}</th>
+                  {head("name", t("Network"), 1)}
+                  {head("channel", t("Channel"), 2)}
+                  <th>
+                    {t("Width")}
+                    {cols.grip(3)}
+                  </th>
+                  {head("rssi", t("Signal"), 4)}
+                  <th className="wifi-wide">
+                    {t("Security")}
+                    {cols.grip(5)}
+                  </th>
+                  <th className="wifi-wide">
+                    {t("Standard")}
+                    {cols.grip(6)}
+                  </th>
                   <th className="wifi-wide" title={t("How busy the channel is and how many devices are connected, as the access point itself counts. Not all of them tell.")}>
                     {t("Load")}
+                    {cols.grip(7)}
                   </th>
                   <th className="fill" aria-hidden="true" />
                 </tr>

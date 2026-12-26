@@ -560,3 +560,61 @@ export function HistoryBar({ history, onPick }: { history: ReturnType<typeof use
     </div>
   );
 }
+
+/** Columns whose width the user drags. Kept per table; a double click gives a column its own width back.
+ *  `n` counts from 1; `from` is the window width below which the table has another layout. */
+export function useColumns(table: string, from: number) {
+  const key = `exotools.columns.${table}`;
+  const [widths, setWidths] = useState<Record<number, number>>(() => {
+    try {
+      const saved = Object.entries(JSON.parse(localStorage.getItem(key) ?? "{}") ?? {});
+      return Object.fromEntries(saved.filter(([n, w]) => /^\d+$/.test(n) && typeof w === "number" && w >= COL_MIN && w <= COL_MAX)) as Record<number, number>;
+    } catch {
+      return {};
+    }
+  });
+  const change = (n: number, w: number | null) =>
+    setWidths((old) => {
+      const next = { ...old };
+      if (w == null) delete next[n];
+      else next[n] = Math.round(Math.min(COL_MAX, Math.max(COL_MIN, w)));
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Not kept, that is all.
+      }
+      return next;
+    });
+  const drag = useRef<{ x: number; w: number } | null>(null);
+
+  const grip = (n: number) => (
+    <span
+      className="col-grip"
+      title={t("Drag to change the width, double-click to reset")}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        change(n, null);
+      }}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, w: e.currentTarget.closest("th")!.getBoundingClientRect().width };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (d && e.clientX !== d.x) change(n, d.w + e.clientX - d.x);
+      }}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+    />
+  );
+  const rules = Object.entries(widths)
+    .map(([n, w]) => `[data-cols="${table}"] tr > :nth-child(${n}):not([colspan]){width:${w}px;min-width:${w}px;max-width:${w}px;overflow:hidden;text-overflow:ellipsis;--col-max:none}`)
+    .join("\n");
+  const style = rules ? <style>{`@media (min-width:${from}px){\n${rules}\n}`}</style> : null;
+  return { grip, style };
+}
+const COL_MIN = 48;
+const COL_MAX = 900;

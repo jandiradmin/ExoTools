@@ -914,6 +914,37 @@ tr.fresh > td:first-child {
 .table.snug td {
   padding-right: 18px;
 }
+/* Columns whose width the user drags (useColumns). */
+.table[data-cols] th {
+  position: relative;
+}
+.col-grip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 11px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.col-grip::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  right: 5px;
+  width: 1px;
+  background: var(--border);
+}
+.col-grip:hover::after,
+.col-grip:active::after {
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+}
 .th-sort {
   border: 0;
   padding: 0;
@@ -1517,7 +1548,7 @@ td .lan-name .pill {
     gap: 8px;
   }
   .lan-name {
-    max-width: calc(210px + (100vw - 1300px) * 0.9);
+    max-width: var(--col-max, calc(210px + (100vw - 1300px) * 0.9));
     overflow: hidden;
   }
   .lan-name > * {
@@ -1532,7 +1563,7 @@ td .lan-name .pill {
     min-width: 136px;
   }
   .table.lan .ellip.vendor {
-    max-width: 120px;
+    max-width: var(--col-max, 120px);
   }
   /* The buttons of an address lie over what follows it, and only while the mouse is on the address. */
   .table.lan .copyable {
@@ -1564,13 +1595,13 @@ td .lan-name .pill {
 }
 @media (min-width: 1500px) {
   .lan-name {
-    max-width: 420px;
+    max-width: var(--col-max, 420px);
   }
   .lan-name .svc-row {
     display: flex;
   }
   .table.lan .ellip.vendor {
-    max-width: 240px;
+    max-width: var(--col-max, 240px);
   }
 }
 @media (min-width: 1750px) {

@@ -3,7 +3,7 @@ import { api, errText, keepAwake, MOBILE, HIDDEN_ON_MOBILE, LanEvent, LanHost, m
 import { t } from "../lib/i18n";
 import { OsLogo } from "../lib/oslogo";
 import { learn, Names, recall, sortHosts, SortKey } from "../lib/lanlist";
-import { ActionMenu, ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, useJob, Stat, Copyable } from "../lib/ui";
+import { ActionMenu, ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, useColumns, useJob, Stat, Copyable } from "../lib/ui";
 
 const NAMES_KEY = "exotools.lan.names";
 const savedNames = (): Names => {
@@ -168,6 +168,7 @@ export function LanScanTool() {
   const alone = elapsed != null && !blocked && total > 2 && done >= total && all.every((h) => h.isSelf || h.isGateway);
   const by = (key: SortKey) => setSort(sort?.key !== key ? { key, down: false } : { key, down: !sort.down });
   const arrow = (key: SortKey) => (sort?.key === key ? (sort.down ? " ↓" : " ↑") : "");
+  const cols = useColumns("lan", 1300);
   const head = (key: SortKey, label: string) => (
     <button type="button" className={"th-sort" + (sort?.key === key ? " sorted" : "")} onClick={() => by(key)}>
       {label}
@@ -277,20 +278,22 @@ export function LanScanTool() {
       </div>
 
       <div className="card table-wrap">
-        <table className="table hops lan snug">
+        {cols.style}
+        <table className="table hops lan snug" data-cols="lan">
           <thead>
             <tr>
-              <th aria-sort={sorted("ip")}>{head("ip", t("IP address"))}</th>
-              <th aria-sort={sorted("seen")}>{head("seen", t("Appeared"))}</th>
-              <th aria-sort={sorted("name")}>{head("name", t("Name"))}</th>
-              <th aria-sort={sorted("os")}>{head("os", t("OS"))}</th>
+              <th aria-sort={sorted("ip")}>{head("ip", t("IP address"))}{cols.grip(1)}</th>
+              <th aria-sort={sorted("seen")}>{head("seen", t("Appeared"))}{cols.grip(2)}</th>
+              <th aria-sort={sorted("name")}>{head("name", t("Name"))}{cols.grip(3)}</th>
+              <th aria-sort={sorted("os")}>{head("os", t("OS"))}{cols.grip(4)}</th>
               <th aria-sort={sorted("mac", "vendor")}>
                 <span className="lan-mac">
                   <span className="mono-col">{head("mac", t("MAC address"))}</span>
                   {head("vendor", t("Vendor"))}
                 </span>
+                {cols.grip(5)}
               </th>
-              <th aria-sort={sorted("ping")}>{head("ping", t("Ping"))}</th>
+              <th aria-sort={sorted("ping")}>{head("ping", t("Ping"))}{cols.grip(6)}</th>
               <th className="acts-col">{t("Actions")}</th>
               <th className="fill" aria-hidden="true" />
             </tr>
