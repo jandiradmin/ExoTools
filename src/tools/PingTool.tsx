@@ -1,7 +1,7 @@
 import { FormEvent, useRef, useState } from "react";
-import { api, cleanHost, errText, Family, Job, ms, PingEvent } from "../lib/api";
+import { api, cleanHost, errText, Family, ms, PingEvent } from "../lib/api";
 import { t } from "../lib/i18n";
-import { CopyButton, ErrorBox, Field, RttChart, RunButton, Stat, NumInput, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RttChart, RunButton, useJob, Stat, NumInput, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
 
 interface Line {
   seq: number;
@@ -23,16 +23,16 @@ export function PingTool() {
   const [target, setTarget] = useState("");
   const [samples, setSamples] = useState<(number | null)[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
-  const job = useRef<Job | null>(null);
+  const [job, clear] = useJob();
   const logRef = useRef<HTMLDivElement>(null);
 
   const start = async (e?: FormEvent, override?: string) => {
     e?.preventDefault();
-    if (running) return;
     const target = cleanHost(override ?? host);
     if (!target) return;
     setHost(target);
     history.add(target);
+    if (!(await clear())) return;
     setError(null);
     setSamples([]);
     setLines([]);

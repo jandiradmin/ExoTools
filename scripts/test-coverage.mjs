@@ -1,6 +1,6 @@
 // Run: node scripts/test-coverage.mjs
 import assert from "node:assert/strict";
-import { advice, change, colour, compare, emptyPlan, estimate, fromFile, nextName, signalHue, summary, toFile, toVisit } from "../src/lib/coverage.ts";
+import { advice, change, colour, compare, emptyPlan, estimate, fileName, fromFile, moveRoom, networks, nextName, roomAt, signalHue, summary, toFile, toVisit } from "../src/lib/coverage.ts";
 
 const p = (x, y, rssi, more = {}) => ({ x, y, rssi, band: 5, channel: 36, ssid: "Home", bssid: null, at: 1, ...more });
 assert.equal(estimate([], 0.5, 0.5, 1), null);
@@ -54,4 +54,16 @@ assert.deepEqual(fromFile(toFile(emptyPlan())), emptyPlan());
 for (const t of ["", "{}", "[]", "null", '{"exoiptools":"map"}', '{"exoiptools":"coverage","ratio":0,"rounds":[]}']) assert.equal(fromFile(t), null, t);
 const bad = fromFile(JSON.stringify({ exoiptools: "coverage", ratio: 1, image: "https://example.com/a.png", rooms: [[0, 0, 5, 1], "x"], rounds: [{ points: [{ x: 2, y: 0, rssi: -5, band: 5 }, null] }, null] }));
 assert.deepEqual([bad.image, bad.rooms, bad.rounds[0].points, bad.rounds.length], [null, [], [], 2]);
+// Networks of a walk, the file name, rooms.
+const walk = [p(0, 0, -50, { ssid: "A" }), p(1, 0, -50, { ssid: "B b/ü", band: 2, channel: 6 }), p(1, 1, -50, { ssid: "B b/ü", band: 2, channel: 11 })];
+assert.deepEqual(networks(walk), [{ ssid: "B b/ü", band: 2, channels: [6, 11], count: 2 }, { ssid: "A", band: 5, channels: [36], count: 1 }]);
+assert.equal(fileName(walk, new Date(2026, 0, 5, 7, 9), "png"), "ExoIPtools-coverage-B_b_ü-2026-01-05_07-09.png");
+assert.equal(fileName([], new Date(2026, 11, 26, 13, 5), "json"), "ExoIPtools-coverage-2026-12-26_13-05.json");
+assert.equal(fileName([p(0, 0, -50, { ssid: "../../x" })], new Date(2026, 11, 26, 13, 5), "json"), "ExoIPtools-coverage-x-2026-12-26_13-05.json");
+const flat = [[0, 0, 1, 1], [0.2, 0.2, 0.2, 0.2]];
+assert.deepEqual([roomAt(flat, 0.3, 0.3), roomAt(flat, 0.9, 0.9), roomAt([], 0.5, 0.5)], [1, 0, -1]);
+assert.deepEqual(moveRoom([0, 0, 0.5, 0.5], 1, 0.5, 40, 40), [0.5, 0.25, 0.5, 0.5]);
+assert.deepEqual(moveRoom([0, 0, 0.5, 0.5], 0, 0, 40, 40), [0, 0, 0.5, 0.5]);
+const back = fromFile(toFile({ ...emptyPlan(), rounds: [{ name: "1", points: [p(0, 0, -50, { name: "Sofa" })], ip: "192.168.1.5", gateway: "<b>" }] }));
+assert.deepEqual([back.rounds[0].points[0].name, back.rounds[0].ip, back.rounds[0].gateway], ["Sofa", "192.168.1.5", undefined]);
 console.log("coverage ok");

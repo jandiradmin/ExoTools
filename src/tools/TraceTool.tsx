@@ -1,8 +1,8 @@
-import { FormEvent, useMemo, useRef, useState } from "react";
-import { api, cleanHost, errText, Family, flag, HopView, Job, MOBILE, ms, place, TraceEvent } from "../lib/api";
+import { FormEvent, useMemo, useState } from "react";
+import { api, cleanHost, errText, Family, flag, HopView, MOBILE, ms, place, TraceEvent } from "../lib/api";
 import { t } from "../lib/i18n";
 import { GeoMap, MapPoint } from "../lib/GeoMap";
-import { CopyButton, ErrorBox, Field, LossBadge, RunButton, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, LossBadge, RunButton, useJob, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 export type TraceMode = "traceroute" | "mtr" | "geomtr";
 
@@ -30,15 +30,15 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
   const [hops, setHops] = useState<HopView[]>([]);
   const [round, setRound] = useState(0);
   const [reached, setReached] = useState(false);
-  const job = useRef<Job | null>(null);
+  const [job, clear] = useJob();
 
   const start = async (e?: FormEvent, override?: string) => {
     e?.preventDefault();
-    if (running) return;
     const target = cleanHost(override ?? host);
     if (!target) return;
     setHost(target);
     history.add(target);
+    if (!(await clear())) return;
     setError(null);
     setHops([]);
     setRound(0);

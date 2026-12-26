@@ -1,5 +1,10 @@
 // Translations for: Network monitor, LAN scan, Port scan. Key = English text exactly as passed to t().
 export const uk: Record<string, string> = {
+  "Sort by": "Сортувати за",
+  "MAC address": "MAC-адреса",
+  "The name is from an earlier scan: the device did not say it now.": "Ім'я з попереднього сканування: зараз пристрій його не назвав.",
+  "Nobody else answered, though the network was asked several times. A guest Wi-Fi keeps its devices apart, and a VPN can hide them.": "Більше ніхто не відповів, хоча мережу опитано кілька разів. Гостьовий Wi-Fi ізолює пристрої один від одного, а VPN може їх ховати.",
+  "This device moved to another network. Scan again.": "Цей пристрій перейшов до іншої мережі. Проскануйте ще раз.",
   "now": "зараз",
   "{n} s": "{n} с",
   "{n} min": "{n} хв",
@@ -168,6 +173,11 @@ export const uk: Record<string, string> = {
 };
 
 export const ru: Record<string, string> = {
+  "Sort by": "Сортировать по",
+  "MAC address": "MAC-адрес",
+  "The name is from an earlier scan: the device did not say it now.": "Имя из прошлого сканирования: сейчас устройство его не назвало.",
+  "Nobody else answered, though the network was asked several times. A guest Wi-Fi keeps its devices apart, and a VPN can hide them.": "Больше никто не ответил, хотя сеть опрошена несколько раз. Гостевой Wi-Fi изолирует устройства друг от друга, а VPN может их скрывать.",
+  "This device moved to another network. Scan again.": "Это устройство перешло в другую сеть. Просканируйте ещё раз.",
   "now": "сейчас",
   "{n} s": "{n} с",
   "{n} min": "{n} мин",

@@ -1,7 +1,7 @@
-import { FormEvent, useRef, useState } from "react";
-import { api, cleanHost, errText, Family, Job, ScanEvent } from "../lib/api";
+import { FormEvent, useState } from "react";
+import { api, cleanHost, errText, Family, ScanEvent } from "../lib/api";
 import { t } from "../lib/i18n";
-import { CopyButton, ErrorBox, Field, RunButton, Stat, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, useJob, Stat, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 interface OpenPort {
   port: number;
@@ -34,15 +34,15 @@ export function PortScanTool() {
   const [counts, setCounts] = useState({ done: 0, open: 0, closed: 0, filtered: 0 });
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [open, setOpen] = useState<OpenPort[]>([]);
-  const job = useRef<Job | null>(null);
+  const [job, clear] = useJob();
 
   const start = async (e?: FormEvent, override?: string) => {
     e?.preventDefault();
-    if (running) return;
     const target = cleanHost(override ?? host);
     if (!target) return;
     setHost(target);
     history.add(target);
+    if (!(await clear())) return;
     setError(null);
     setOpen([]);
     setIp("");

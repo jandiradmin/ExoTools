@@ -175,8 +175,8 @@ function Channels() {
       ["SSID", "BSSID", t("Band"), t("Channel"), t("Width"), t("Signal"), t("Security")].join("\t"),
       ...listed.map((r) => [title(r, named), r.bssid ?? "", `${bandName(r.band)} GHz`, r.channel, `${r.width} MHz`, `${r.rssi} dBm`, r.security].join("\t")),
     ].join("\n");
-  const head = (id: typeof sort, label: string, cls = "") => (
-    <th className={`sortable ${cls}${sort === id ? " sorted" : ""}`} onClick={() => setSort(id)}>
+  const head = (id: typeof sort, label: string) => (
+    <th className={`sortable${sort === id ? " sorted" : ""}`} onClick={() => setSort(id)}>
       {label}
       {sort === id ? " ↓" : ""}
     </th>
@@ -295,18 +295,19 @@ function Channels() {
             <CopyButton text={report} label={t("Copy list")} />
           </div>
           <div className="card table-wrap">
-            <table className="table wifi-table">
+            <table className="table wifi-table snug">
               <thead>
                 <tr>
                   {head("name", t("Network"))}
-                  {head("channel", t("Channel"), "r")}
-                  <th className="r">{t("Width")}</th>
-                  {head("rssi", t("Signal"), "r")}
+                  {head("channel", t("Channel"))}
+                  <th>{t("Width")}</th>
+                  {head("rssi", t("Signal"))}
                   <th className="wifi-wide">{t("Security")}</th>
                   <th className="wifi-wide">{t("Standard")}</th>
-                  <th className="r wifi-wide" title={t("How busy the channel is and how many devices are connected, as the access point itself counts. Not all of them tell.")}>
+                  <th className="wifi-wide" title={t("How busy the channel is and how many devices are connected, as the access point itself counts. Not all of them tell.")}>
                     {t("Load")}
                   </th>
+                  <th className="fill" aria-hidden="true" />
                 </tr>
               </thead>
               <tbody>
@@ -328,23 +329,24 @@ function Channels() {
                       ) : null}
                       <div className="sub wifi-more">{[r.security === "Open" ? tx("wifi", "Open") : r.security, r.standard, r.load != null ? `${t("Load")} ${r.load}%` : ""].filter(Boolean).join(" · ")}</div>
                     </td>
-                    <td className="r">
+                    <td>
                       {r.channel}
                       <div className="sub">{bandName(r.band)} GHz</div>
                     </td>
-                    <td className="r">{r.width} MHz</td>
-                    <td className={"r " + signalTone(r.rssi)}>{r.rssi} dBm</td>
+                    <td>{r.width} MHz</td>
+                    <td className={signalTone(r.rssi)}>{r.rssi} dBm</td>
                     <td className={"wifi-wide" + (r.security === "Open" || r.security === "WEP" ? " bad" : "")}>{r.security === "Open" ? tx("wifi", "Open") : r.security || "—"}</td>
                     <td className="wifi-wide">{r.standard || "—"}</td>
-                    <td className="r wifi-wide">
+                    <td className="wifi-wide">
                       {r.load != null ? `${r.load}%` : "—"}
                       {r.stations != null ? <div className="sub">{t("devices: {n}", { n: r.stations })}</div> : null}
                     </td>
+                    <td className="fill" aria-hidden="true" />
                   </tr>
                 ))}
                 {!listed.length ? (
                   <tr>
-                    <td colSpan={7} className="empty">
+                    <td colSpan={8} className="empty">
                       {t("No networks found")}
                     </td>
                   </tr>

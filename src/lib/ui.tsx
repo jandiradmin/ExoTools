@@ -1,5 +1,5 @@
-import { InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { addrKind, copy, HAS_CHAT, HIDDEN_ON_MOBILE, MOBILE, isLocalAddr, openInBrowser, openTool, shareBox } from "./api";
+import { InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { addrKind, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, openInBrowser, openTool, shareBox } from "./api";
 import { t } from "./i18n";
 
 export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
@@ -32,13 +32,38 @@ export function RunButton({
   label?: string;
   disabled?: boolean;
 }) {
-  if (running && onStop) return <StopButton onStop={onStop} />;
+  if (running && onStop)
+    return (
+      <>
+        <StopButton onStop={onStop} />
+        {/* Enter in a field needs a submit button that is laid out: it starts over with what is typed. */}
+        <button type="submit" className="enter" aria-hidden="true" tabIndex={-1} />
+      </>
+    );
   return (
     <button type="submit" className="btn primary" disabled={running || disabled} onClick={running ? undefined : onRun}>
       {running ? <span className="spinner" /> : null}
       {label}
     </button>
   );
+}
+
+/** One job at a time: `await clear()` stops the running one. False = yet another start came meanwhile. */
+export function useJob() {
+  const job = useRef<Job | null>(null);
+  const turn = useRef(0);
+  const clear = async () => {
+    const mine = ++turn.current;
+    const old = job.current;
+    if (old) {
+      old.cancel().catch(() => {});
+      await old.done.catch(() => {});
+      // Its own "finally" comes first.
+      await new Promise((r) => setTimeout(r));
+    }
+    return mine === turn.current;
+  };
+  return [job, clear] as const;
 }
 
 /** Stop button that also reacts to Esc while its tool is the visible one. */
@@ -142,74 +167,105 @@ function actionsFor(v: string): { tool: string; label: string }[] {
   return all.filter((a) => a.when && !(MOBILE && HIDDEN_ON_MOBILE.includes(a.tool)));
 }
 
-/** "Open in…" menu: send an address to another tool and run it there. */
-function ActionMenu({ value }: { value: string }) {
+export interface MenuItem {
+  label: string;
+  run: () => void;
+  bad?: boolean;
+}
+/** A small menu at a point of the window; closes by Esc, a click elsewhere or scrolling. */
+export function PopMenu({ at, head, items, children, onClose }: { at: { x: number; y: number }; head?: ReactNode; items: MenuItem[]; children?: ReactNode; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState(at);
+  const shut = useRef(onClose);
+  shut.current = onClose;
+  // Inside the window, whatever its size.
+  useLayoutEffect(() => {
+    const r = box.current!.getBoundingClientRect();
+    setPos({ x: Math.max(8, Math.min(at.x, window.innerWidth - r.width - 8)), y: Math.max(8, Math.min(at.y, window.innerHeight - r.height - 8)) });
+  }, [at.x, at.y]);
+  useEffect(() => {
+    const close = (e: Event) => {
+      if (e.type === "keydown" && (e as globalThis.KeyboardEvent).key !== "Escape") return;
+      if (e.type !== "keydown" && e.type !== "resize" && box.current?.contains(e.target as Node)) return;
+      shut.current();
+    };
+    const types = ["mousedown", "touchstart", "keydown", "scroll", "resize"];
+    types.forEach((n) => window.addEventListener(n, close, true));
+    return () => types.forEach((n) => window.removeEventListener(n, close, true));
+  }, []);
+  return (
+    <div ref={box} className="act-menu" role="menu" style={{ left: pos.x, top: pos.y }} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
+      {head ? <div className="act-head mono">{head}</div> : null}
+      {children}
+      {items.map((a) => (
+        <button
+          key={a.label}
+          type="button"
+          role="menuitem"
+          className={a.bad ? "bad" : undefined}
+          onClick={() => {
+            onClose();
+            a.run();
+          }}
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** "Open in…" menu: send an address to another tool and run it there. `dots`: a button that is always in sight. */
+export function ActionMenu({ value, dots, details }: { value: string; dots?: boolean; details?: (string | null | undefined)[] }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const items = actionsFor(value);
-  useEffect(() => {
-    if (!at) return;
-    const close = (e: Event) => {
-      if (e.type === "keydown" && (e as globalThis.KeyboardEvent).key !== "Escape") return;
-      if (e.type === "mousedown" && (e.target as HTMLElement).closest(".act-menu")) return;
-      setAt(null);
-    };
-    window.addEventListener("mousedown", close, true);
-    window.addEventListener("keydown", close, true);
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    return () => {
-      window.removeEventListener("mousedown", close, true);
-      window.removeEventListener("keydown", close, true);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-    };
-  }, [at]);
   if (!items.length) return null;
   return (
     <>
       <button
         ref={btn}
         type="button"
-        className={"copy-ico act-ico" + (at ? " open" : "")}
+        className={(dots ? "act-dots" : "copy-ico act-ico") + (at ? " open" : "")}
         title={t("Open {value} in another tool", { value })}
         aria-label={t("Open {value} in another tool", { value })}
         aria-haspopup="menu"
+        onMouseDown={(e) => at && e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
-          if (at) return setAt(null);
           const r = btn.current!.getBoundingClientRect();
-          const w = 190;
-          const h = items.length * 34 + 40;
-          setAt({
-            x: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)),
-            y: r.bottom + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4,
-          });
+          setAt(at ? null : { x: r.left, y: r.bottom + 4 });
         }}
       >
-        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-          <path d="M9 3h4v4M13 3L7 9M11 9.5V12.5A1.5 1.5 0 0 1 9.5 14h-6A1.5 1.5 0 0 1 2 12.5v-6A1.5 1.5 0 0 1 3.5 5H6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        {dots ? (
+          "⋯"
+        ) : (
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="M9 3h4v4M13 3L7 9M11 9.5V12.5A1.5 1.5 0 0 1 9.5 14h-6A1.5 1.5 0 0 1 2 12.5v-6A1.5 1.5 0 0 1 3.5 5H6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
       </button>
       {at ? (
-        <div className="act-menu" role="menu" style={{ left: at.x, top: at.y }}>
-          <div className="act-head mono">{value}</div>
-          {items.map((a) => (
-            <button
-              key={a.tool}
-              type="button"
-              role="menuitem"
-              onClick={(e) => {
-                e.stopPropagation();
-                setAt(null);
-                if (a.tool === "web") openInBrowser(value).catch(() => {});
-                else openTool(a.tool, value);
-              }}
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
+        <PopMenu
+          at={at}
+          head={value}
+          onClose={() => setAt(null)}
+          items={items.map((a) => ({
+            label: a.label,
+            run: () => {
+              if (a.tool === "web") openInBrowser(value).catch(() => {});
+              else openTool(a.tool, value);
+            },
+          }))}
+        >
+          {details?.some(Boolean) ? (
+            <div className="act-details">
+              {details.filter(Boolean).map((d) => (
+                <div key={d}>{d}</div>
+              ))}
+            </div>
+          ) : null}
+        </PopMenu>
       ) : null}
     </>
   );

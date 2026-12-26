@@ -1,9 +1,9 @@
-import { PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { PointerEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { api, errText, keepAwake, MOBILE } from "../lib/api";
-import { advice, change, colour, compare, emptyPlan, fromFile, GOOD, nextName, NOTABLE, Plan, Point, Room, Round, signalHue, summary, toFile, toVisit } from "../lib/coverage";
+import { advice, change, colour, compare, emptyPlan, fileName, fromFile, GOOD, moveRoom, networks, nextName, NOTABLE, Plan, Point, Room, roomAt, Round, signalHue, summary, toFile, toVisit } from "../lib/coverage";
 import { t } from "../lib/i18n";
-import { ErrorBox, Stat } from "../lib/ui";
-import { bandName, signalTone } from "../lib/wifi";
+import { ErrorBox, MenuItem, PopMenu, Stat } from "../lib/ui";
+import { Band, bandName, freq, signalTone, WifiNet } from "../lib/wifi";
 
 const STORE = "exotools.coverage";
 /** A point is the mean of this many readings. */
@@ -57,6 +57,59 @@ function paint(c: HTMLCanvasElement, points: Point[], before: Point[] | null, ra
 }
 
 const roundName = (r: Round) => (/^\d+$/.test(r.name) ? t("Round {n}", { n: r.name }) : r.name);
+/** A network that is not the connected one, chosen from the scan. */
+type Other = { ssid: string; band: Band };
+/** The system scans the others in its own time: give up after this long. */
+const OTHER_MS = 50_000;
+/** What can be opened, moved or deleted on the plan. */
+type Item = { kind: "point" | "room"; i: number } | { kind: "router" };
+
+/** "Home · 5 GHz, channel 100 (5500 MHz)" for each network of the points. */
+const netNames = (points: Point[]) =>
+  networks(points)
+    .map((n) => {
+      const ch = n.channels.length ? `, ${t("Channel").toLowerCase()} ${n.channels.map((c) => `${c} (${freq(n.band as Band, c)} MHz)`).join(", ")}` : "";
+      return `${n.ssid || t("(no name)")} · ${bandName(n.band as Band)} GHz${ch}`;
+    })
+    .join("; ");
+/** Network, frequency, addresses and time of a round, for the screen and the picture. */
+const about = (r: Round) =>
+  r.points.length
+    ? [
+        netNames(r.points),
+        r.ip ? `IP ${r.ip}` : "",
+        r.gateway ? `${t("router")} ${r.gateway}` : "",
+        new Date(Math.max(...r.points.map((p) => p.at))).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+
+const glyph = (d: string) => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+const ICONS = {
+  image: glyph("M4 5h16v14H4z M4 16l5-5 4 4 2-2 5 4 M15.500 9.500v.01"),
+  rooms: glyph("M4 4h16v16H4z M4 12h7 M11 4v4 M11 12v8 M15 12h5"),
+  router: glyph("M4 13h16v6H4z M8 13V5 M16 13V5 M8 16v.01 M11 16v.01"),
+  undo: glyph("M8 5L4 9l4 4 M4 9h10a5 5 0 0 1 0 10h-3"),
+  open: glyph("M3 6h6l2 2h10v11H3z M12 17v-6 M9.500 13.500L12 11l2.500 2.500"),
+  save: glyph("M5 4h11l3 3v13H5z M8 4v5h7V4 M8 20v-6h8v6"),
+  picture: glyph("M4 4h16v11H4z M4 12l5-4 4 3 3-2 4 3 M12 17v5 M9.500 19.500L12 22l2.500-2.500"),
+  clear: glyph("M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13 M10.500 11v5 M13.500 11v5"),
+};
+/** A square button with a picture; `text` shows the words too. */
+function Tool({ icon, label, on, text, disabled, onClick }: { icon: ReactNode; label: string; on?: boolean; text?: boolean; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={"btn ghost small cov-tool" + (on ? " on" : "")} title={label} aria-label={label} aria-pressed={on} disabled={disabled} onClick={onClick}>
+      {icon}
+      {text ? label : null}
+    </button>
+  );
+}
+
 const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
 /** What stands in a point's circle, and its colour. */
 function label(p: Point, before: Point[] | null, ratio: number): [string, string] {
@@ -70,8 +123,8 @@ function label(p: Point, before: Point[] | null, ratio: number): [string, string
 const ROUTER = "M-10 0h20v8h-20zM-6 0v-9M6 0v-9";
 
 /** The whole map as a PNG in base64. */
-async function picture64(plan: Plan, round: Round, before: Point[] | null, title: string, note: string): Promise<string> {
-  const [w, top, foot] = [1600, 90, 60];
+async function picture64(plan: Plan, round: Round, before: Point[] | null, title: string, facts: string[], note: string): Promise<string> {
+  const [w, top, foot] = [1600, 84 + 36 * facts.length, 60];
   const h = Math.round(w * plan.ratio);
   const c = document.createElement("canvas");
   c.width = w;
@@ -83,6 +136,7 @@ async function picture64(plan: Plan, round: Round, before: Point[] | null, title
   g.font = "bold 38px system-ui, sans-serif";
   g.fillText(title, 24, 58, w - 48);
   g.font = "26px system-ui, sans-serif";
+  facts.forEach((f, i) => g.fillText(f, 24, 96 + 36 * i, w - 48));
   g.fillStyle = "#6b7684";
   g.fillText(note, 24, top + h + 40, w - 48);
   g.translate(0, top);
@@ -112,6 +166,12 @@ async function picture64(plan: Plan, round: Round, before: Point[] | null, title
     g.stroke();
     g.fillStyle = "#fff";
     g.fillText(text, p.x * w, p.y * h + 7);
+    if (p.name) {
+      g.lineWidth = 5;
+      g.strokeText(p.name, p.x * w, p.y * h + 48);
+      g.fillStyle = "#17202b";
+      g.fillText(p.name, p.x * w, p.y * h + 48);
+    }
   }
   if (round.router) {
     g.translate(round.router[0] * w, round.router[1] * h);
@@ -133,12 +193,17 @@ export function CoverageMap() {
   const [plan, setPlan] = useState(load);
   const [round, setRound] = useState(() => Math.max(0, load().rounds.length - 1));
   const [drawing, setDrawing] = useState(false);
-  /** The next tap on the plan places the router. */
-  const [placing, setPlacing] = useState(false);
+  /** The next tap on the plan puts this there. */
+  const [placing, setPlacing] = useState<Item | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; item: Item | null; place: readonly [number, number] } | null>(null);
+  /** Null = the network this device is on. */
+  const [other, setOther] = useState<Other | null>(null);
+  const [around, setAround] = useState<WifiNet[]>([]);
+  const [looking, setLooking] = useState(false);
   /** Index of the round the current one is compared with. */
   const [base, setBase] = useState<number | null>(null);
   const [draft, setDraft] = useState<Room | null>(null);
-  const [busy, setBusy] = useState<{ x: number; y: number; done: number } | null>(null);
+  const [busy, setBusy] = useState<{ x: number; y: number; done: number; since?: number } | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** "New map" was pressed once: the second press deletes. */
@@ -191,6 +256,62 @@ export function CoverageMap() {
     if (base === i) setBase(null);
   };
 
+  /** One network of the list: a name in a band. Its strongest access point counts, as for a device that joins it. */
+  const strongest = (list: WifiNet[], o: Other) => list.filter((n) => n.ssid === o.ssid && n.band === o.band).sort((a, b) => b.rssi - a.rssi)[0];
+  const look = async () => {
+    setLooking(true);
+    setError(null);
+    try {
+      const s = await api.wifiScan();
+      if (s.names !== "granted") throw "The names of the networks are hidden: allow the location in the other tab first.";
+      const seen = new Set<string>();
+      setAround(
+        [...s.networks]
+          .sort((a, b) => b.rssi - a.rssi)
+          .filter((n) => n.ssid && !seen.has(`${n.band}|${n.ssid}`) && seen.add(`${n.band}|${n.ssid}`))
+          .slice(0, 60),
+      );
+    } catch (e) {
+      setError(t(errText(e)));
+    } finally {
+      setLooking(false);
+    }
+  };
+  /** Another network is heard only in a scan, and only a scan begun here and now tells about this place. */
+  const hear = async (o: Other, x: number, y: number, id: number): Promise<Omit<Point, "x" | "y" | "at"> | null> => {
+    const since = Date.now();
+    setBusy({ x, y, done: 0, since });
+    const clock = setInterval(() => run.current === id && setBusy({ x, y, done: Math.min(READS - 0.5, ((Date.now() - since) / 20_000) * READS), since }), 500);
+    try {
+      while (Date.now() - since < OTHER_MS) {
+        const s = await api.wifiScan();
+        if (run.current !== id) return null;
+        // The age is that of the end of the scan, which itself takes some seconds.
+        if (Date.now() - s.ageMs > since + 3000) {
+          const n = strongest(s.networks, o);
+          if (!n) throw "This network is not heard here.";
+          return { rssi: n.rssi, band: n.band, channel: n.channel, ssid: n.ssid, bssid: n.bssid };
+        }
+        await pause(1500);
+        if (run.current !== id) return null;
+      }
+      throw "The system did not scan in time. Try again.";
+    } finally {
+      clearInterval(clock);
+    }
+  };
+  /** The addresses belong to the connected network, and are not known everywhere. */
+  const addresses = async () => {
+    try {
+      const c = await api.ipConfig();
+      const i = c.interfaces.find((x) => x.default);
+      const gateway = (i?.gatewayIp ?? c.gateway).find((g) => !g.includes(":"));
+      return { ...(i?.ipv4[0] ? { ip: i.ipv4[0].ip } : {}), ...(gateway ? { gateway } : {}) };
+    } catch {
+      return {};
+    }
+  };
+
   const measure = async (x: number, y: number, replace: number | null) => {
     if (busy) return;
     const id = ++run.current;
@@ -198,7 +319,17 @@ export function CoverageMap() {
     setSel(null);
     setBusy({ x, y, done: 0 });
     keepAwake(true);
+    const keep = (p: Omit<Point, "x" | "y" | "at">) => {
+      const point: Point = { x, y, at: Date.now(), ...p };
+      setPoints((list) => (replace == null ? [...list, point] : list.map((o, i) => (i === replace ? { ...point, ...(o.name ? { name: o.name } : {}) } : o))));
+      setSel(replace ?? points.length);
+    };
     try {
+      if (other) {
+        const p = await hear(other, x, y, id);
+        if (p) keep(p);
+        return;
+      }
       const reads = [];
       for (let i = 0; i < READS; i++) {
         if (i) await pause(READ_GAP);
@@ -211,18 +342,11 @@ export function CoverageMap() {
         setBusy({ x, y, done: i + 1 });
       }
       const last = reads[reads.length - 1];
-      const point: Point = {
-        x,
-        y,
-        rssi: Math.round(reads.reduce((s, c) => s + c.rssi, 0) / reads.length),
-        band: last.band,
-        channel: last.channel,
-        ssid: last.ssid,
-        bssid: last.bssid,
-        at: Date.now(),
-      };
-      setPoints((list) => (replace == null ? [...list, point] : list.map((p, i) => (i === replace ? point : p))));
-      setSel(replace ?? points.length);
+      keep({ rssi: Math.round(reads.reduce((s, c) => s + c.rssi, 0) / reads.length), band: last.band, channel: last.channel, ssid: last.ssid, bssid: last.bssid });
+      if (!current.ip) {
+        const a = await addresses();
+        if (run.current === id) setCurrent((r) => ({ ...r, ...a }));
+      }
     } catch (e) {
       if (run.current === id) setError(t(errText(e)));
     } finally {
@@ -248,9 +372,12 @@ export function CoverageMap() {
     return [Math.round(x * GRID) / GRID, Math.round(y * rows) / rows] as const;
   };
   const start = useRef<readonly [number, number] | null>(null);
-  /** A point under the finger; `to` once it is really being dragged. */
+  /** A point (or the router, -1) under the finger; `to` once it is really being dragged. */
   const grab = useRef<{ i: number; from: [number, number] } | null>(null);
   const [drag, setDrag] = useState<{ i: number; to: readonly [number, number] } | null>(null);
+  /** A finger that stays where it is opens the menu, like the right button of a mouse. */
+  const held = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(held.current), []);
   // While a finger holds a point the page must not scroll: Android would take the touch away
   // (touch-action has no effect on shapes inside a picture there).
   useEffect(() => {
@@ -267,20 +394,51 @@ export function CoverageMap() {
     const r = box.current!.getBoundingClientRect();
     return list.findIndex((p) => Math.hypot((p.x - x) * r.width, (p.y - y) * r.height) < 16);
   };
+  const itemAt = (x: number, y: number, withRooms: boolean): Item | null => {
+    const i = pointAt(x, y, points);
+    if (i >= 0) return { kind: "point", i };
+    if (current.router && pointAt(x, y, [{ x: current.router[0], y: current.router[1] } as Point]) === 0) return { kind: "router" };
+    const r = withRooms ? roomAt(plan.rooms, x, y) : -1;
+    return r >= 0 ? { kind: "room", i: r } : null;
+  };
+  const openMenu = (e: { clientX: number; clientY: number }, withRooms: boolean) => {
+    if (busy || before || placing) return false;
+    const at = place(e as PointerEvent);
+    const item = itemAt(...at, withRooms);
+    if (!item && blank) return false;
+    if (item?.kind === "point") setSel(item.i);
+    cancel();
+    setMenu({ x: e.clientX + 4, y: e.clientY + 4, item, place: at });
+    return true;
+  };
   const down = (e: PointerEvent) => {
     dragged.current = false;
+    clearTimeout(held.current);
+    if (e.button) return;
+    pressed.current = [e.clientX, e.clientY];
+    if (e.pointerType === "touch") {
+      const at = { clientX: e.clientX, clientY: e.clientY };
+      held.current = setTimeout(() => {
+        // The click that follows the lifted finger is not a tap.
+        if (openMenu(at, true)) dragged.current = true;
+      }, 550);
+    }
     if (!drawing) {
       if (busy || before || placing) return;
-      const i = pointAt(...place(e), points);
-      if (i < 0) return;
+      const item = itemAt(...place(e), false);
+      if (!item) return;
+      const i = item.kind === "point" ? item.i : -1;
       grab.current = { i, from: [e.clientX, e.clientY] };
       e.currentTarget.setPointerCapture(e.pointerId);
       return;
     }
+    if (placing) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     start.current = snap(...place(e));
   };
+  const pressed = useRef<[number, number]>([0, 0]);
   const move = (e: PointerEvent) => {
+    if (Math.hypot(e.clientX - pressed.current[0], e.clientY - pressed.current[1]) > 8) clearTimeout(held.current);
     const g = grab.current;
     if (g && (drag || Math.hypot(e.clientX - g.from[0], e.clientY - g.from[1]) > 6)) return setDrag({ i: g.i, to: place(e) });
     if (!drawing || !start.current) return;
@@ -289,15 +447,18 @@ export function CoverageMap() {
     setDraft([Math.min(a, x), Math.min(b, y), Math.abs(x - a), Math.abs(y - b)]);
   };
   const cancel = () => {
+    clearTimeout(held.current);
     grab.current = null;
     start.current = null;
     setDrag(null);
     setDraft(null);
   };
   const up = () => {
+    clearTimeout(held.current);
     if (drag) {
       const { i, to } = drag;
-      setPoints((l) => l.map((p, n) => (n === i ? { ...p, x: to[0], y: to[1] } : p)));
+      if (i < 0) setCurrent((r) => ({ ...r, router: [to[0], to[1]] }));
+      else setPoints((l) => l.map((p, n) => (n === i ? { ...p, x: to[0], y: to[1] } : p)));
       dragged.current = true;
     }
     grab.current = null;
@@ -307,15 +468,26 @@ export function CoverageMap() {
     setDraft(null);
   };
   const click = (e: PointerEvent) => {
-    if (drawing || busy || blank || dragged.current) return;
+    if (busy || blank || dragged.current) return;
     const [x, y] = place(e);
     if (placing) {
-      setPlacing(false);
-      return setCurrent((r) => ({ ...r, router: [x, y] }));
+      setPlacing(null);
+      if (placing.kind === "router") return setCurrent((r) => ({ ...r, router: [x, y] }));
+      if (placing.kind === "point") return setPoints((l) => l.map((p, n) => (n === placing.i ? { ...p, x, y } : p)));
+      return setPlan((p) => ({ ...p, rooms: p.rooms.map((r, n) => (n === placing.i ? moveRoom(r, x, y, GRID, rows) : r)) }));
     }
-    // A tap on a point opens it.
-    const hit = pointAt(x, y, points);
-    if (hit >= 0) return setSel(hit === sel ? null : hit);
+    if (drawing) {
+      // Not a drag: a click on a room opens its menu.
+      if (roomAt(plan.rooms, x, y) >= 0) openMenu(e, true);
+      return;
+    }
+    const hit = itemAt(x, y, false);
+    if (hit) {
+      if (before) return setSel(hit.kind === "point" ? hit.i : null);
+      openMenu(e, false);
+      return;
+    }
+    if (sel != null) setSel(null);
     // While comparing, a tap would measure without the signal in sight.
     if (before) return;
     const again = ghosts[pointAt(x, y, ghosts)];
@@ -346,7 +518,7 @@ export function CoverageMap() {
   const save = async () => {
     setError(null);
     try {
-      setSaved(await api.mapSave(`ExoIPtools-coverage-${new Date().toLocaleDateString("sv")}.json`, toFile(plan)));
+      setSaved(await api.mapSave(fileName(points, new Date(), "json"), toFile(plan)));
     } catch (e) {
       setError(errText(e));
     }
@@ -363,8 +535,9 @@ export function CoverageMap() {
         : sum
           ? `${t("Good coverage")}: ${sum.good}% · ${t("Average")}: ${sum.mean} dBm · ${t("Weakest place")}: ${sum.weakest.rssi} dBm`
           : "";
-      const data = await picture64(plan, current, before, `${t("Coverage map")} · ${names}`, note);
-      setSaved(await api.mapSavePicture(`ExoIPtools-coverage-${new Date().toLocaleDateString("sv")}.png`, data));
+      const facts = before ? [`${roundName(plan.rounds[base!])}: ${about(plan.rounds[base!])}`, `${roundName(current)}: ${about(current)}`] : [about(current)];
+      const data = await picture64(plan, current, before, `${t("Coverage map")} · ${names}`, facts, note);
+      setSaved(await api.mapSavePicture(fileName(points, new Date(), "png"), data));
     } catch (e) {
       setError(errText(e));
     }
@@ -378,41 +551,77 @@ export function CoverageMap() {
   }, []);
   const high = size * plan.ratio;
   const rooms = draft ? [...plan.rooms, draft] : plan.rooms;
+  const put = (kind: Item) => (setSel(null), setPlacing(kind));
+
+  const menuItems = (): MenuItem[] => {
+    const { item, place: at } = menu!;
+    if (item?.kind === "point")
+      return [
+        { label: t("Measure again"), run: () => measure(points[item.i].x, points[item.i].y, item.i) },
+        { label: t("Move"), run: () => put(item) },
+        { label: t("Delete"), bad: true, run: () => (setPoints((l) => l.filter((_, i) => i !== item.i)), setSel(null)) },
+      ];
+    if (item?.kind === "router")
+      return [
+        { label: t("Move"), run: () => put(item) },
+        { label: t("Delete"), bad: true, run: () => setCurrent(({ router: _r, ...r }) => r) },
+      ];
+    const here: MenuItem[] = [
+      { label: t("Measure here"), run: () => measure(at[0], at[1], null) },
+      { label: t("The router is here"), run: () => setCurrent((r) => ({ ...r, router: [at[0], at[1]] })) },
+    ];
+    if (item?.kind === "room")
+      return [
+        ...(drawing ? [] : here),
+        { label: t("Move the room"), run: () => put(item) },
+        { label: t("Delete the room"), bad: true, run: () => setPlan((p) => ({ ...p, rooms: p.rooms.filter((_, i) => i !== item.i) })) },
+      ];
+    return drawing ? [] : here;
+  };
+  const menuPoint = menu?.item?.kind === "point" ? points[menu.item.i] : undefined;
+  const mixed = new Set(points.map((p) => p.ssid ?? "")).size > 1;
 
   return (
     <>
       <div className="toolbar">
-        <button type="button" className="btn small" disabled={!!busy} onClick={() => picture.current?.click()}>
-          {t("Load a plan")}
-        </button>
-        <button type="button" className={"btn small" + (drawing ? " primary" : "")} disabled={!!busy} onClick={() => (setDrawing(!drawing), setPlacing(false))}>
-          {drawing ? t("Done drawing") : t("Draw rooms")}
-        </button>
+        <Tool icon={ICONS.image} label={t("Load a plan")} text={blank && !drawing} disabled={!!busy} onClick={() => picture.current?.click()} />
+        <Tool icon={ICONS.rooms} label={drawing ? t("Done drawing") : t("Draw rooms")} text={blank || drawing} on={drawing} disabled={!!busy} onClick={() => (setDrawing(!drawing), setPlacing(null))} />
         {blank || drawing ? null : (
-          <button type="button" className={"btn small" + (placing ? " primary" : "")} disabled={!!busy} onClick={() => setPlacing(!placing)}>
-            {t("Place the router")}
-          </button>
+          <Tool icon={ICONS.router} label={t("Place the router")} on={placing?.kind === "router"} disabled={!!busy} onClick={() => (placing ? setPlacing(null) : put({ kind: "router" }))} />
         )}
-        {drawing && plan.rooms.length ? (
-          <button type="button" className="btn ghost small" onClick={() => setPlan((p) => ({ ...p, rooms: p.rooms.slice(0, -1) }))}>
-            {t("Undo")}
-          </button>
-        ) : null}
+        {drawing && plan.rooms.length ? <Tool icon={ICONS.undo} label={t("Undo")} onClick={() => setPlan((p) => ({ ...p, rooms: p.rooms.slice(0, -1) }))} /> : null}
+        <select
+          className="cov-net"
+          aria-label={t("Network to measure")}
+          title={t("Network to measure")}
+          disabled={!!busy || looking}
+          value={other ? `${other.band}|${other.ssid}` : ""}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === "?") return void look();
+            setOther(v ? { band: Number(v[0]) as Band, ssid: v.slice(2) } : null);
+          }}
+        >
+          <option value="">{looking ? t("Scanning all channels, up to 10 seconds…") : t("My network (connected)")}</option>
+          {other && !around.some((n) => n.ssid === other.ssid && n.band === other.band) ? <option value={`${other.band}|${other.ssid}`}>{`${other.ssid} · ${bandName(other.band)} GHz`}</option> : null}
+          {around.map((n) => (
+            <option key={`${n.band}|${n.ssid}`} value={`${n.band}|${n.ssid}`}>
+              {`${n.ssid} · ${bandName(n.band)} GHz · ${n.rssi} dBm`}
+            </option>
+          ))}
+          <option value="?">{around.length ? t("Search again…") : t("Another network…")}</option>
+        </select>
         <span className="spacer" />
-        <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => file.current?.click()}>
-          {t("Open file")}
-        </button>
+        <Tool icon={ICONS.open} label={t("Open file")} disabled={!!busy} onClick={() => file.current?.click()} />
         {blank && !points.length ? null : (
           <>
-            <button type="button" className="btn ghost small" disabled={!!busy} onClick={save}>
-              {t("Save file")}
-            </button>
-            <button type="button" className="btn ghost small" disabled={!!busy || !points.length} onClick={savePicture}>
-              {t("Save picture")}
-            </button>
+            <Tool icon={ICONS.save} label={t("Save file")} disabled={!!busy} onClick={save} />
+            <Tool icon={ICONS.picture} label={t("Save picture")} disabled={!!busy || !points.length} onClick={savePicture} />
             <button
               type="button"
-              className={"btn small " + (asking ? "stop" : "ghost")}
+              className={"btn small " + (asking ? "stop" : "ghost cov-tool")}
+              title={t("New map")}
+              aria-label={asking ? undefined : t("New map")}
               disabled={!!busy}
               onBlur={() => setAsking(false)}
               onClick={() => {
@@ -421,12 +630,12 @@ export function CoverageMap() {
                 setPlan(emptyPlan());
                 setRound(0);
                 setBase(null);
-                setPlacing(false);
+                setPlacing(null);
                 setSel(null);
                 setSaved(null);
               }}
             >
-              {asking ? t("Delete the plan and all measurements?") : t("New map")}
+              {asking ? t("Delete the plan and all measurements?") : ICONS.clear}
             </button>
           </>
         )}
@@ -434,6 +643,34 @@ export function CoverageMap() {
         <input ref={file} type="file" hidden onChange={(e) => (openFile(e.target.files?.[0]), (e.target.value = ""))} />
       </div>
       <ErrorBox error={error} />
+      {other ? (
+        <div className="muted">{t("The signal of {name} is taken from a scan: about 20 seconds at each place, and one reading instead of six.", { name: other.ssid })}</div>
+      ) : null}
+      {mixed ? <div className="warn">{t("This round has points of different networks, and the colours mix them. Start a new round for each network.")}</div> : null}
+      {menu ? (
+        <PopMenu
+          at={menu}
+          head={menuPoint ? `${menuPoint.rssi} dBm · ${menuPoint.ssid ?? ""} ${bandName(menuPoint.band as Band)} GHz` : menu.item?.kind === "router" ? t("router") : undefined}
+          items={menuItems()}
+          onClose={() => setMenu(null)}
+        >
+          {menuPoint ? (
+            <input
+              className="cov-rename"
+              value={menuPoint.name ?? ""}
+              maxLength={40}
+              placeholder={t("Name of the place")}
+              aria-label={t("Name of the place")}
+              onChange={(e) => {
+                const name = e.target.value;
+                const i = (menu.item as { i: number }).i;
+                setPoints((l) => l.map(({ name: _n, ...p }, n) => (n === i ? { ...p, ...(name ? { name } : {}) } : l[n])));
+              }}
+              onKeyDown={(e) => e.key === "Enter" && setMenu(null)}
+            />
+          ) : null}
+        </PopMenu>
+      ) : null}
       {saved ? (
         <div className="muted">
           {t("Saved: {path}", { path: saved })}{" "}
@@ -449,11 +686,15 @@ export function CoverageMap() {
         <div className="card-title cov-title">
           <span className={busy ? "warn" : ""}>
             {busy
-              ? t("Measuring, stand still… {n} of {all}", { n: busy.done, all: READS })
-              : drawing
-                ? t("Drag on the field to draw a room.")
-                : placing
+              ? busy.since
+                ? t("Scanning, stand still, up to 20 seconds… {n} s", { n: Math.round((Date.now() - busy.since) / 1000) })
+                : t("Measuring, stand still… {n} of {all}", { n: busy.done, all: READS })
+              : placing
+                ? placing.kind === "router"
                   ? t("Tap the place where the router stands.")
+                  : t("Tap the new place.")
+                : drawing
+                  ? t("Drag on the field to draw a room. A click on a room opens its menu.")
                   : before
                     ? t("Green: the signal got stronger, red: weaker. The numbers are dB.")
                     : blank
@@ -468,15 +709,21 @@ export function CoverageMap() {
             </button>
           ) : null}
         </div>
+        {points.length ? <div className="muted cov-about">{about(current)}</div> : null}
         <div
           ref={box}
-          className={"cov-plan" + (drawing ? " drawing" : "") + (blank && !drawing ? " blank" : "")}
+          className={"cov-plan" + (drawing && !placing ? " drawing" : "") + (blank && !drawing ? " blank" : "")}
           style={{ aspectRatio: `1 / ${plan.ratio}`, maxWidth: `min(1000px, ${Math.round(70 / plan.ratio)}vh)`, backgroundSize: `${100 / GRID}% ${100 / rows}%` }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={cancel}
           onClick={(e) => click(e as unknown as PointerEvent)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            // A finger has its own timer.
+            if (!held.current || (e.nativeEvent as unknown as PointerEvent).pointerType !== "touch") openMenu(e, true);
+          }}
         >
           {plan.image ? <img src={plan.image} alt="" draggable={false} /> : null}
           <canvas ref={heat} />
@@ -496,11 +743,16 @@ export function CoverageMap() {
                   <text textAnchor="middle" y="4">
                     {text}
                   </text>
+                  {p.name ? (
+                    <text className="cov-name" textAnchor="middle" y="28">
+                      {p.name}
+                    </text>
+                  ) : null}
                 </g>
               );
             })}
             {current.router ? (
-              <g className="cov-router" transform={`translate(${current.router[0] * size} ${current.router[1] * high})`}>
+              <g className="cov-router" transform={`translate(${(drag?.i === -1 ? drag.to[0] : current.router[0]) * size} ${(drag?.i === -1 ? drag.to[1] : current.router[1]) * high})`}>
                 <path className="edge" d={ROUTER} />
                 <path d={ROUTER} />
               </g>
@@ -524,23 +776,8 @@ export function CoverageMap() {
         <div className="toolbar cov-chosen">
           <span className={"b " + signalTone(chosen.rssi)}>{chosen.rssi} dBm</span>
           <span className="muted">
-            {[chosen.ssid, `${bandName(chosen.band as 2 | 5 | 6)} GHz`, `${t("Channel")} ${chosen.channel}`, new Date(chosen.at).toLocaleString()].filter(Boolean).join(" · ")}
+            {[chosen.name, chosen.ssid, `${bandName(chosen.band as 2 | 5 | 6)} GHz`, `${t("Channel")} ${chosen.channel}`, new Date(chosen.at).toLocaleString()].filter(Boolean).join(" · ")}
           </span>
-          <span className="spacer" />
-          <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => measure(chosen.x, chosen.y, sel)}>
-            {t("Measure again")}
-          </button>
-          <button
-            type="button"
-            className="btn ghost small"
-            disabled={!!busy}
-            onClick={() => {
-              setPoints((l) => l.filter((_, i) => i !== sel));
-              setSel(null);
-            }}
-          >
-            {t("Delete")}
-          </button>
         </div>
       ) : null}
 

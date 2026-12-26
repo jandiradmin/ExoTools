@@ -77,6 +77,26 @@ fn keep_awake(app: tauri::AppHandle, on: bool) {
     let _ = (app, on);
 }
 
+/// macOS gives an app 256 open files and sockets, and scanning a home with fifty devices needs about
+/// that many: names went missing and pings failed. Ask for more; returns the limit now in force.
+#[cfg(unix)]
+pub(crate) fn more_files() -> u64 {
+    unsafe {
+        let mut l = std::mem::zeroed::<libc::rlimit>();
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut l) != 0 {
+            return 0;
+        }
+        let want = l.rlim_max.min(4096);
+        if l.rlim_cur < want {
+            let more = libc::rlimit { rlim_cur: want, rlim_max: l.rlim_max };
+            if libc::setrlimit(libc::RLIMIT_NOFILE, &more) == 0 {
+                return want as u64;
+            }
+        }
+        l.rlim_cur as u64
+    }
+}
+
 /// IP family preference coming from the UI.
 #[derive(serde::Deserialize, Clone, Copy, Default, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -183,6 +203,8 @@ mod clean_tests {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(unix)]
+    more_files();
     use tauri::Manager;
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     // Restores window position and size from the previous session.

@@ -1,10 +1,9 @@
-import { FormEvent, useMemo, useRef, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import {
   api,
   cleanHost,
   errText,
   Family,
-  Job,
   LedEvent,
   MtPorts,
 } from "../lib/api";
@@ -17,6 +16,7 @@ import {
   RunButton,
   Stat,
   useHistory,
+  useJob,
 } from "../lib/ui";
 import { t } from "../lib/i18n";
 
@@ -218,7 +218,7 @@ export function LedPingTool() {
   const [cycle, setCycle] = useState(0);
   const [sent, setSent] = useState(0);
   const [recv, setRecv] = useState<number | null>(null);
-  const job = useRef<Job | null>(null);
+  const [job, clear] = useJob();
 
   const mtMode = method !== "traffic";
   const isSnmp = method === "snmp";
@@ -285,7 +285,8 @@ export function LedPingTool() {
 
   const start = async (e?: FormEvent, override?: string) => {
     e?.preventDefault();
-    if (running) return;
+    // A port of a real switch is being blinked: only Stop ends that.
+    if (running && mtMode) return;
     const h = cleanHost(override ?? host);
     if (mtMode) {
       if (!mtPort) {
@@ -356,6 +357,7 @@ export function LedPingTool() {
     }
     setHost(h);
     history.add(h);
+    if (!(await clear())) return;
     setError(null);
     setTarget("");
     setSent(0);

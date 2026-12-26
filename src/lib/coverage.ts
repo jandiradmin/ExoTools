@@ -12,10 +12,15 @@ export interface Point {
   ssid?: string | null;
   bssid?: string | null;
   at: number;
+  /** What the user calls the place. */
+  name?: string;
 }
 export interface Round {
   name: string;
   points: Point[];
+  /** Addresses at the time of the walk: this device's and the router's. */
+  ip?: string;
+  gateway?: string;
   /** Where the router stood, 0…1. */
   router?: [number, number];
 }
@@ -185,12 +190,50 @@ export function colour(points: Point[], before: Point[] | null, x: number, y: nu
   return e && e.near < REACH ? `hsl(${signalHue(e.rssi)} 85% 48% / ${(0.55 * fade(e.near)).toFixed(3)})` : null;
 }
 
+/** The networks of these points with their channels, the most measured first. */
+export function networks(points: Point[]): { ssid: string; band: number; channels: number[]; count: number }[] {
+  const out = new Map<string, { ssid: string; band: number; channels: number[]; count: number }>();
+  for (const p of points) {
+    const key = `${p.band}|${p.ssid ?? ""}`;
+    const n = out.get(key) ?? { ssid: p.ssid ?? "", band: p.band, channels: [], count: 0 };
+    n.count++;
+    if (p.channel && !n.channels.includes(p.channel)) n.channels.push(p.channel);
+    out.set(key, n);
+  }
+  return [...out.values()].sort((a, b) => b.count - a.count);
+}
+
+/** File name with the network, the day and the time: "ExoIPtools-coverage-Home-2026-12-26_13-05.png". */
+export function fileName(points: Point[], now: Date, ext: string): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  const ssid = (networks(points)[0]?.ssid ?? "").replace(/[^\p{L}\p{N}_-]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 32);
+  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}_${two(now.getHours())}-${two(now.getMinutes())}`;
+  return ["ExoIPtools-coverage", ssid, day].filter(Boolean).join("-") + "." + ext;
+}
+
+/** The room at a place: the smallest one, when they lie in each other. -1 = none. */
+export function roomAt(rooms: Room[], x: number, y: number): number {
+  let best = -1;
+  rooms.forEach(([a, b, w, h], i) => {
+    if (x < a || y < b || x > a + w || y > b + h) return;
+    if (best < 0 || w * h < rooms[best][2] * rooms[best][3]) best = i;
+  });
+  return best;
+}
+/** A room with its middle at a place, whole inside the plan and on the grid of `cols` × `rows`. */
+export function moveRoom([, , w, h]: Room, x: number, y: number, cols: number, rows: number): Room {
+  const at = (v: number, size: number, n: number) => Math.max(0, Math.min(1 - size, Math.round((v - size / 2) * n) / n));
+  return [at(x, w, cols), at(y, h, rows), w, h];
+}
+
 export function toFile(plan: Plan): string {
   return JSON.stringify({ exoiptools: "coverage", v: 1, ...plan });
 }
 
 const num = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && v >= lo && v <= hi;
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : null);
+
+const addr = (v: unknown) => typeof v === "string" && /^[0-9a-fA-F.:]{3,45}$/.test(v);
 
 /** Read a saved plan; null when it is something else. Nothing from the file is trusted. */
 export function fromFile(text: string): Plan | null {
@@ -204,12 +247,14 @@ export function fromFile(text: string): Plan | null {
   // Only a picture inside the file: never an address to load.
   const image = typeof d.image === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.image) ? d.image : null;
   const rooms = (Array.isArray(d.rooms) ? d.rooms : []).filter((r: unknown) => Array.isArray(r) && r.length === 4 && r.every((v) => num(v, 0, 1))).slice(0, 200);
-  const rounds: Round[] = d.rounds.slice(0, 20).map((r: { name?: unknown; points?: unknown; router?: unknown }, i: number) => ({
+  const rounds: Round[] = d.rounds.slice(0, 20).map((r: { name?: unknown; points?: unknown; router?: unknown; ip?: unknown; gateway?: unknown }, i: number) => ({
     name: str(r?.name, 60) || String(i + 1),
     points: (Array.isArray(r?.points) ? r.points : [])
       .filter((p: Point) => p && num(p.x, 0, 1) && num(p.y, 0, 1) && num(p.rssi, -120, 0) && num(p.band, 2, 6))
       .slice(0, 500)
-      .map((p: Point) => ({ x: p.x, y: p.y, rssi: p.rssi, band: p.band, channel: num(p.channel, 1, 250) ? p.channel : 0, ssid: str(p.ssid, 64), bssid: str(p.bssid, 20), at: num(p.at, 0, 1e14) ? p.at : 0 })),
+      .map((p: Point) => ({ x: p.x, y: p.y, rssi: p.rssi, band: p.band, channel: num(p.channel, 1, 250) ? p.channel : 0, ssid: str(p.ssid, 64), bssid: str(p.bssid, 20), at: num(p.at, 0, 1e14) ? p.at : 0, ...(str(p.name, 40) ? { name: str(p.name, 40)! } : {}) })),
+    ...(addr(r?.ip) ? { ip: r.ip as string } : {}),
+    ...(addr(r?.gateway) ? { gateway: r.gateway as string } : {}),
     ...(Array.isArray(r?.router) && r.router.length === 2 && r.router.every((v) => num(v, 0, 1)) ? { router: r.router as [number, number] } : {}),
   }));
   return { image, ratio: d.ratio, rooms, rounds: rounds.length ? rounds : emptyPlan().rounds };

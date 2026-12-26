@@ -1,10 +1,29 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
-import { api, errText, keepAwake, MOBILE, Job, HIDDEN_ON_MOBILE, LanEvent, LanHost, mapBox, openTool, openInBrowser } from "../lib/api";
+import { FormEvent, useEffect, useState } from "react";
+import { api, errText, keepAwake, MOBILE, HIDDEN_ON_MOBILE, LanEvent, LanHost, mapBox, openTool, openInBrowser } from "../lib/api";
 import { t } from "../lib/i18n";
 import { OsLogo } from "../lib/oslogo";
-import { ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, Stat, Copyable } from "../lib/ui";
+import { learn, Names, recall, sortHosts, SortKey } from "../lib/lanlist";
+import { ActionMenu, ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, useJob, Stat, Copyable } from "../lib/ui";
 
-const ipNum = (ip: string) => ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
+const NAMES_KEY = "exotools.lan.names";
+const savedNames = (): Names => {
+  try {
+    const v = JSON.parse(localStorage.getItem(NAMES_KEY) ?? "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+};
+/** Columns of the list, for the phone's "Sort by" as well. */
+const COLUMNS: [SortKey, string][] = [
+  ["ip", "IP address"],
+  ["seen", "Appeared"],
+  ["name", "Name"],
+  ["os", "OS"],
+  ["mac", "MAC address"],
+  ["vendor", "Vendor"],
+  ["ping", "Ping"],
+];
 
 /** 5 s → "0:05", 90 s → "1:30", an hour and more → "1:02:03". */
 function clock(ms: number): string {
@@ -48,7 +67,10 @@ export function LanScanTool() {
   const [done, setDone] = useState(0);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [hosts, setHosts] = useState<Record<string, LanHost>>({});
-  const job = useRef<Job | null>(null);
+  const [known, setKnown] = useState(savedNames);
+  /** Null: new devices first, then by address. */
+  const [sort, setSort] = useState<{ key: SortKey; down: boolean } | null>(null);
+  const [job, clear] = useJob();
 
   // "x ago" ticks while the scan runs and freezes when it stops.
   useEffect(() => {
@@ -65,7 +87,7 @@ export function LanScanTool() {
 
   const start = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (running) return;
+    if (!(await clear())) return;
     setError(null);
     setBlocked(false);
     setHosts({});
@@ -95,7 +117,7 @@ export function LanScanTool() {
     try {
       await j.done;
     } catch (err) {
-      setError(errText(err));
+      setError(t(errText(err)));
     } finally {
       setNow(Date.now());
       setRunning(false);
@@ -103,9 +125,22 @@ export function LanScanTool() {
     }
   };
 
-  const all = Object.values(hosts).sort(
-    // New devices first, the latest on top; the rest by address.
-    (a, b) => Number(b.isNew) - Number(a.isNew) || (a.isNew ? b.firstSeenMs - a.firstSeenMs : 0) || ipNum(a.ip) - ipNum(b.ip),
+  // Names from this scan are kept, and stand in for devices that sleep through the next one.
+  useEffect(() => {
+    const next = learn(known, Object.values(hosts), Date.now());
+    if (next === known) return;
+    setKnown(next);
+    try {
+      localStorage.setItem(NAMES_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [hosts, known]);
+
+  const all = sortHosts(
+    Object.values(hosts).map((h) => recall(known, h)),
+    sort?.key ?? null,
+    sort?.down,
   );
   const fresh = all.filter((h) => h.isNew).length;
   const watching = running && watch && elapsed != null;
@@ -129,6 +164,17 @@ export function LanScanTool() {
           }`,
       ),
     ].join("\n");
+
+  const alone = elapsed != null && !blocked && total > 2 && done >= total && all.every((h) => h.isSelf || h.isGateway);
+  const by = (key: SortKey) => setSort(sort?.key !== key ? { key, down: false } : { key, down: !sort.down });
+  const arrow = (key: SortKey) => (sort?.key === key ? (sort.down ? " ↓" : " ↑") : "");
+  const head = (key: SortKey, label: string) => (
+    <button type="button" className={"th-sort" + (sort?.key === key ? " sorted" : "")} onClick={() => by(key)}>
+      {label}
+      {arrow(key)}
+    </button>
+  );
+  const sorted = (...keys: SortKey[]) => (sort && keys.includes(sort.key) ? (sort.down ? "descending" : "ascending") : undefined);
 
   return (
     <div className="tool">
@@ -160,6 +206,12 @@ export function LanScanTool() {
         <div className="error">
           {t("macOS is blocking ExoIPtools from the local network, so only the router and this computer show up.")}{" "}
           {t("Turn on ExoIPtools in System Settings → Privacy & Security → Local Network, then scan again (restart ExoIPtools if it does not help).")}
+        </div>
+      ) : null}
+
+      {alone ? (
+        <div className="muted">
+          {t("Nobody else answered, though the network was asked several times. A guest Wi-Fi keeps its devices apart, and a VPN can hide them.")}
         </div>
       ) : null}
 
@@ -199,6 +251,23 @@ export function LanScanTool() {
         {all.length > 5 ? (
           <input className="filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Filter…")} spellCheck={false} />
         ) : null}
+        {all.length > 1 ? (
+          <select
+            className="lan-sort"
+            aria-label={t("Sort by")}
+            value={sort ? `${sort.key}${sort.down ? "-" : ""}` : ""}
+            onChange={(e) => setSort(e.target.value ? { key: e.target.value.replace("-", "") as SortKey, down: e.target.value.endsWith("-") } : null)}
+          >
+            <option value="">{t("Sort by")}…</option>
+            {COLUMNS.flatMap(([key, label]) =>
+              ["", "-"].map((d) => (
+                <option key={key + d} value={key + d}>
+                  {t(label)} {d ? "↓" : "↑"}
+                </option>
+              )),
+            )}
+          </select>
+        ) : null}
         {all.length && info ? (
           <button type="button" className="btn ghost small" onClick={() => mapBox.put({ network: info.network, hosts: all, finished: elapsed != null && done >= total && !blocked && !watch })}>
             {t("Show as map")}
@@ -208,72 +277,81 @@ export function LanScanTool() {
       </div>
 
       <div className="card table-wrap">
-        <table className="table hops lan">
+        <table className="table hops lan snug">
           <thead>
             <tr>
-              <th>{t("IP address")}</th>
-              <th>{t("Appeared")}</th>
-              <th>{t("Name")}</th>
-              <th>{t("OS")}</th>
-              <th>{t("MAC address · vendor")}</th>
-              <th className="r">{t("Ping")}</th>
-              <th className="r acts-col">{t("Actions")}</th>
+              <th aria-sort={sorted("ip")}>{head("ip", t("IP address"))}</th>
+              <th aria-sort={sorted("seen")}>{head("seen", t("Appeared"))}</th>
+              <th aria-sort={sorted("name")}>{head("name", t("Name"))}</th>
+              <th aria-sort={sorted("os")}>{head("os", t("OS"))}</th>
+              <th aria-sort={sorted("mac", "vendor")}>
+                <span className="lan-mac">
+                  <span className="mono-col">{head("mac", t("MAC address"))}</span>
+                  {head("vendor", t("Vendor"))}
+                </span>
+              </th>
+              <th aria-sort={sorted("ping")}>{head("ping", t("Ping"))}</th>
+              <th className="acts-col">{t("Actions")}</th>
+              <th className="fill" aria-hidden="true" />
             </tr>
           </thead>
           <tbody>
             {list.map((h) => (
               <tr key={h.ip} className={h.isNew ? "fresh" : undefined}>
-                <td className="mono b nowrap">
+                <td className="mono b nowrap lan-ip">
                   <Copyable value={h.ip} />
-                  {h.isSelf || h.isGateway ? (
-                    <div className="role">
-                      <span className="pill">{h.isSelf ? t("this computer") : t("router")}</span>
-                    </div>
-                  ) : null}
-                  <div className="acts-inline">
-                    <RowActions ip={h.ip} />
-                  </div>
                 </td>
-                <td className="nowrap tnum">
+                <td className="nowrap tnum lan-seen">
                   <span title={new Date(h.firstSeenMs).toLocaleTimeString()}>{t("{time} ago", { time: ago(h) })}</span>
                   {h.isNew ? <span className="pill new">{t("NEW")}</span> : null}
                 </td>
-                <td>
-                  {h.hostname ? <Copyable value={h.hostname} /> : h.friendly ? null : <span className="muted">—</span>}
-                  {h.friendly ? <div className={h.hostname ? "muted" : ""}>{h.friendly}</div> : null}
-                  {h.model ? <div className="muted small-text">{h.model}</div> : null}
-                  {h.services?.length ? (
-                    <div className="svc-row">
-                      {h.services.map((s) => (
-                        <span key={s} className="svc">
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
+                <td className="lan-who">
+                  <div className="lan-name" title={[[h.hostname, h.friendly, h.model].filter(Boolean).join(" · "), h.recalled ? t("The name is from an earlier scan: the device did not say it now.") : "", ...(h.services ?? [])].filter(Boolean).join("\n")}>
+                    {h.isSelf || h.isGateway ? <span className="pill">{h.isSelf ? t("this computer") : t("router")}</span> : null}
+                    {h.hostname ? <Copyable value={h.hostname} className={h.recalled ? "muted" : undefined} /> : h.friendly || h.isSelf || h.isGateway ? null : <span className="muted">—</span>}
+                    {h.friendly ? <span className={h.hostname || h.recalled ? "muted" : ""}>{h.friendly}</span> : null}
+                    {h.model ? <span className="muted small-text">{h.model}</span> : null}
+                    {h.services?.length ? (
+                      <span className="svc-row">
+                        {h.services.map((s) => (
+                          <span key={s} className="svc">
+                            {s}
+                          </span>
+                        ))}
+                      </span>
+                    ) : null}
+                  </div>
                 </td>
                 <td className="os-col">
                   <OsCell h={h} />
                 </td>
-                <td>
-                  <div className="mono nowrap">{h.mac ? <Copyable value={h.mac} /> : <span className="muted">—</span>}</div>
-                  {h.mac ? (
-                    <div className="ellip vendor muted" title={vendorText(h, true)}>
-                      {vendorText(h, true) || t("unknown vendor")}
-                    </div>
-                  ) : null}
+                <td className="lan-hw">
+                  <div className="lan-mac">
+                    <span className="mono nowrap mono-col">{h.mac ? <Copyable value={h.mac} /> : <span className="muted">—</span>}</span>
+                    {h.mac ? (
+                      <span className="ellip vendor muted" title={vendorText(h, true)}>
+                        {vendorText(h, true) || t("unknown vendor")}
+                      </span>
+                    ) : null}
+                  </div>
                 </td>
-                <td className="r mono nowrap">
+                <td className="mono nowrap lan-ping">
                   {h.isSelf ? <span className="muted">—</span> : h.rttMs != null ? `${h.rttMs.toFixed(1)} ms` : <span className="muted" title={t("Answers ARP but not ping")}>{t("no reply")}</span>}
                 </td>
-                <td className="r nowrap acts-col">
+                <td className="nowrap acts-col">
                   <RowActions ip={h.ip} />
+                  <ActionMenu
+                    value={h.ip}
+                    dots
+                    details={[h.hostname, h.friendly, h.model, (h.services ?? []).join(", "), h.os ? h.os.name + (h.os.sure ? "" : ` (${t("probably")})`) : "", [h.mac, vendorText(h, true)].filter(Boolean).join(" · ")]}
+                  />
                 </td>
+                <td className="fill" aria-hidden="true" />
               </tr>
             ))}
             {list.length === 0 ? (
               <tr>
-                <td colSpan={7} className="empty">
+                <td colSpan={8} className="empty">
                   {running
                     ? t("Scanning… devices appear here as they answer.")
                     : q && all.length

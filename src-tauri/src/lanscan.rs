@@ -487,6 +487,14 @@ impl State {
     fn found(&self) -> usize {
         self.hosts.lock().unwrap().len()
     }
+    /// Nobody but this machine and the router, which are known without asking.
+    fn lonely(&self) -> bool {
+        self.hosts.lock().unwrap().values().all(|h| h.is_self || h.is_gateway)
+    }
+    fn nameless(&self) -> Vec<Ipv4Addr> {
+        let hosts = self.hosts.lock().unwrap();
+        hosts.iter().filter(|(_, h)| !h.is_self && h.hostname.is_none() && h.friendly.is_none()).map(|(ip, _)| *ip).collect()
+    }
 }
 
 #[derive(Serialize)]
@@ -574,23 +582,31 @@ pub async fn scan(
     }
 
     // Names are looked up in the background as hosts appear.
-    let name_sem = Arc::new(tokio::sync::Semaphore::new(32));
+    // Each lookup holds about ten sockets.
+    let name_sem = Arc::new(tokio::sync::Semaphore::new(24));
+    let over = Arc::new(AtomicBool::new(false));
     let name_tasks: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>> = Arc::default();
     let want_names = opts.names;
     let lookup_name = {
         let st = st.clone();
         let sem = name_sem.clone();
         let tasks = name_tasks.clone();
+        let over = over.clone();
         move |ip: Ipv4Addr| {
             if !want_names {
                 return;
             }
             let st = st.clone();
             let sem = sem.clone();
+            let over = over.clone();
             let mut tasks = tasks.lock().unwrap();
             tasks.retain(|t| !t.is_finished());
             tasks.push(tokio::spawn(async move {
                 let _permit = sem.acquire().await;
+                // The scan ended while this one was in the queue: leave the sockets to the next scan.
+                if over.load(Ordering::Relaxed) {
+                    return;
+                }
                 let (r, id) = tokio::join!(
                     tokio::time::timeout(Duration::from_secs(5), tokio::task::spawn_blocking(move || system_name(ip))),
                     crate::lanid::identify(ip),
@@ -679,6 +695,12 @@ pub async fn scan(
     // A pass costs a ping (and on phones a dozen TCP connects) per address: be gentler on batteries.
     let interval = Duration::from_secs(if cfg!(any(target_os = "ios", target_os = "android")) { 15 } else { 4 });
     let mut pass = 0u32;
+    // Watching: a second opening sweep catches devices that slept through the first one, so they
+    // are not reported as new.
+    let mut opening_passes = if watch { 2 } else { 1 };
+    let mut again = 2;
+    let mut asked: HashMap<Ipv4Addr, u8> = HashMap::new();
+    let mut moved = false;
     loop {
         // Fresh sockets for every later pass: iOS closes them while the app is suspended, and they can
         // go stale when a computer sleeps or changes networks. Watching has to survive both.
@@ -687,6 +709,25 @@ pub async fn scan(
             {
                 icmp = icmp_client();
                 udp = tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok();
+            }
+            // On another network now: the addresses being asked are not there any more.
+            if opts.network.trim().is_empty() {
+                if let Ok(Ok((n, p, l))) = tauri::async_runtime::spawn_blocking(|| plan("")).await {
+                    if l.ip.is_some() && (n, p) != (net, prefix) {
+                        moved = true;
+                        break;
+                    }
+                }
+            }
+            // A device that slept when it was asked for its name gets a few more chances.
+            if pass % 5 == 0 {
+                for ip in st.nameless() {
+                    let n = asked.entry(ip).or_default();
+                    if *n < 4 {
+                        *n += 1;
+                        lookup_name(ip);
+                    }
+                }
             }
         }
         let probes = futures_util::stream::iter(targets.iter().copied().enumerate())
@@ -771,10 +812,15 @@ pub async fn scan(
         #[cfg(not(windows))]
         pause(Duration::from_millis(800), cancel).await;
 
-        // Watching: a second opening sweep catches devices that slept through the first one, so they
-        // are not reported as new.
-        let opening_passes = if watch { 2 } else { 1 };
         pass += 1;
+        // Now and then a whole sweep gets no answer at all (the radio was away): one silent sweep
+        // does not prove that nobody is there.
+        if pass == opening_passes && again > 0 && total > 1 && st.lonely() && !cancel.load(Ordering::Relaxed) {
+            again -= 1;
+            opening_passes += 1;
+            pause(Duration::from_millis(700), cancel).await;
+            continue;
+        }
         if pass == opening_passes || (pass < opening_passes && cancel.load(Ordering::Relaxed)) {
             // Without `watch` the poller stops here, after one last look at the table.
             #[cfg(not(windows))]
@@ -796,7 +842,9 @@ pub async fn scan(
             let blocked = cfg!(target_os = "macos")
                 && !cancel.load(Ordering::Relaxed)
                 && done > 0
-                && arp_seen.load(Ordering::Relaxed) == 0;
+                && arp_seen.load(Ordering::Relaxed) == 0
+                // Others answered the ping: the network is open, only the table is hidden.
+                && st.lonely();
             (st.emit)(LanEvent::Done {
                 elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
                 done,
@@ -814,15 +862,82 @@ pub async fn scan(
             break;
         }
     }
+    over.store(true, Ordering::Relaxed);
     sweep_done.store(true, Ordering::Relaxed);
     #[cfg(not(windows))]
     let _ = poller.await;
+    if moved {
+        return Err("This device moved to another network. Scan again.".into());
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Watching the real network for half a minute: ends by itself only when something is wrong. Counts only.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn live_watch() {
+        #[cfg(unix)]
+        crate::more_files();
+        let hosts: Arc<Mutex<HashMap<String, Host>>> = Arc::default();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (h, c) = (hosts.clone(), cancel.clone());
+        tokio::spawn(async move {
+            for _ in 0..6 {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                let h = h.lock().unwrap();
+                let named = h.values().filter(|x| x.hostname.is_some() || x.friendly.is_some()).count();
+                println!("hosts {} named {named} new {}", h.len(), h.values().filter(|x| x.is_new).count());
+            }
+            c.store(true, Ordering::Relaxed);
+        });
+        let opts = LanOpts { network: String::new(), timeout_ms: 1000, names: true, watch: true };
+        let h = hosts.clone();
+        let t = Instant::now();
+        scan(&opts, move |e| { if let LanEvent::Host(x) = e { h.lock().unwrap().insert(x.ip.clone(), x); } }, &cancel).await.unwrap();
+        println!("ended after {:.1}s", t.elapsed().as_secs_f64());
+        assert!(t.elapsed() > Duration::from_secs(29));
+    }
+
+    /// Several scans in a row on the real network: `ulimit -n 256` is what macOS gives an app.
+    /// Prints counts only.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn live_repeat() {
+        #[cfg(unix)]
+        println!("limit {}", crate::more_files());
+        for run in 0..6 {
+            let hosts: Arc<Mutex<HashMap<String, Host>>> = Arc::default();
+            let peak = Arc::new(AtomicUsize::new(0));
+            let over = Arc::new(AtomicBool::new(false));
+            let watch = {
+                let (peak, over) = (peak.clone(), over.clone());
+                std::thread::spawn(move || {
+                    while !over.load(Ordering::Relaxed) {
+                        let n = std::fs::read_dir("/dev/fd").map(|d| d.count()).unwrap_or(999);
+                        peak.fetch_max(n, Ordering::Relaxed);
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                })
+            };
+            let opts = LanOpts { network: String::new(), timeout_ms: 1000, names: true, watch: false };
+            let h = hosts.clone();
+            let t = Instant::now();
+            let r = scan(&opts, move |e| { if let LanEvent::Host(x) = e { h.lock().unwrap().insert(x.ip.clone(), x); } }, &AtomicBool::new(false)).await;
+            over.store(true, Ordering::Relaxed);
+            watch.join().unwrap();
+            let h = hosts.lock().unwrap();
+            println!(
+                "run {run}: {:?} hosts {} mac {} ping {} named {} peak fds {} left {} in {:.1}s",
+                r.is_ok(), h.len(), h.values().filter(|x| x.mac.is_some()).count(), h.values().filter(|x| x.rtt_ms.is_some()).count(),
+                h.values().filter(|x| x.hostname.is_some() || x.friendly.is_some()).count(),
+                peak.load(Ordering::Relaxed), std::fs::read_dir("/dev/fd").map(|d| d.count()).unwrap_or(999), t.elapsed().as_secs_f64()
+            );
+        }
+    }
 
     #[test]
     fn networks() {
