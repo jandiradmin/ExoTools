@@ -12,6 +12,13 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**1.17.0**
+- **LAN scan**: names no longer disappear in networks with many devices, silent devices are asked again, and names are remembered between scans. If nobody answers, the network is swept again.
+- **LAN scan list**: one line per device in a wide window, two in a narrow one and on phones. Sort by every column.
+- **Columns** of the LAN scan and Wi-Fi tables can be made wider or narrower: drag the line to the right of the heading, double-click it to reset. The width is remembered.
+- **Coverage map**: choose which Wi-Fi network to map; click a point or the router for a menu (measure again, move, delete, name the place), right-click or long press for rooms. The picture shows the network, frequency, IP address, date and time; the file name has the network, date and time.
+- Enter, or "Ping" from another tool, stops what is running and starts with the new address. The clear button is now on the left of the field.
+
 **1.16.0**
 - **Wi-Fi coverage map** (second tab of Wi-Fi channels; macOS, Windows, Android). Load a picture of the floor plan or draw the rooms, stand at a place and tap it on the plan: the signal is measured there, and the plan is coloured from red to green. Mark the router, move it, walk a second round and compare the two in colour. Advice in plain words; save the map as a file or a picture.
 - Every tenth start a small card asks to support the project (Buy me a coffee, GitHub Sponsors). "Do not ask again" turns it off for good. Not in the App Store versions.
