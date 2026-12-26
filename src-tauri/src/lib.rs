@@ -238,6 +238,7 @@ pub fn run() {
             wifi::wifi_ask,
             wifi::wifi_settings,
             mapfile::map_save,
+            mapfile::map_save_picture,
             mapfile::map_reveal,
         ])
         .build(tauri::generate_context!())

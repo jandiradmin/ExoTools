@@ -381,6 +381,8 @@ export const api = {
   wifiAsk: async () => (ANDROID ? phone()?.wifiAsk?.() : invoke<void>("wifi_ask")),
   wifiSettings: async () => (ANDROID ? phone()?.wifiSettings?.() : invoke<void>("wifi_settings")),
   mapSave: (name: string, text: string) => invoke<string>("map_save", { name, text }),
+  /** `data`: a PNG in base64. */
+  mapSavePicture: (name: string, data: string) => invoke<string>("map_save_picture", { name, data }),
   /** Show a saved map in its folder, or open it (a web page) in the browser. */
   mapReveal: (path: string, open: boolean) => invoke<void>("map_reveal", { path, open }),
   appSigning: (paths: string[]) => invoke<Record<string, Signing>>("app_signing", { paths }),

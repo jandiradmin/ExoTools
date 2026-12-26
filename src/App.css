@@ -2398,7 +2398,6 @@ section[data-tool="subnet"] .card-title {
 .cov-plan {
   position: relative;
   width: 100%;
-  max-width: 1000px;
   margin: 0 auto;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -2464,4 +2463,26 @@ section[data-tool="subnet"] .card-title {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+.cov-legend[hidden] {
+  display: none;
+}
+.cov-router path {
+  fill: #0f6fd8;
+  stroke: #0f6fd8;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.cov-router .edge {
+  stroke: #fff;
+  stroke-width: 6;
+}
+.cov-round {
+  margin-top: 10px;
+}
+.cov-round input {
+  max-width: 220px;
+}
+.cov-round select {
+  width: auto;
 }

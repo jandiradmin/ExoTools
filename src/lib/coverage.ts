@@ -16,6 +16,8 @@ export interface Point {
 export interface Round {
   name: string;
   points: Point[];
+  /** Where the router stood, 0…1. */
+  router?: [number, number];
 }
 /** A room drawn by hand: corner, width and height, 0…1. */
 export type Room = [number, number, number, number];
@@ -97,6 +99,46 @@ export function summary(points: Point[], ratio: number): Summary | null {
   };
 }
 
+/** Change of the signal from one round to another at a place, dB; null where one of them was not measured. */
+export function change(before: Point[], after: Point[], x: number, y: number, ratio: number): { db: number; near: number } | null {
+  const a = estimate(before, x, y, ratio);
+  const b = estimate(after, x, y, ratio);
+  if (!a || !b) return null;
+  const near = Math.max(a.near, b.near);
+  return near < REACH ? { db: b.rssi - a.rssi, near } : null;
+}
+/** Smaller changes than this are chance: the signal swings by itself. */
+export const NOTABLE = 3;
+
+/** The two rounds together: parts of the common area that got better and worse, %, and the mean change, dB. */
+export function compare(before: Point[], after: Point[], ratio: number): { better: number; worse: number; mean: number } | null {
+  let [all, better, worse, sum] = [0, 0, 0, 0];
+  const n = 40;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      const c = change(before, after, (i + 0.5) / n, (j + 0.5) / n, ratio);
+      if (!c || c.near > REACH / 2) continue;
+      all++;
+      sum += c.db;
+      if (c.db >= NOTABLE) better++;
+      if (c.db <= -NOTABLE) worse++;
+    }
+  return all ? { better: Math.round((100 * better) / all), worse: Math.round((100 * worse) / all), mean: Math.round((10 * sum) / all) / 10 } : null;
+}
+
+/** Colour of the plan at a place: the signal, or the change since `before`. Null = leave it bare. */
+export function colour(points: Point[], before: Point[] | null, x: number, y: number, ratio: number): string | null {
+  const fade = (near: number) => Math.min(1, (REACH - near) / (REACH * 0.5));
+  if (before) {
+    const c = change(before, points, x, y, ratio);
+    if (!c) return null;
+    const strength = Math.min(1, Math.abs(c.db) / 12);
+    return `hsl(${c.db > 0 ? 140 : 0} 85% 45% / ${(0.7 * strength * fade(c.near)).toFixed(3)})`;
+  }
+  const e = estimate(points, x, y, ratio);
+  return e && e.near < REACH ? `hsl(${signalHue(e.rssi)} 85% 48% / ${(0.55 * fade(e.near)).toFixed(3)})` : null;
+}
+
 export function toFile(plan: Plan): string {
   return JSON.stringify({ exoiptools: "coverage", v: 1, ...plan });
 }
@@ -116,12 +158,13 @@ export function fromFile(text: string): Plan | null {
   // Only a picture inside the file: never an address to load.
   const image = typeof d.image === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.image) ? d.image : null;
   const rooms = (Array.isArray(d.rooms) ? d.rooms : []).filter((r: unknown) => Array.isArray(r) && r.length === 4 && r.every((v) => num(v, 0, 1))).slice(0, 200);
-  const rounds: Round[] = d.rounds.slice(0, 20).map((r: { name?: unknown; points?: unknown }, i: number) => ({
+  const rounds: Round[] = d.rounds.slice(0, 20).map((r: { name?: unknown; points?: unknown; router?: unknown }, i: number) => ({
     name: str(r?.name, 60) || String(i + 1),
     points: (Array.isArray(r?.points) ? r.points : [])
       .filter((p: Point) => p && num(p.x, 0, 1) && num(p.y, 0, 1) && num(p.rssi, -120, 0) && num(p.band, 2, 6))
       .slice(0, 500)
       .map((p: Point) => ({ x: p.x, y: p.y, rssi: p.rssi, band: p.band, channel: num(p.channel, 1, 250) ? p.channel : 0, ssid: str(p.ssid, 64), bssid: str(p.bssid, 20), at: num(p.at, 0, 1e14) ? p.at : 0 })),
+    ...(Array.isArray(r?.router) && r.router.length === 2 && r.router.every((v) => num(v, 0, 1)) ? { router: r.router as [number, number] } : {}),
   }));
   return { image, ratio: d.ratio, rooms, rounds: rounds.length ? rounds : emptyPlan().rounds };
 }

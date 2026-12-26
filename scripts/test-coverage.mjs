@@ -1,6 +1,6 @@
 // Run: node scripts/test-coverage.mjs
 import assert from "node:assert/strict";
-import { emptyPlan, estimate, fromFile, signalHue, summary, toFile } from "../src/lib/coverage.ts";
+import { change, colour, compare, emptyPlan, estimate, fromFile, signalHue, summary, toFile } from "../src/lib/coverage.ts";
 
 const p = (x, y, rssi, more = {}) => ({ x, y, rssi, band: 5, channel: 36, ssid: "Home", bssid: null, at: 1, ...more });
 assert.equal(estimate([], 0.5, 0.5, 1), null);
@@ -19,8 +19,19 @@ let s = summary([p(0.2, 0.5, -50), p(0.8, 0.5, -85, { band: 2 })], 0.7);
 assert.deepEqual([s.count, s.weakest.rssi, s.bands], [2, -85, [2, 5]]);
 assert.ok(s.good > 30 && s.good < 70);
 assert.equal(summary([], 1), null);
+// Before and after: stronger is a plus; a place without a point in one of the rounds says nothing.
+const [weak, strong] = [[p(0.5, 0.5, -80)], [p(0.5, 0.5, -60)]];
+assert.ok(Math.abs(change(weak, strong, 0.5, 0.5, 1).db - 20) < 1e-9);
+assert.equal(change(weak, [p(0, 0, -60)], 0.5, 0.5, 1), null);
+assert.deepEqual(compare(weak, strong, 1), { better: 100, worse: 0, mean: 20 });
+assert.deepEqual(compare(strong, weak, 1), { better: 0, worse: 100, mean: -20 });
+assert.deepEqual(compare(weak, [p(0.5, 0.5, -78)], 1), { better: 0, worse: 0, mean: 2 });
+assert.equal(compare(weak, [], 1), null);
+assert.match(colour(strong, weak, 0.5, 0.5, 1), /^hsl\(140 /);
+assert.match(colour(weak, strong, 0.5, 0.5, 1), /^hsl\(0 /);
+assert.equal(colour(weak, null, 0, 0, 1), null);
 // Saved and opened again: the same.
-const plan = { image: "data:image/jpeg;base64,AAAA", ratio: 0.7, rooms: [[0, 0, 0.5, 0.5]], rounds: [{ name: "Before", points: two }] };
+const plan = { image: "data:image/jpeg;base64,AAAA", ratio: 0.7, rooms: [[0, 0, 0.5, 0.5]], rounds: [{ name: "Before", points: two, router: [0.2, 0.3] }, { name: "After", points: [] }] };
 assert.deepEqual(fromFile(toFile(plan)), plan);
 assert.deepEqual(fromFile(toFile(emptyPlan())), emptyPlan());
 // Foreign and broken files.

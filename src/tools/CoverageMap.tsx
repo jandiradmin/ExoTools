@@ -1,6 +1,6 @@
 import { PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, errText, keepAwake, MOBILE } from "../lib/api";
-import { emptyPlan, estimate, fromFile, GOOD, Plan, Point, REACH, Room, signalHue, summary, toFile } from "../lib/coverage";
+import { change, colour, compare, emptyPlan, fromFile, GOOD, NOTABLE, Plan, Point, Room, Round, signalHue, summary, toFile } from "../lib/coverage";
 import { t } from "../lib/i18n";
 import { ErrorBox, Stat } from "../lib/ui";
 import { bandName, signalTone } from "../lib/wifi";
@@ -42,16 +42,108 @@ async function readImage(file: File): Promise<{ image: string; ratio: number }> 
   }
 }
 
+/** The colours as a small picture, to be stretched smoothly over the plan. */
+function paint(c: HTMLCanvasElement, points: Point[], before: Point[] | null, ratio: number) {
+  c.width = 120;
+  c.height = Math.max(1, Math.round(120 * ratio));
+  const g = c.getContext("2d")!;
+  for (let i = 0; i < c.width; i++)
+    for (let j = 0; j < c.height; j++) {
+      const f = colour(points, before, (i + 0.5) / c.width, (j + 0.5) / c.height, ratio);
+      if (!f) continue;
+      g.fillStyle = f;
+      g.fillRect(i, j, 1, 1);
+    }
+}
+
+const roundName = (r: Round) => (/^\d+$/.test(r.name) ? t("Round {n}", { n: r.name }) : r.name);
+const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+/** What stands in a point's circle, and its colour. */
+function label(p: Point, before: Point[] | null, ratio: number): [string, string] {
+  if (!before) return [String(-p.rssi), `hsl(${signalHue(p.rssi)} 75% 36%)`];
+  const c = change(before, [p], p.x, p.y, ratio);
+  if (!c) return ["?", "#6b7684"];
+  const db = Math.round(c.db);
+  return [signed(db), Math.abs(db) < NOTABLE ? "#6b7684" : `hsl(${db > 0 ? 140 : 0} 75% 36%)`];
+}
+/** A small house-like router: box and two aerials, around 0,0. */
+const ROUTER = "M-10 0h20v8h-20zM-6 0v-9M6 0v-9";
+
+/** The whole map as a PNG in base64. */
+async function picture64(plan: Plan, round: Round, before: Point[] | null, title: string, note: string): Promise<string> {
+  const [w, top, foot] = [1600, 90, 60];
+  const h = Math.round(w * plan.ratio);
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = top + h + foot;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#17202b";
+  g.font = "bold 38px system-ui, sans-serif";
+  g.fillText(title, 24, 58, w - 48);
+  g.font = "26px system-ui, sans-serif";
+  g.fillStyle = "#6b7684";
+  g.fillText(note, 24, top + h + 40, w - 48);
+  g.translate(0, top);
+  if (plan.image) {
+    const img = new Image();
+    img.src = plan.image;
+    await img.decode();
+    g.drawImage(img, 0, 0, w, h);
+  }
+  const heat = document.createElement("canvas");
+  paint(heat, round.points, before, plan.ratio);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(heat, 0, 0, w, h);
+  g.strokeStyle = "#17202b";
+  g.lineWidth = 4;
+  for (const [x, y, a, b] of plan.rooms) g.strokeRect(x * w, y * h, a * w, b * h);
+  g.textAlign = "center";
+  g.font = "bold 20px system-ui, sans-serif";
+  for (const p of round.points) {
+    const [text, fill] = label(p, before, plan.ratio);
+    g.beginPath();
+    g.arc(p.x * w, p.y * h, 24, 0, 7);
+    g.fillStyle = fill;
+    g.fill();
+    g.strokeStyle = "#fff";
+    g.lineWidth = 3;
+    g.stroke();
+    g.fillStyle = "#fff";
+    g.fillText(text, p.x * w, p.y * h + 7);
+  }
+  if (round.router) {
+    g.translate(round.router[0] * w, round.router[1] * h);
+    g.scale(2, 2);
+    const icon = new Path2D(ROUTER);
+    g.lineJoin = "round";
+    g.strokeStyle = "#fff";
+    g.lineWidth = 6;
+    g.stroke(icon);
+    g.strokeStyle = g.fillStyle = "#0f6fd8";
+    g.lineWidth = 2.5;
+    g.fill(icon);
+    g.stroke(icon);
+  }
+  return c.toDataURL("image/png").split(",")[1];
+}
+
 export function CoverageMap() {
   const [plan, setPlan] = useState(load);
   const [round, setRound] = useState(() => Math.max(0, load().rounds.length - 1));
   const [drawing, setDrawing] = useState(false);
+  /** The next tap on the plan places the router. */
+  const [placing, setPlacing] = useState(false);
+  /** Index of the round the current one is compared with. */
+  const [base, setBase] = useState<number | null>(null);
   const [draft, setDraft] = useState<Room | null>(null);
   const [busy, setBusy] = useState<{ x: number; y: number; done: number } | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** "New map" was pressed once: the second press deletes. */
   const [asking, setAsking] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const heat = useRef<HTMLCanvasElement>(null);
@@ -61,6 +153,8 @@ export function CoverageMap() {
 
   const current = plan.rounds[Math.min(round, plan.rounds.length - 1)];
   const points = current.points;
+  const before = base != null && plan.rounds[base] && plan.rounds[base] !== current ? plan.rounds[base].points : null;
+  const diff = useMemo(() => (before ? compare(before, points, plan.ratio) : null), [before, points, plan.ratio]);
   const sum = useMemo(() => summary(points, plan.ratio), [points, plan.ratio]);
   const chosen = sel != null ? points[sel] : undefined;
   const blank = !plan.image && !plan.rooms.length;
@@ -80,25 +174,18 @@ export function CoverageMap() {
     [],
   );
 
-  // The colours: a small picture, stretched smoothly over the plan.
   useEffect(() => {
-    const c = heat.current;
-    if (!c) return;
-    c.width = 120;
-    c.height = Math.max(1, Math.round(120 * plan.ratio));
-    const g = c.getContext("2d")!;
-    for (let i = 0; i < c.width; i++)
-      for (let j = 0; j < c.height; j++) {
-        const e = estimate(points, (i + 0.5) / c.width, (j + 0.5) / c.height, plan.ratio);
-        if (!e || e.near >= REACH) continue;
-        const fade = Math.min(1, (REACH - e.near) / (REACH * 0.5));
-        g.fillStyle = `hsl(${signalHue(e.rssi)} 85% 48% / ${0.55 * fade})`;
-        g.fillRect(i, j, 1, 1);
-      }
-  }, [points, plan.ratio]);
+    if (heat.current) paint(heat.current, points, before, plan.ratio);
+  }, [points, before, plan.ratio]);
 
-  const setPoints = (next: (p: Point[]) => Point[], at = round) =>
-    setPlan((p) => ({ ...p, rounds: p.rounds.map((r, i) => (i === Math.min(at, p.rounds.length - 1) ? { ...r, points: next(r.points) } : r)) }));
+  const setCurrent = (next: (r: Round) => Round) =>
+    setPlan((p) => ({ ...p, rounds: p.rounds.map((r, i) => (i === Math.min(round, p.rounds.length - 1) ? next(r) : r)) }));
+  const setPoints = (next: (p: Point[]) => Point[]) => setCurrent((r) => ({ ...r, points: next(r.points) }));
+  const show = (i: number) => {
+    setRound(i);
+    setSel(null);
+    if (base === i) setBase(null);
+  };
 
   const measure = async (x: number, y: number, replace: number | null) => {
     if (busy) return;
@@ -176,10 +263,16 @@ export function CoverageMap() {
   const click = (e: PointerEvent) => {
     if (drawing || busy || blank) return;
     const [x, y] = place(e);
+    if (placing) {
+      setPlacing(false);
+      return setCurrent((r) => ({ ...r, router: [x, y] }));
+    }
     // A tap on a point opens it.
     const r = box.current!.getBoundingClientRect();
     const hit = points.findIndex((p) => Math.hypot((p.x - x) * r.width, (p.y - y) * r.height) < 16);
     if (hit >= 0) return setSel(hit === sel ? null : hit);
+    // While comparing, a tap would measure without the signal in sight.
+    if (before) return;
     void measure(x, y, null);
   };
 
@@ -201,12 +294,31 @@ export function CoverageMap() {
     setError(null);
     setPlan(p);
     setRound(p.rounds.length - 1);
+    setBase(null);
     setSel(null);
   };
   const save = async () => {
     setError(null);
     try {
       setSaved(await api.mapSave(`ExoIPtools-coverage-${new Date().toLocaleDateString("sv")}.json`, toFile(plan)));
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+
+  const savePicture = async () => {
+    setError(null);
+    try {
+      const names = before ? `${roundName(plan.rounds[base!])} → ${roundName(current)}` : roundName(current);
+      const note = before
+        ? diff
+          ? t("Better: {better}% of the area, worse: {worse}%, on average {mean} dB", { better: diff.better, worse: diff.worse, mean: signed(diff.mean) })
+          : ""
+        : sum
+          ? `${t("Good coverage")}: ${sum.good}% · ${t("Average")}: ${sum.mean} dBm · ${t("Weakest place")}: ${sum.weakest.rssi} dBm`
+          : "";
+      const data = await picture64(plan, current, before, `${t("Coverage map")} · ${names}`, note);
+      setSaved(await api.mapSavePicture(`ExoIPtools-coverage-${new Date().toLocaleDateString("sv")}.png`, data));
     } catch (e) {
       setError(errText(e));
     }
@@ -227,9 +339,14 @@ export function CoverageMap() {
         <button type="button" className="btn small" disabled={!!busy} onClick={() => picture.current?.click()}>
           {t("Load a plan")}
         </button>
-        <button type="button" className={"btn small" + (drawing ? " primary" : "")} disabled={!!busy} onClick={() => setDrawing(!drawing)}>
+        <button type="button" className={"btn small" + (drawing ? " primary" : "")} disabled={!!busy} onClick={() => (setDrawing(!drawing), setPlacing(false))}>
           {drawing ? t("Done drawing") : t("Draw rooms")}
         </button>
+        {blank || drawing ? null : (
+          <button type="button" className={"btn small" + (placing ? " primary" : "")} disabled={!!busy} onClick={() => setPlacing(!placing)}>
+            {t("Place the router")}
+          </button>
+        )}
         {drawing && plan.rooms.length ? (
           <button type="button" className="btn ghost small" onClick={() => setPlan((p) => ({ ...p, rooms: p.rooms.slice(0, -1) }))}>
             {t("Undo")}
@@ -244,6 +361,11 @@ export function CoverageMap() {
             <button type="button" className="btn ghost small" disabled={!!busy} onClick={save}>
               {t("Save file")}
             </button>
+            {points.length ? (
+              <button type="button" className="btn ghost small" disabled={!!busy} onClick={savePicture}>
+                {t("Save picture")}
+              </button>
+            ) : null}
             <button
               type="button"
               className={"btn small " + (asking ? "stop" : "ghost")}
@@ -254,6 +376,8 @@ export function CoverageMap() {
                 setAsking(false);
                 setPlan(emptyPlan());
                 setRound(0);
+                setBase(null);
+                setPlacing(false);
                 setSel(null);
                 setSaved(null);
               }}
@@ -284,7 +408,11 @@ export function CoverageMap() {
               ? t("Measuring, stand still… {n} of {all}", { n: busy.done, all: READS })
               : drawing
                 ? t("Drag on the field to draw a room.")
-                : blank
+                : placing
+                  ? t("Tap the place where the router stands.")
+                  : before
+                    ? t("Green: the signal got stronger, red: weaker. The numbers are dB.")
+                    : blank
                   ? t("Load a picture of your floor plan, or draw the rooms.")
                   : t("Stand somewhere and tap that place on the plan.")}
           </span>
@@ -297,7 +425,7 @@ export function CoverageMap() {
         <div
           ref={box}
           className={"cov-plan" + (drawing ? " drawing" : "") + (blank && !drawing ? " blank" : "")}
-          style={{ aspectRatio: `1 / ${plan.ratio}`, backgroundSize: `${100 / GRID}% ${100 / rows}%` }}
+          style={{ aspectRatio: `1 / ${plan.ratio}`, maxWidth: `min(1000px, ${Math.round(70 / plan.ratio)}vh)`, backgroundSize: `${100 / GRID}% ${100 / rows}%` }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -310,14 +438,23 @@ export function CoverageMap() {
             {rooms.map(([x, y, w, h], i) => (
               <rect key={i} className="cov-room" x={x * size} y={y * high} width={w * size} height={h * high} />
             ))}
-            {points.map((p, i) => (
-              <g key={i} className={"cov-point" + (sel === i ? " active" : "")} transform={`translate(${p.x * size} ${p.y * high})`}>
-                <circle r={sel === i ? 15 : 13} style={{ fill: `hsl(${signalHue(p.rssi)} 75% 36%)` }} />
-                <text textAnchor="middle" y="4">
-                  {-p.rssi}
-                </text>
+            {points.map((p, i) => {
+              const [text, fill] = label(p, before, plan.ratio);
+              return (
+                <g key={i} className={"cov-point" + (sel === i ? " active" : "")} transform={`translate(${p.x * size} ${p.y * high})`}>
+                  <circle r={sel === i ? 15 : 13} style={{ fill }} />
+                  <text textAnchor="middle" y="4">
+                    {text}
+                  </text>
+                </g>
+              );
+            })}
+            {current.router ? (
+              <g className="cov-router" transform={`translate(${current.router[0] * size} ${current.router[1] * high})`}>
+                <path className="edge" d={ROUTER} />
+                <path d={ROUTER} />
               </g>
-            ))}
+            ) : null}
             {busy ? (
               <g transform={`translate(${busy.x * size} ${busy.y * high})`}>
                 <circle className="cov-busy" r="15" pathLength={READS} strokeDasharray={`${busy.done} ${READS}`} />
@@ -325,7 +462,7 @@ export function CoverageMap() {
             ) : null}
           </svg>
         </div>
-        <div className="cov-legend muted">
+        <div className="cov-legend muted" hidden={!!before}>
           <span>−85</span>
           <i style={{ background: `linear-gradient(90deg, ${[-85, -75, -67, -60, -45].map((v) => `hsl(${signalHue(v)} 85% 48%)`).join(",")})` }} />
           <span>−45 dBm</span>
@@ -357,7 +494,17 @@ export function CoverageMap() {
         </div>
       ) : null}
 
-      {sum ? (
+      {before ? (
+        diff ? (
+          <div className="stats">
+            <Stat label={t("Better")} value={diff.better} unit="%" tone={diff.better > diff.worse ? "good" : undefined} />
+            <Stat label={t("Worse")} value={diff.worse} unit="%" tone={diff.worse > diff.better ? "bad" : undefined} />
+            <Stat label={t("Change on average")} value={signed(diff.mean)} unit="dB" tone={diff.mean >= NOTABLE ? "good" : diff.mean <= -NOTABLE ? "bad" : undefined} />
+          </div>
+        ) : (
+          <div className="muted">{t("The two rounds have no places in common. Measure at the same places in both.")}</div>
+        )
+      ) : sum ? (
         <div className="stats">
           <Stat label={t("Points")} value={sum.count} />
           <Stat label={t("Good coverage")} value={sum.good} unit="%" tone={sum.good >= 80 ? "good" : sum.good >= 50 ? "warn" : "bad"} />
@@ -365,7 +512,7 @@ export function CoverageMap() {
           <Stat label={t("Weakest place")} value={sum.weakest.rssi} unit="dBm" tone={signalTone(sum.weakest.rssi)} />
         </div>
       ) : null}
-      {sum && sum.bands.length > 1 ? (
+      {!before && sum && sum.bands.length > 1 ? (
         <div className="muted">{t("The device moved between 2.4, 5 and 6 GHz while you walked. For a fair picture of one band, connect to a network that has only that band.")}</div>
       ) : null}
 
@@ -379,8 +526,8 @@ export function CoverageMap() {
               disabled={!!busy || !points.length}
               onClick={() => {
                 setPlan((p) => ({ ...p, rounds: [...p.rounds, { name: String(p.rounds.length + 1), points: [] }] }));
-                setRound(plan.rounds.length);
-                setSel(null);
+                show(plan.rounds.length);
+                setBase(null);
               }}
             >
               {t("New round")}
@@ -390,11 +537,53 @@ export function CoverageMap() {
             {plan.rounds.map((r, i) => {
               const s = summary(r.points, plan.ratio);
               return (
-                <button key={i} type="button" className={"tab" + (r === current ? " active" : "")} disabled={!!busy} onClick={() => (setRound(i), setSel(null))}>
-                  {t("Round {n}", { n: r.name })} · {s ? `${s.good}% · ${s.mean} dBm` : t("empty")}
+                <button key={i} type="button" className={"tab" + (r === current ? " active" : "")} disabled={!!busy} onClick={() => show(i)}>
+                  {roundName(r)} · {s ? `${s.good}% · ${s.mean} dBm` : t("empty")}
                 </button>
               );
             })}
+          </div>
+          <div className="toolbar cov-round">
+            <input
+              value={/^\d+$/.test(current.name) ? "" : current.name}
+              placeholder={roundName(current)}
+              maxLength={60}
+              aria-label={t("Name of the round")}
+              title={t("Name of the round")}
+              onChange={(e) => {
+                const name = e.target.value || String(plan.rounds.indexOf(current) + 1);
+                setCurrent((r) => ({ ...r, name }));
+              }}
+            />
+            {plan.rounds.length > 1 ? (
+              <select value={base ?? ""} disabled={!!busy} aria-label={t("Compare with")} onChange={(e) => (setBase(e.target.value === "" ? null : Number(e.target.value)), setSel(null))}>
+                <option value="">{t("Compare with…")}</option>
+                {plan.rounds.map((r, i) =>
+                  r === current || !r.points.length ? null : (
+                    <option key={i} value={i}>
+                      {roundName(r)}
+                    </option>
+                  ),
+                )}
+              </select>
+            ) : null}
+            {plan.rounds.length > 1 ? (
+              <button
+                type="button"
+                className={"btn small " + (dropping ? "stop" : "ghost")}
+                disabled={!!busy}
+                onBlur={() => setDropping(false)}
+                onClick={() => {
+                  if (!dropping && points.length) return setDropping(true);
+                  setDropping(false);
+                  setPlan((p) => ({ ...p, rounds: p.rounds.filter((r) => r !== current) }));
+                  show(Math.max(0, plan.rounds.indexOf(current) - 1));
+                  setBase(null);
+                }}
+              >
+                {dropping ? t("Delete the round with its measurements?") : t("Delete the round")}
+              </button>
+            ) : null}
           </div>
           <div className="muted wifi-note">{t("Move the router, start a new round and walk through the same places. {limit} dBm and better counts as good.", { limit: GOOD })}</div>
         </div>

@@ -13,8 +13,8 @@ const MAX_SIZE: usize = 8 * 1024 * 1024;
 #[derive(Default)]
 pub struct Saved(Mutex<HashSet<String>>);
 
-fn save_in(dirs: &[PathBuf], name: &str, text: &str) -> Result<PathBuf, String> {
-    if text.len() > MAX_SIZE {
+fn save_in(dirs: &[PathBuf], name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    if bytes.len() > MAX_SIZE {
         return Err("The map is too large".into());
     }
     let name = crate::chat::clean_file_name(name);
@@ -28,7 +28,7 @@ fn save_in(dirs: &[PathBuf], name: &str, text: &str) -> Result<PathBuf, String> 
                 continue;
             }
         };
-        match std::fs::OpenOptions::new().write(true).open(&path).and_then(|mut f| f.write_all(text.as_bytes())) {
+        match std::fs::OpenOptions::new().write(true).open(&path).and_then(|mut f| f.write_all(bytes)) {
             Ok(()) => return Ok(path),
             Err(e) => {
                 // Ours and incomplete.
@@ -43,7 +43,21 @@ fn save_in(dirs: &[PathBuf], name: &str, text: &str) -> Result<PathBuf, String> 
 #[tauri::command]
 pub async fn map_save(app: AppHandle, saved: State<'_, Saved>, name: String, text: String) -> Result<String, String> {
     let dirs = crate::chatcmd::download_dirs(&app);
-    let path = save_in(&dirs, &name, &text)?.to_string_lossy().into_owned();
+    let path = save_in(&dirs, &name, text.as_bytes())?.to_string_lossy().into_owned();
+    saved.0.lock().unwrap().insert(path.clone());
+    Ok(path)
+}
+
+/// The coverage map as a picture: `data` is a PNG in base64.
+#[tauri::command]
+pub async fn map_save_picture(app: AppHandle, saved: State<'_, Saved>, name: String, data: String) -> Result<String, String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?;
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") || !name.ends_with(".png") {
+        return Err("Not a picture".into());
+    }
+    let dirs = crate::chatcmd::download_dirs(&app);
+    let path = save_in(&dirs, &name, &bytes)?.to_string_lossy().into_owned();
     saved.0.lock().unwrap().insert(path.clone());
     Ok(path)
 }
@@ -76,12 +90,12 @@ mod tests {
     fn saves_without_overwriting() {
         let dir = std::env::temp_dir().join(format!("exomap-{}", std::process::id()));
         let bad = PathBuf::from("/dev/null/nowhere");
-        let a = save_in(&[bad.clone(), dir.clone()], "../map.json", "one").unwrap();
-        let b = save_in(&[dir.clone()], "map.json", "two").unwrap();
+        let a = save_in(&[bad.clone(), dir.clone()], "../map.json", b"one").unwrap();
+        let b = save_in(&[dir.clone()], "map.json", b"two").unwrap();
         assert_eq!((a.file_name().unwrap(), b.file_name().unwrap()), ("map.json".as_ref(), "map (2).json".as_ref()));
         assert_eq!((std::fs::read_to_string(&a).unwrap(), std::fs::read_to_string(&b).unwrap()), ("one".into(), "two".into()));
-        assert!(save_in(&[bad], "map.json", "x").is_err());
-        assert!(save_in(&[dir.clone()], "map.json", &"x".repeat(MAX_SIZE + 1)).is_err());
+        assert!(save_in(&[bad], "map.json", b"x").is_err());
+        assert!(save_in(&[dir.clone()], "map.json", &vec![b'x'; MAX_SIZE + 1]).is_err());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
