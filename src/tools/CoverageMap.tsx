@@ -251,6 +251,16 @@ export function CoverageMap() {
   /** A point under the finger; `to` once it is really being dragged. */
   const grab = useRef<{ i: number; from: [number, number] } | null>(null);
   const [drag, setDrag] = useState<{ i: number; to: readonly [number, number] } | null>(null);
+  // While a finger holds a point the page must not scroll: Android would take the touch away
+  // (touch-action has no effect on shapes inside a picture there).
+  useEffect(() => {
+    const el = box.current!;
+    const hold = (e: TouchEvent) => {
+      if (grab.current && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchmove", hold, { passive: false });
+    return () => el.removeEventListener("touchmove", hold);
+  }, []);
   /** The click that follows a drag is not a tap. */
   const dragged = useRef(false);
   const pointAt = (x: number, y: number, list: Point[]) => {

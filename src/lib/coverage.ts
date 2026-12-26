@@ -136,7 +136,7 @@ export function advice(round: Round, ratio: number): Advice[] {
       );
   } else if (weak) out.push({ tone: "info", text: "Mark where the router stands, and there will be advice on where to move it." });
   const slow = points.filter((p) => p.band === 2 && p.rssi >= -60).length;
-  if (slow) out.push({ tone: "info", text: "At {n} places the device was on 2.4 GHz with a strong signal. If the router has 5 GHz, it would be faster there.", args: { n: slow } });
+  if (slow) out.push({ tone: "info", text: "Places where the device was on 2.4 GHz with a strong signal: {n}. If the router has 5 GHz, it would be faster there.", args: { n: slow } });
   if (points.length < 8) out.push({ tone: "info", text: "Few points so far: 10 to 20 give a truthful picture." });
   else if (points.every((p) => p.rssi >= GOOD)) out.unshift({ tone: "good", text: "The signal is good at every measured place." });
   return out;

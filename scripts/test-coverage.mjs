@@ -45,7 +45,7 @@ assert.match(says(mixed), /^Weak signal at.*\|Mark where the router/);
 assert.match(says(mixed, [0.1, 0.2]), /^Weak signal at[^|]*\|The router stands far/);
 assert.match(says(mixed, [0.5, 0.5]), /^Weak signal at[^|]*\|The router already stands/);
 assert.match(says(home(Array(10).fill(-62)), [0.1, 0.2]), /The signal is low even next/);
-assert.match(says([p(0.5, 0.5, -50, { band: 2 })]), /^At \{n\} places the device[^|]*\|Few points/);
+assert.match(says([p(0.5, 0.5, -50, { band: 2 })]), /^Places where the device[^|]*\|Few points/);
 // Saved and opened again: the same.
 const plan = { image: "data:image/jpeg;base64,AAAA", ratio: 0.7, rooms: [[0, 0, 0.5, 0.5]], rounds: [{ name: "Before", points: two, router: [0.2, 0.3] }, { name: "After", points: [] }] };
 assert.deepEqual(fromFile(toFile(plan)), plan);
