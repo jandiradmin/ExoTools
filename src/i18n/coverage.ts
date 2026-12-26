@@ -1,5 +1,14 @@
 // Translations for: tools/CoverageMap.tsx. Key = English text exactly as passed to t().
 export const uk: Record<string, string> = {
+  "Weak signal at {n} of {all} places: pages load slowly there and video calls break up.": "Слабкий сигнал у {n} з {all} місць: там повільно відкриваються сторінки й перериваються відеодзвінки.",
+  "The signal is low even next to the router. Take it out of the cabinet, away from metal and the TV, and check its aerials.": "Сигнал низький навіть поруч із роутером. Дістаньте його із шафи, відсуньте від металу й телевізора та перевірте антени.",
+  "The router stands far from the middle of the measured places. Move it closer to the middle, start a new round and compare.": "Роутер стоїть далеко від середини виміряних місць. Поставте його ближче до середини, почніть новий обхід і порівняйте.",
+  "The router already stands near the middle. A second access point, halfway to the weak places, will help more than moving it.": "Роутер уже стоїть біля середини. Друга точка доступу на півдорозі до слабких місць допоможе більше, ніж перестановка.",
+  "Mark where the router stands, and there will be advice on where to move it.": "Позначте, де стоїть роутер, і з'явиться порада, куди його переставити.",
+  "At {n} places the device was on 2.4 GHz with a strong signal. If the router has 5 GHz, it would be faster there.": "Місць, де пристрій був на 2.4 ГГц із сильним сигналом: {n}. Якщо роутер має 5 ГГц, там буде швидше.",
+  "Few points so far: 10 to 20 give a truthful picture.": "Поки мало точок: правдиву картину дають 10–20.",
+  "The signal is good at every measured place.": "Сигнал добрий у всіх виміряних місцях.",
+  "Go to the dashed circles and tap them: the same places as in the last round. Left: {n}": "Підійдіть до пунктирних кіл і натискайте їх: це місця з минулого обходу. Залишилося: {n}",
   "Place the router": "Позначити роутер",
   "Tap the place where the router stands.": "Натисніть місце, де стоїть роутер.",
   "Save picture": "Зберегти картинку",
@@ -44,6 +53,15 @@ export const uk: Record<string, string> = {
   "{name} is not a coverage map saved by ExoIPtools.": "{name} не є картою покриття, збереженою в ExoIPtools.",
 };
 export const ru: Record<string, string> = {
+  "Weak signal at {n} of {all} places: pages load slowly there and video calls break up.": "Слабый сигнал в {n} из {all} мест: там медленно открываются страницы и прерываются видеозвонки.",
+  "The signal is low even next to the router. Take it out of the cabinet, away from metal and the TV, and check its aerials.": "Сигнал низкий даже рядом с роутером. Достаньте его из шкафа, отодвиньте от металла и телевизора и проверьте антенны.",
+  "The router stands far from the middle of the measured places. Move it closer to the middle, start a new round and compare.": "Роутер стоит далеко от середины измеренных мест. Поставьте его ближе к середине, начните новый обход и сравните.",
+  "The router already stands near the middle. A second access point, halfway to the weak places, will help more than moving it.": "Роутер уже стоит около середины. Вторая точка доступа на полпути к слабым местам поможет больше, чем перестановка.",
+  "Mark where the router stands, and there will be advice on where to move it.": "Отметьте, где стоит роутер, и появится совет, куда его переставить.",
+  "At {n} places the device was on 2.4 GHz with a strong signal. If the router has 5 GHz, it would be faster there.": "Мест, где устройство было на 2.4 ГГц с сильным сигналом: {n}. Если у роутера есть 5 ГГц, там будет быстрее.",
+  "Few points so far: 10 to 20 give a truthful picture.": "Пока мало точек: правдивую картину дают 10–20.",
+  "The signal is good at every measured place.": "Сигнал хороший во всех измеренных местах.",
+  "Go to the dashed circles and tap them: the same places as in the last round. Left: {n}": "Подойдите к пунктирным кругам и нажимайте их: это места из прошлого обхода. Осталось: {n}",
   "Place the router": "Отметить роутер",
   "Tap the place where the router stands.": "Нажмите место, где стоит роутер.",
   "Save picture": "Сохранить картинку",

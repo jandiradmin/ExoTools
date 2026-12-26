@@ -99,6 +99,52 @@ export function summary(points: Point[], ratio: number): Summary | null {
   };
 }
 
+const apart = (ax: number, ay: number, bx: number, by: number, ratio: number) => Math.hypot(ax - bx, (ay - by) * ratio);
+
+/** Places of the last round that the new one has not been to yet (closer than 3% of the plan counts as the same place). */
+export function toVisit(last: Point[], now: Point[], ratio: number): Point[] {
+  return last.filter((p) => !now.some((q) => apart(p.x, p.y, q.x, q.y, ratio) < 0.03));
+}
+
+/** Weaker than this, pages load slowly and calls break up. */
+export const WEAK = -75;
+
+export interface Advice {
+  tone: "good" | "warn" | "bad" | "info";
+  /** English text, a key for t(). */
+  text: string;
+  args?: Record<string, number>;
+}
+/** What the round says about the home, most important first. */
+export function advice(round: Round, ratio: number): Advice[] {
+  const { points, router } = round;
+  if (!points.length) return [];
+  const out: Advice[] = [];
+  const weak = points.filter((p) => p.rssi <= WEAK).length;
+  if (weak) out.push({ tone: "bad", text: "Weak signal at {n} of {all} places: pages load slowly there and video calls break up.", args: { n: weak, all: points.length } });
+  if (router) {
+    const [x, y] = router;
+    const mid = [points.reduce((s, p) => s + p.x, 0) / points.length, points.reduce((s, p) => s + p.y, 0) / points.length];
+    const near = points.filter((p) => apart(p.x, p.y, x, y, ratio) < 0.12);
+    if (near.length && Math.max(...near.map((p) => p.rssi)) < -55)
+      out.push({ tone: "warn", text: "The signal is low even next to the router. Take it out of the cabinet, away from metal and the TV, and check its aerials." });
+    if (weak && points.length >= 5)
+      out.push(
+        apart(mid[0], mid[1], x, y, ratio) > 0.2
+          ? { tone: "warn", text: "The router stands far from the middle of the measured places. Move it closer to the middle, start a new round and compare." }
+          : { tone: "warn", text: "The router already stands near the middle. A second access point, halfway to the weak places, will help more than moving it." },
+      );
+  } else if (weak) out.push({ tone: "info", text: "Mark where the router stands, and there will be advice on where to move it." });
+  const slow = points.filter((p) => p.band === 2 && p.rssi >= -60).length;
+  if (slow) out.push({ tone: "info", text: "At {n} places the device was on 2.4 GHz with a strong signal. If the router has 5 GHz, it would be faster there.", args: { n: slow } });
+  if (points.length < 8) out.push({ tone: "info", text: "Few points so far: 10 to 20 give a truthful picture." });
+  else if (points.every((p) => p.rssi >= GOOD)) out.unshift({ tone: "good", text: "The signal is good at every measured place." });
+  return out;
+}
+
+/** The next number for a round that has no name of its own. */
+export const nextName = (rounds: Round[]) => String(Math.max(0, ...rounds.map((r) => (/^\d+$/.test(r.name) ? Number(r.name) : 0))) + 1);
+
 /** Change of the signal from one round to another at a place, dB; null where one of them was not measured. */
 export function change(before: Point[], after: Point[], x: number, y: number, ratio: number): { db: number; near: number } | null {
   const a = estimate(before, x, y, ratio);

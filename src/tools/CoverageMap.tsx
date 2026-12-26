@@ -1,6 +1,6 @@
 import { PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, errText, keepAwake, MOBILE } from "../lib/api";
-import { change, colour, compare, emptyPlan, fromFile, GOOD, NOTABLE, Plan, Point, Room, Round, signalHue, summary, toFile } from "../lib/coverage";
+import { advice, change, colour, compare, emptyPlan, fromFile, GOOD, nextName, NOTABLE, Plan, Point, Room, Round, signalHue, summary, toFile, toVisit } from "../lib/coverage";
 import { t } from "../lib/i18n";
 import { ErrorBox, Stat } from "../lib/ui";
 import { bandName, signalTone } from "../lib/wifi";
@@ -156,6 +156,10 @@ export function CoverageMap() {
   const before = base != null && plan.rounds[base] && plan.rounds[base] !== current ? plan.rounds[base].points : null;
   const diff = useMemo(() => (before ? compare(before, points, plan.ratio) : null), [before, points, plan.ratio]);
   const sum = useMemo(() => summary(points, plan.ratio), [points, plan.ratio]);
+  const hints = useMemo(() => advice(current, plan.ratio), [current, plan.ratio]);
+  // The places of the round before, to walk through the same ones.
+  const at = plan.rounds.indexOf(current);
+  const ghosts = useMemo(() => (at > 0 && !before ? toVisit(plan.rounds[at - 1].points, points, plan.ratio) : []), [plan.rounds, at, before, points, plan.ratio]);
   const chosen = sel != null ? points[sel] : undefined;
   const blank = !plan.image && !plan.rooms.length;
 
@@ -244,36 +248,68 @@ export function CoverageMap() {
     return [Math.round(x * GRID) / GRID, Math.round(y * rows) / rows] as const;
   };
   const start = useRef<readonly [number, number] | null>(null);
+  /** A point under the finger; `to` once it is really being dragged. */
+  const grab = useRef<{ i: number; from: [number, number] } | null>(null);
+  const [drag, setDrag] = useState<{ i: number; to: readonly [number, number] } | null>(null);
+  /** The click that follows a drag is not a tap. */
+  const dragged = useRef(false);
+  const pointAt = (x: number, y: number, list: Point[]) => {
+    const r = box.current!.getBoundingClientRect();
+    return list.findIndex((p) => Math.hypot((p.x - x) * r.width, (p.y - y) * r.height) < 16);
+  };
   const down = (e: PointerEvent) => {
-    if (!drawing) return;
+    dragged.current = false;
+    if (!drawing) {
+      if (busy || before || placing) return;
+      const i = pointAt(...place(e), points);
+      if (i < 0) return;
+      grab.current = { i, from: [e.clientX, e.clientY] };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     start.current = snap(...place(e));
   };
   const move = (e: PointerEvent) => {
+    const g = grab.current;
+    if (g && (drag || Math.hypot(e.clientX - g.from[0], e.clientY - g.from[1]) > 6)) return setDrag({ i: g.i, to: place(e) });
     if (!drawing || !start.current) return;
     const [a, b] = start.current;
     const [x, y] = snap(...place(e));
     setDraft([Math.min(a, x), Math.min(b, y), Math.abs(x - a), Math.abs(y - b)]);
   };
+  const cancel = () => {
+    grab.current = null;
+    start.current = null;
+    setDrag(null);
+    setDraft(null);
+  };
   const up = () => {
+    if (drag) {
+      const { i, to } = drag;
+      setPoints((l) => l.map((p, n) => (n === i ? { ...p, x: to[0], y: to[1] } : p)));
+      dragged.current = true;
+    }
+    grab.current = null;
+    setDrag(null);
     if (draft && draft[2] > 0 && draft[3] > 0) setPlan((p) => ({ ...p, rooms: [...p.rooms, draft] }));
     start.current = null;
     setDraft(null);
   };
   const click = (e: PointerEvent) => {
-    if (drawing || busy || blank) return;
+    if (drawing || busy || blank || dragged.current) return;
     const [x, y] = place(e);
     if (placing) {
       setPlacing(false);
       return setCurrent((r) => ({ ...r, router: [x, y] }));
     }
     // A tap on a point opens it.
-    const r = box.current!.getBoundingClientRect();
-    const hit = points.findIndex((p) => Math.hypot((p.x - x) * r.width, (p.y - y) * r.height) < 16);
+    const hit = pointAt(x, y, points);
     if (hit >= 0) return setSel(hit === sel ? null : hit);
     // While comparing, a tap would measure without the signal in sight.
     if (before) return;
-    void measure(x, y, null);
+    const again = ghosts[pointAt(x, y, ghosts)];
+    void measure(again?.x ?? x, again?.y ?? y, null);
   };
 
   const openPicture = async (f?: File) => {
@@ -361,11 +397,9 @@ export function CoverageMap() {
             <button type="button" className="btn ghost small" disabled={!!busy} onClick={save}>
               {t("Save file")}
             </button>
-            {points.length ? (
-              <button type="button" className="btn ghost small" disabled={!!busy} onClick={savePicture}>
-                {t("Save picture")}
-              </button>
-            ) : null}
+            <button type="button" className="btn ghost small" disabled={!!busy || !points.length} onClick={savePicture}>
+              {t("Save picture")}
+            </button>
             <button
               type="button"
               className={"btn small " + (asking ? "stop" : "ghost")}
@@ -414,7 +448,9 @@ export function CoverageMap() {
                     ? t("Green: the signal got stronger, red: weaker. The numbers are dB.")
                     : blank
                   ? t("Load a picture of your floor plan, or draw the rooms.")
-                  : t("Stand somewhere and tap that place on the plan.")}
+                  : ghosts.length
+                    ? t("Go to the dashed circles and tap them: the same places as in the last round. Left: {n}", { n: ghosts.length })
+                    : t("Stand somewhere and tap that place on the plan.")}
           </span>
           {busy ? (
             <button type="button" className="btn small stop" onClick={stop}>
@@ -429,7 +465,7 @@ export function CoverageMap() {
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
-          onPointerCancel={up}
+          onPointerCancel={cancel}
           onClick={(e) => click(e as unknown as PointerEvent)}
         >
           {plan.image ? <img src={plan.image} alt="" draggable={false} /> : null}
@@ -438,10 +474,14 @@ export function CoverageMap() {
             {rooms.map(([x, y, w, h], i) => (
               <rect key={i} className="cov-room" x={x * size} y={y * high} width={w * size} height={h * high} />
             ))}
+            {ghosts.map((p, i) => (
+              <circle key={"g" + i} className="cov-ghost" cx={p.x * size} cy={p.y * high} r="12" />
+            ))}
             {points.map((p, i) => {
               const [text, fill] = label(p, before, plan.ratio);
+              const [x, y] = drag?.i === i ? drag.to : [p.x, p.y];
               return (
-                <g key={i} className={"cov-point" + (sel === i ? " active" : "")} transform={`translate(${p.x * size} ${p.y * high})`}>
+                <g key={i} className={"cov-point" + (sel === i ? " active" : "")} transform={`translate(${x * size} ${y * high})`}>
                   <circle r={sel === i ? 15 : 13} style={{ fill }} />
                   <text textAnchor="middle" y="4">
                     {text}
@@ -516,6 +556,19 @@ export function CoverageMap() {
         <div className="muted">{t("The device moved between 2.4, 5 and 6 GHz while you walked. For a fair picture of one band, connect to a network that has only that band.")}</div>
       ) : null}
 
+      {!before && hints.length ? (
+        <div className="card">
+          <div className="card-title">{t("What to improve")}</div>
+          <ul className="wifi-hints">
+            {hints.map((h) => (
+              <li key={h.text} className={h.tone === "info" ? "muted" : h.tone}>
+                <span>{t(h.text, h.args)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {points.length || plan.rounds.length > 1 ? (
         <div className="card">
           <div className="card-title">
@@ -525,7 +578,7 @@ export function CoverageMap() {
               className="btn ghost small"
               disabled={!!busy || !points.length}
               onClick={() => {
-                setPlan((p) => ({ ...p, rounds: [...p.rounds, { name: String(p.rounds.length + 1), points: [] }] }));
+                setPlan((p) => ({ ...p, rounds: [...p.rounds, { name: nextName(p.rounds), points: [] }] }));
                 show(plan.rounds.length);
                 setBase(null);
               }}
@@ -551,7 +604,7 @@ export function CoverageMap() {
               aria-label={t("Name of the round")}
               title={t("Name of the round")}
               onChange={(e) => {
-                const name = e.target.value || String(plan.rounds.indexOf(current) + 1);
+                const name = e.target.value || nextName(plan.rounds.filter((r) => r !== current));
                 setCurrent((r) => ({ ...r, name }));
               }}
             />

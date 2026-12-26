@@ -2486,3 +2486,44 @@ section[data-tool="subnet"] .card-title {
 .cov-round select {
   width: auto;
 }
+/* A finger on a point moves the point, not the page. */
+.cov-point {
+  touch-action: none;
+}
+.cov-ghost {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+.support {
+  position: fixed;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  z-index: 38;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+.support p {
+  margin: 6px 0 12px;
+}
+.support .upd-link {
+  margin-top: 8px;
+}
+.support-close {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  padding: 4px 9px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}

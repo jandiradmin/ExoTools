@@ -12,6 +12,10 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**Next release**
+- **Wi-Fi coverage map** (second tab of Wi-Fi channels; macOS, Windows, Android). Load a picture of the floor plan or draw the rooms, stand at a place and tap it on the plan: the signal is measured there, and the plan is coloured from red to green. Mark the router, move it, walk a second round and compare the two in colour. Advice in plain words; save the map as a file or a picture.
+- Every tenth start a small card asks to support the project (Buy me a coffee, GitHub Sponsors). "Do not ask again" turns it off for good. Not in the App Store versions.
+
 **1.15.0**
 - New tool: **Wi-Fi channels** (macOS, Windows, Android). The networks around on separate charts for 2.4, 5 and 6 GHz: channel, width, signal, protection, Wi-Fi generation, channel load. It names the quietest channel, tells in plain words what to improve in your own network, and draws the signal over time. The list is refreshed every 5 seconds, or as often as you set. The systems show Wi-Fi networks only to apps with the location permission; ExoIPtools does not read where you are.
 - Bigger text in the input fields of all tools.
