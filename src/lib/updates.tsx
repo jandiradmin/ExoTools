@@ -2,16 +2,9 @@ import { useCallback, useEffect, useRef, useState, ReactNode } from "react";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { ANDROID, MOBILE } from "./api";
 import { t, tx } from "./i18n";
+import { COFFEE, DONATIONS, openLink } from "./support";
 
 const RELEASES = "https://github.com/jandiradmin/ExoTools/releases/latest";
-const COFFEE = "https://buymeacoffee.com/exokey";
-/* No donation link in App Store builds (iPhone/iPad here, Mac via VITE_APPSTORE): Apple 3.1.1 allows tips only through In-App Purchase. */
-const SHOW_COFFEE = !(MOBILE && !ANDROID) && !import.meta.env.VITE_APPSTORE;
-
-async function openCoffee() {
-  const { openUrl } = await import("@tauri-apps/plugin-opener");
-  await openUrl(COFFEE);
-}
 /* The developer's site with all Exo products; shown in every build, stores included. */
 const PRODUCTS = "https://exokey.top";
 
@@ -167,8 +160,8 @@ export function UpdateBox({ children }: { children?: ReactNode }) {
           {st.s === "checking" ? t("Checking…") : st.s === "latest" ? t("Latest version ✓") : st.s === "restarting" ? t("Restarting…") : t("Check for updates")}
         </button>
       )}
-      {SHOW_COFFEE ? (
-        <button type="button" className="upd-link" onClick={() => void openCoffee()}>
+      {DONATIONS ? (
+        <button type="button" className="upd-link" onClick={() => void openLink(COFFEE)}>
           ☕ {t("Buy me a coffee")}
         </button>
       ) : null}

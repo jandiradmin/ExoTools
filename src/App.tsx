@@ -1,3 +1,4 @@
+import { SupportCard } from "./lib/support";
 import { MOBILE, HAS_CHAT, HAS_WIFI, HIDDEN_ON_MOBILE } from "./lib/api";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import "./App.css";
@@ -278,6 +279,7 @@ export default function App() {
           </section>
         ))}
       </main>
+      <SupportCard />
     </div>
   );
 }
