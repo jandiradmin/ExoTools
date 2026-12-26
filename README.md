@@ -12,7 +12,7 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
-**Next release**
+**1.16.0**
 - **Wi-Fi coverage map** (second tab of Wi-Fi channels; macOS, Windows, Android). Load a picture of the floor plan or draw the rooms, stand at a place and tap it on the plan: the signal is measured there, and the plan is coloured from red to green. Mark the router, move it, walk a second round and compare the two in colour. Advice in plain words; save the map as a file or a picture.
 - Every tenth start a small card asks to support the project (Buy me a coffee, GitHub Sponsors). "Do not ask again" turns it off for good. Not in the App Store versions.
 
@@ -106,7 +106,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), operating system, ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked **NEW**, and each device shows how long ago it appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |
 | Network map | Devices of the local network around the router, with system logos, names and state. Saved to a file (`.json`), opened again and checked against the network. A ray means "in this network", not a real cable | Results of LAN scan; devices are recognised by MAC, then by address |
 | Subnet calculator | Network, mask, wildcard, broadcast, first/last address, number of devices, class, address type, reverse zone, bits; "is this address inside?"; range → networks; split into subnets; VLSM plan; merge (supernet). IPv4 and IPv6 | Own code (`lib/subnet.ts`), no network needed |
-| Wi-Fi channels | Networks around by channel on 2.4, 5 and 6 GHz charts: signal, width, security, standard, load; quietest channel, advice for your own network, signal over time. macOS, Windows, Android | CoreWLAN, WLAN API, WifiManager |
+| Wi-Fi channels | Networks around by channel on 2.4, 5 and 6 GHz charts: signal, width, security, standard, load; quietest channel, advice for your own network, signal over time; coverage map on a floor plan with before/after comparison. macOS, Windows, Android | CoreWLAN, WLAN API, WifiManager |
 | Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com, provider name from Team Cymru DNS |
 | LAN Chat | Messages and files (up to 1 GB) between copies of ExoIPtools on one network, with an optional room password. macOS, Windows, Android, iPhone, iPad | UDP discovery (port 47800), direct TCP links encrypted with Noise (`snow`; on iOS with the system's CryptoKit), Argon2 |
