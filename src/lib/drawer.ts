@@ -6,6 +6,8 @@ const EDGE = 80;
 
 /** Whether the touched element uses sideways swipes itself: a map, a slider, or something scrolled to the right. */
 function takesSwipes(t: EventTarget | null): boolean {
+  // The coverage map: a finger there draws rooms and moves points.
+  if (t instanceof Element && t.closest(".cov-plan")) return true;
   for (let el = t as HTMLElement | null; el && el !== document.body; el = el.parentElement) {
     if (el.matches(".leaflet-container, input[type=range]") || el.scrollLeft > 0) return true;
   }
