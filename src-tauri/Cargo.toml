@@ -1,6 +1,6 @@
 [package]
 name = "exotools"
-version = "0.14.0"
+version = "1.15.0"
 description = "Exo Network Tools"
 authors = ["Yan Hordashevskyy"]
 edition = "2024"
@@ -71,7 +71,7 @@ objc2-core-wlan = "0.3"
 objc2-core-location = "0.3"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_WiFi", "Win32_Networking_WinSock", "Win32_System_IO"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_WiFi", "Win32_Networking_WinSock", "Win32_System_IO", "Win32_System_LibraryLoader"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

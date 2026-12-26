@@ -484,6 +484,7 @@ mod sys {
     use std::time::{Duration, Instant};
     use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, HANDLE};
     use windows_sys::Win32::NetworkManagement::WiFi::*;
+    use windows_sys::Win32::System::LibraryLoader::LoadLibraryW;
 
     struct Handle(HANDLE);
     impl Drop for Handle {
@@ -533,6 +534,11 @@ mod sys {
         const NONE: &str = "This computer has no Wi-Fi adapter";
         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
         unsafe {
+            // Loaded on demand (see build.rs): calling into a missing library would end the app.
+            let dll: Vec<u16> = "wlanapi.dll\0".encode_utf16().collect();
+            if LoadLibraryW(dll.as_ptr()).is_null() {
+                return Err(NONE.into());
+            }
             let (mut version, mut h) = (0, null_mut());
             // The service is missing or stopped on computers without Wi-Fi.
             if WlanOpenHandle(2, null(), &mut version, &mut h) != 0 {
