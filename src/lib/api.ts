@@ -1,5 +1,5 @@
 import type { BlockedPerson } from "./chatguard";
-import type { WifiNet, WifiScan } from "./wifi";
+import type { WifiCurrent, WifiNet, WifiScan } from "./wifi";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
 
@@ -375,6 +375,8 @@ export const api = {
     return stream("lan_scan", { opts }, on);
   },
   wifiScan: () => (ANDROID ? phoneWifi() : invoke<WifiScan>("wifi_scan")),
+  /** The network this device is on, right now and without a scan; null when there is none. */
+  wifiNow: async (): Promise<WifiCurrent | null> => (ANDROID ? JSON.parse(phone()?.wifiNow?.() ?? "null") : invoke<WifiCurrent | null>("wifi_now")),
   /** The system's question about the location permission, which names of networks need. */
   wifiAsk: async () => (ANDROID ? phone()?.wifiAsk?.() : invoke<void>("wifi_ask")),
   wifiSettings: async () => (ANDROID ? phone()?.wifiSettings?.() : invoke<void>("wifi_settings")),
@@ -386,7 +388,7 @@ export const api = {
   netMonitor: (intervalMs: number, on: (e: NetMonEvent) => void) => stream("net_monitor", { intervalMs }, on),
 };
 
-type Phone = { wifi?(): string; wifiAsk?(): void; wifiSettings?(): void };
+type Phone = { wifi?(): string; wifiNow?(): string; wifiAsk?(): void; wifiSettings?(): void };
 const phone = () => (window as { ExoScreen?: Phone }).ExoScreen;
 
 /** Android lists the networks in MainActivity.kt; the backend reads their beacons. */

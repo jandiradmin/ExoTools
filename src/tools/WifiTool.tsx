@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ANDROID, api, errText, keepAwake, WINDOWS } from "../lib/api";
 import { t, tx } from "../lib/i18n";
 import { advise, Band, bandName, BANDS, CHANNELS, EXTENT, freq, hintsFor, hue, sameRouter, signalTone, span, WifiNet, WifiScan } from "../lib/wifi";
+import { CoverageMap } from "./CoverageMap";
 import { CopyButton, ErrorBox, Field, NumInput, RunButton, Stat } from "../lib/ui";
 
 /** A network that misses a scan stays this long: weak ones come and go. */
@@ -39,6 +40,29 @@ const WHY_LOCATION = ANDROID
 const title = (n: Pick<WifiNet, "ssid">, named: boolean) => n.ssid || (named ? t("(hidden)") : t("(no name)"));
 
 export function WifiTool() {
+  const [tab, setTab] = useState<"channels" | "coverage">("channels");
+  return (
+    <div className="tool">
+      <div className="tabs">
+        <button type="button" className={"tab" + (tab === "channels" ? " active" : "")} onClick={() => setTab("channels")}>
+          {t("Networks and channels")}
+        </button>
+        <button type="button" className={"tab" + (tab === "coverage" ? " active" : "")} onClick={() => setTab("coverage")}>
+          {t("Coverage map")}
+        </button>
+      </div>
+      {/* Both stay: a scan goes on hold and measured points are kept while the other tab is open. */}
+      <div hidden={tab !== "channels"}>
+        <Channels />
+      </div>
+      <div className="tool" hidden={tab !== "coverage"}>
+        <CoverageMap />
+      </div>
+    </div>
+  );
+}
+
+function Channels() {
   const [every, setEvery] = useState(savedEvery);
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);

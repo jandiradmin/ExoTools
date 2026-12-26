@@ -233,6 +233,7 @@ pub fn run() {
             chatcmd::chat_file_cancel,
             chatcmd::chat_reveal,
             wifi::wifi_scan,
+            wifi::wifi_now,
             wifi::wifi_decode,
             wifi::wifi_ask,
             wifi::wifi_settings,

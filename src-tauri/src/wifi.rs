@@ -310,6 +310,14 @@ pub async fn wifi_scan() -> Result<Scan, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// The network this device is on, without a scan: quick enough to ask several times a second.
+#[tauri::command]
+pub async fn wifi_now() -> Result<Option<Current>, String> {
+    tauri::async_runtime::spawn_blocking(sys::now)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Ask for the location permission (the system shows its question once).
 #[tauri::command]
 pub fn wifi_ask(app: tauri::AppHandle) -> Result<(), String> {
@@ -327,7 +335,7 @@ mod sys {
     use super::*;
     use objc2::rc::{Retained, autoreleasepool};
     use objc2_core_location::{CLAuthorizationStatus, CLLocationManager};
-    use objc2_core_wlan::{CWChannel, CWChannelBand, CWChannelWidth, CWNetwork, CWPHYMode, CWSecurity, CWWiFiClient};
+    use objc2_core_wlan::{CWChannel, CWChannelBand, CWChannelWidth, CWInterface, CWNetwork, CWPHYMode, CWSecurity, CWWiFiClient};
     use std::cell::RefCell;
     use std::sync::Mutex;
     use std::time::Instant;
@@ -417,6 +425,28 @@ mod sys {
         })
     }
 
+    fn current(i: &CWInterface) -> Option<Current> {
+        unsafe {
+            channel(i.wlanChannel()).filter(|_| i.rssiValue() != 0).map(|(band, ch, width)| Current {
+                ssid: i.ssid().map(|s| s.to_string()),
+                bssid: i.bssid().map(|s| s.to_string()),
+                band,
+                channel: ch,
+                width,
+                rssi: i.rssiValue() as i32,
+                noise: i.noiseMeasurement() as i32,
+                rate_mbps: i.transmitRate(),
+            })
+        }
+    }
+
+    pub fn now() -> Result<Option<Current>, String> {
+        autoreleasepool(|_| unsafe {
+            let i = CWWiFiClient::sharedWiFiClient().interface().ok_or("This computer has no Wi-Fi adapter")?;
+            Ok(current(&i))
+        })
+    }
+
     pub fn scan() -> Result<Scan, String> {
         // One scan at a time: the adapter answers a second one with "busy".
         static ONE: Mutex<()> = Mutex::new(());
@@ -452,16 +482,7 @@ mod sys {
                 .unwrap_or_default();
             bands.sort();
             bands.dedup();
-            let current = channel(i.wlanChannel()).filter(|_| i.rssiValue() != 0).map(|(band, ch, width)| Current {
-                ssid: i.ssid().map(|s| s.to_string()),
-                bssid: i.bssid().map(|s| s.to_string()),
-                band,
-                channel: ch,
-                width,
-                rssi: i.rssiValue() as i32,
-                noise: i.noiseMeasurement() as i32,
-                rate_mbps: i.transmitRate(),
-            });
+            let current = current(&i);
             Ok(Scan {
                 interface: i.interfaceName().map(|s| s.to_string()).unwrap_or_default(),
                 // The addresses are proof enough, whatever the status says.
@@ -529,6 +550,19 @@ mod sys {
     }
 
     pub fn scan() -> Result<Scan, String> {
+        look(true)
+    }
+
+    pub fn now() -> Result<Option<Current>, String> {
+        let s = look(false)?;
+        if s.names == "denied" {
+            return Err("Windows shows Wi-Fi only to apps with the location permission. Turn it on in the other tab.".into());
+        }
+        Ok(s.current)
+    }
+
+    /// `fresh`: tell the adapter to scan when the last scan is old.
+    fn look(fresh: bool) -> Result<Scan, String> {
         /// When the adapter was last told to scan.
         static LAST: Mutex<Option<Instant>> = Mutex::new(None);
         const NONE: &str = "This computer has no Wi-Fi adapter";
@@ -561,7 +595,7 @@ mod sys {
             let mut scan = Scan { interface: String::from_utf16_lossy(&i.strInterfaceDescription[..end]), names: "granted", ..Default::default() };
 
             // Windows wants a scan within 4 seconds; the first time wait for it, later take what is there.
-            if last.is_none_or(|l| l.elapsed() > Duration::from_secs(10)) {
+            if fresh && last.is_none_or(|l| l.elapsed() > Duration::from_secs(10)) {
                 let r = WlanScan(h.0, guid, null(), null(), null());
                 if r == ERROR_ACCESS_DENIED {
                     scan.names = "denied";
@@ -639,6 +673,9 @@ mod sys {
     pub fn scan() -> Result<super::Scan, String> {
         Err(NO.into())
     }
+    pub fn now() -> Result<Option<super::Current>, String> {
+        Err(NO.into())
+    }
     pub fn ask() {}
     pub fn settings() -> Result<(), String> {
         Err(NO.into())
@@ -648,6 +685,17 @@ mod sys {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Prints the own signal ten times, without names.
+    #[test]
+    #[ignore]
+    fn live_now() {
+        for _ in 0..10 {
+            let t = std::time::Instant::now();
+            println!("{:?} {:?}", sys::now().map(|c| c.map(|c| (c.band, c.channel, c.width, c.rssi, c.noise, c.bssid.is_some()))), t.elapsed());
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    }
 
     #[test]
     fn frequencies() {

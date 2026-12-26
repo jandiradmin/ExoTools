@@ -2392,3 +2392,76 @@ section[data-tool="subnet"] .card-title {
     flex-wrap: wrap;
   }
 }
+.cov-title {
+  min-height: 28px;
+}
+.cov-plan {
+  position: relative;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--input);
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cov-plan.blank {
+  cursor: default;
+}
+/* While drawing, a finger draws and does not scroll the page. */
+.cov-plan.drawing {
+  touch-action: none;
+  background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+}
+.cov-plan > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cov-plan > canvas {
+  pointer-events: none;
+}
+.cov-room {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+.cov-point circle {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+.cov-point.active circle {
+  stroke-width: 3;
+}
+.cov-point text {
+  fill: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.cov-busy {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+}
+.cov-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.cov-legend i {
+  width: 110px;
+  height: 8px;
+  border-radius: 4px;
+}
+.cov-rounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

@@ -133,6 +133,27 @@ class MainActivity : TauriActivity() {
       return out.toString()
     }
 
+    /** window.ExoScreen.wifiNow(): the network the phone is on, without a scan; "null" when there is none. */
+    @JavascriptInterface
+    @Suppress("DEPRECATION")
+    fun wifiNow(): String {
+      val c = applicationContext.getSystemService(WifiManager::class.java)?.connectionInfo ?: return "null"
+      val f = c.frequency
+      if (c.networkId == -1 && c.linkSpeed <= 0 || f <= 0 || c.rssi <= -127) return "null"
+      val (band, channel) = when {
+        f == 2484 -> 2 to 14
+        f < 3000 -> 2 to (f - 2407) / 5
+        f == 5935 -> 6 to 2
+        f < 5950 -> 5 to (f - 5000) / 5
+        else -> 6 to (f - 5950) / 5
+      }
+      // Without the location permission Android gives these stand-ins.
+      val ssid = c.ssid?.removeSurrounding("\"")?.takeIf { it != "<unknown ssid>" }
+      val bssid = c.bssid?.lowercase()?.takeIf { it != "02:00:00:00:00:00" }
+      return JSONObject().put("ssid", ssid ?: JSONObject.NULL).put("bssid", bssid ?: JSONObject.NULL).put("band", band)
+        .put("channel", channel).put("width", 0).put("rssi", c.rssi).put("noise", 0).put("rateMbps", c.linkSpeed).toString()
+    }
+
     /** The beacon's elements as they were on the air, base64 (since Android 11). */
     private fun elements(r: ScanResult): String {
       if (Build.VERSION.SDK_INT < 30) return ""
