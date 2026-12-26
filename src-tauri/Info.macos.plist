@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Mac only: the iPhone app has no Wi-Fi scan and never asks for the location. -->
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>macOS shows the names of Wi-Fi networks only to apps with this permission. ExoIPtools uses it for the Wi-Fi channels tool; your location is not read, stored or sent.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>macOS shows the names of Wi-Fi networks only to apps with this permission. ExoIPtools uses it for the Wi-Fi channels tool; your location is not read, stored or sent.</string>
+</dict>
+</plist>

@@ -2280,3 +2280,87 @@ section[data-tool="subnet"] .card-title {
   gap: 6px;
   margin-left: auto;
 }
+
+/* Wi-Fi channels */
+.wifi-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+}
+.wifi-ask {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.wifi-ask .btn {
+  flex: none;
+  margin-left: auto;
+}
+.wifi-title .muted {
+  font-weight: 400;
+}
+.wifi-best {
+  margin-left: auto;
+  color: var(--good);
+}
+/* The drawing follows the width of its box and must not hold the box open. */
+.wifi-chart {
+  position: relative;
+  height: 230px;
+  overflow: hidden;
+}
+.wifi-chart svg {
+  position: absolute;
+  inset: 0;
+}
+.wifi-grid {
+  stroke: var(--border);
+}
+.wifi-axis {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.wifi-net {
+  fill-opacity: 0.12;
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+.wifi-net.mine {
+  stroke-width: 2.5;
+}
+.wifi-net.active {
+  fill-opacity: 0.38;
+  stroke-width: 3;
+}
+.wifi-label {
+  fill: var(--text);
+  font-size: 11.5px;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+}
+.wifi-label.strong {
+  font-weight: 700;
+}
+.wifi-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.wifi-now {
+  fill: var(--accent);
+}
+.wifi-note {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.wifi-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 7px;
+}

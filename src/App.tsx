@@ -1,4 +1,4 @@
-import { MOBILE, HAS_CHAT, HIDDEN_ON_MOBILE } from "./lib/api";
+import { MOBILE, HAS_CHAT, HAS_WIFI, HIDDEN_ON_MOBILE } from "./lib/api";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { UpdateBox } from "./lib/updates";
@@ -22,8 +22,9 @@ import { SpeedTool } from "./tools/SpeedTool";
 import { SubnetTool } from "./tools/SubnetTool";
 import { TraceTool } from "./tools/TraceTool";
 import { WhoisTool } from "./tools/WhoisTool";
+import { WifiTool } from "./tools/WifiTool";
 
-type ToolId = "myip" | "ipconfig" | "ping" | "ledping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "lanscan" | "netmap" | "subnet" | "netmon" | "speed" | "lanchat";
+type ToolId = "myip" | "ipconfig" | "ping" | "ledping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "lanscan" | "netmap" | "subnet" | "wifi" | "netmon" | "speed" | "lanchat";
 
 const icon = (d: string) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -35,6 +36,7 @@ const icon = (d: string) => (
 const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () => ReactNode }[] = [
   { id: "lanscan", label: "LAN scan", hint: "devices on LAN (ARP)", icon: icon("M10 3h4v4h-4z M3 17h4v4H3z M17 17h4v4h-4z M12 7v5 M5 17v-5h14v5"), el: () => <LanScanTool /> },
   { id: "netmap", label: "Network map", hint: "devices around the router", icon: icon("M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z M12 9.500V5 M9.800 13.300L6 16 M14.200 13.300L18 16 M12 5a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z M4.700 18.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z M19.300 18.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z"), el: () => <NetMapTool /> },
+  { id: "wifi", label: "Wi-Fi channels", hint: "networks around, 2.4 / 5 / 6 GHz", icon: icon("M2.500 9a14 14 0 0 1 19 0 M5.500 12.500a9.500 9.500 0 0 1 13 0 M8.700 16a5 5 0 0 1 6.600 0 M12 19.500v.01"), el: () => <WifiTool /> },
   { id: "myip", label: "My IP", hint: "public IP, geo, interfaces", icon: icon("M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z M12 10.5a2 2 0 1 0 0-.01"), el: () => <MyIpTool /> },
   { id: "ipconfig", label: "IP Config", hint: "interfaces, gateway, DNS", icon: icon("M3 6h18v10H3z M8 20h8 M12 16v4"), el: () => <IpConfigTool /> },
   { id: "subnet", label: "Subnet calculator", hint: "mask, range, split, VLSM", icon: icon("M4 7h7 M4 12h7 M4 17h7 M14 20l6-16"), el: () => <SubnetTool /> },
@@ -52,7 +54,7 @@ const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el:
   { id: "lanchat", label: "LAN Chat", hint: "messages and files on LAN", icon: icon("M4 5h16v11H11l-4 4v-4H4z M8 9h8 M8 12h5"), el: () => <ChatTool /> },
 ];
 
-const TOOLS = ALL_TOOLS.filter((t) => (t.id !== "lanchat" || HAS_CHAT) && !(MOBILE && HIDDEN_ON_MOBILE.includes(t.id)));
+const TOOLS = ALL_TOOLS.filter((t) => (t.id !== "lanchat" || HAS_CHAT) && (t.id !== "wifi" || HAS_WIFI) && !(MOBILE && HIDDEN_ON_MOBILE.includes(t.id)));
 
 const savedTool: ToolId = (() => {
   try {

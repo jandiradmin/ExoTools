@@ -63,6 +63,13 @@ objc2 = "0.6"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# Wi-Fi channels: the system's scan, and the location permission macOS wants before it names networks.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-core-wlan = "0.3"
+objc2-core-location = "0.3"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_IO"] }
 

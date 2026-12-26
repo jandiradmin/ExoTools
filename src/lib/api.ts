@@ -1,4 +1,5 @@
 import type { BlockedPerson } from "./chatguard";
+import type { WifiScan } from "./wifi";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
 
@@ -373,6 +374,10 @@ export const api = {
     askLocalNetwork();
     return stream("lan_scan", { opts }, on);
   },
+  wifiScan: () => invoke<WifiScan>("wifi_scan"),
+  /** The system's question about the location permission, which macOS wants for network names. */
+  wifiAsk: () => invoke<void>("wifi_ask"),
+  wifiSettings: () => invoke<void>("wifi_settings"),
   mapSave: (name: string, text: string) => invoke<string>("map_save", { name, text }),
   /** Show a saved map in its folder, or open it (a web page) in the browser. */
   mapReveal: (path: string, open: boolean) => invoke<void>("map_reveal", { path, open }),
@@ -465,6 +470,8 @@ export const MOBILE =
 export const ANDROID = /Android/.test(navigator.userAgent);
 /** iPhone/iPad trace over ICMP only (no raw sockets); Android has no traceroute engine yet. */
 export const HIDDEN_ON_MOBILE = ANDROID ? ["traceroute", "mtr", "geomtr", "netmon"] : ["netmon"];
+/** Wi-Fi channels: macOS so far. Not in the Mac App Store build: its sandbox needs its own check. */
+export const HAS_WIFI = !MOBILE && /Macintosh/.test(navigator.userAgent) && !import.meta.env.VITE_APPSTORE;
 /** A build for Apple's stores: iPhone/iPad, and Mac via VITE_APPSTORE. */
 export const STORE = (MOBILE && !ANDROID) || !!import.meta.env.VITE_APPSTORE;
 /** Not in the Mac App Store build yet: its encryption is not the system's there, which France wants declared. */

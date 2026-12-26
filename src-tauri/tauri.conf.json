@@ -37,6 +37,8 @@
     "longDescription": "Network utilities: ping, LED ping (blink a switch port), traceroute, MTR, Geo MTR, DNS (dig), whois, port scan, LAN scan, net monitor, speed test and My IP.",
     "category": "Utility",
     "macOS": {
+      "entitlements": "macos.entitlements",
+      "infoPlist": "Info.macos.plist",
       "signingIdentity": "Developer ID Application: Yan Hordashevskyy (RU5B5M38AJ)"
     },
     "windows": {

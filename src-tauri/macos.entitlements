@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Wi-Fi channels: macOS names networks only to apps with the location permission, and a hardened app needs this to ask. -->
+  <key>com.apple.security.personal-information.location</key>
+  <true/>
+</dict>
+</plist>
