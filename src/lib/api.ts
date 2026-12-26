@@ -1,5 +1,5 @@
 import type { BlockedPerson } from "./chatguard";
-import type { WifiScan } from "./wifi";
+import type { WifiNet, WifiScan } from "./wifi";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
 
@@ -374,10 +374,10 @@ export const api = {
     askLocalNetwork();
     return stream("lan_scan", { opts }, on);
   },
-  wifiScan: () => invoke<WifiScan>("wifi_scan"),
-  /** The system's question about the location permission, which macOS wants for network names. */
-  wifiAsk: () => invoke<void>("wifi_ask"),
-  wifiSettings: () => invoke<void>("wifi_settings"),
+  wifiScan: () => (ANDROID ? phoneWifi() : invoke<WifiScan>("wifi_scan")),
+  /** The system's question about the location permission, which names of networks need. */
+  wifiAsk: async () => (ANDROID ? phone()?.wifiAsk?.() : invoke<void>("wifi_ask")),
+  wifiSettings: async () => (ANDROID ? phone()?.wifiSettings?.() : invoke<void>("wifi_settings")),
   mapSave: (name: string, text: string) => invoke<string>("map_save", { name, text }),
   /** Show a saved map in its folder, or open it (a web page) in the browser. */
   mapReveal: (path: string, open: boolean) => invoke<void>("map_reveal", { path, open }),
@@ -385,6 +385,25 @@ export const api = {
   geoBatch: (ips: string[]) => invoke<Record<string, Geo>>("geo_batch", { ips }),
   netMonitor: (intervalMs: number, on: (e: NetMonEvent) => void) => stream("net_monitor", { intervalMs }, on),
 };
+
+type Phone = { wifi?(): string; wifiAsk?(): void; wifiSettings?(): void };
+const phone = () => (window as { ExoScreen?: Phone }).ExoScreen;
+
+/** Android lists the networks in MainActivity.kt; the backend reads their beacons. */
+async function phoneWifi(): Promise<WifiScan> {
+  const r = JSON.parse(phone()?.wifi?.() ?? '{"error":"off"}');
+  if (r.error) throw r.error === "off" ? "Wi-Fi is turned off" : r.error;
+  const networks = (await invoke<WifiNet[]>("wifi_decode", { list: r.list ?? [] })).sort((a, b) => b.rssi - a.rssi);
+  const on = r.current && networks.find((n) => n.bssid === r.current.bssid);
+  return {
+    interface: "",
+    names: r.names,
+    bands: r.bands,
+    ageMs: r.ageMs ?? 0,
+    networks,
+    current: on ? { ssid: on.ssid ?? r.current.ssid, bssid: on.bssid, band: on.band, channel: on.channel, width: on.width, rssi: r.current.rssi, noise: 0, rateMbps: r.current.rate } : null,
+  };
+}
 
 export function errText(e: unknown): string {
   return typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e);
@@ -470,8 +489,9 @@ export const MOBILE =
 export const ANDROID = /Android/.test(navigator.userAgent);
 /** iPhone/iPad trace over ICMP only (no raw sockets); Android has no traceroute engine yet. */
 export const HIDDEN_ON_MOBILE = ANDROID ? ["traceroute", "mtr", "geomtr", "netmon"] : ["netmon"];
-/** Wi-Fi channels: macOS so far. Not in the Mac App Store build: its sandbox needs its own check. */
-export const HAS_WIFI = !MOBILE && /Macintosh/.test(navigator.userAgent) && !import.meta.env.VITE_APPSTORE;
+/** Wi-Fi channels: iOS gives apps no list of networks. Not in the Mac App Store build: its sandbox needs its own check. */
+export const HAS_WIFI = (ANDROID || (!MOBILE && /Macintosh|Windows/.test(navigator.userAgent))) && !import.meta.env.VITE_APPSTORE;
+export const WINDOWS = /Windows/.test(navigator.userAgent);
 /** A build for Apple's stores: iPhone/iPad, and Mac via VITE_APPSTORE. */
 export const STORE = (MOBILE && !ANDROID) || !!import.meta.env.VITE_APPSTORE;
 /** Not in the Mac App Store build yet: its encryption is not the system's there, which France wants declared. */

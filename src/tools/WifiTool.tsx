@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errText } from "../lib/api";
+import { ANDROID, api, errText, keepAwake, WINDOWS } from "../lib/api";
 import { t, tx } from "../lib/i18n";
-import { advise, Band, bandName, BANDS, CHANNELS, EXTENT, freq, hue, sameRouter, signalTone, span, WifiNet, WifiScan } from "../lib/wifi";
+import { advise, Band, bandName, BANDS, CHANNELS, EXTENT, freq, hintsFor, hue, sameRouter, signalTone, span, WifiNet, WifiScan } from "../lib/wifi";
 import { CopyButton, ErrorBox, Field, NumInput, RunButton, Stat } from "../lib/ui";
 
 /** A network that misses a scan stays this long: weak ones come and go. */
@@ -24,6 +24,17 @@ const savedEvery = () => {
     return 5;
   }
 };
+
+const EVERY_HINT = ANDROID
+  ? "Your own network is measured every time. Android scans the others for an app at most four times in two minutes."
+  : WINDOWS
+    ? "Your own network is measured every time, the others about every 10 seconds."
+    : "Your own network is measured every time. macOS scans the others for real about every 18 seconds, however often it is asked.";
+const WHY_LOCATION = ANDROID
+  ? "Android lists Wi-Fi networks only to apps that may use the precise location. The app does not read where you are."
+  : WINDOWS
+    ? "Windows lists Wi-Fi networks only when location access is on for desktop apps. The app does not read where you are."
+    : "macOS hides the names of the networks until ExoIPtools may use Location Services. Channels and signal are shown anyway. The app does not read where you are.";
 
 const title = (n: Pick<WifiNet, "ssid">, named: boolean) => n.ssid || (named ? t("(hidden)") : t("(no name)"));
 
@@ -52,6 +63,8 @@ export function WifiTool() {
     history.current.clear();
     let asked = false;
     let first = true;
+    let scannedAt = 0;
+    keepAwake(true);
     const tick = async () => {
       const began = Date.now();
       // Scanning takes the adapter away from the traffic for moments: not while nobody looks.
@@ -68,6 +81,9 @@ export function WifiTool() {
           }
           const now = Date.now();
           const c = s.current;
+          const at = now - s.ageMs;
+          const fresh = at > scannedAt + 1000;
+          if (fresh) scannedAt = at;
           const named = s.networks.some((n) => n.bssid);
           // Without addresses networks cannot be told apart between scans: show the last scan only.
           if (!named) known.clear();
@@ -78,15 +94,15 @@ export function WifiTool() {
             if (mine) mineFound = true;
             const key = n.bssid ?? "#" + i;
             const old = known.get(key);
-            known.set(key, { ...n, rssi: mine ? c!.rssi : n.rssi, key, mine, seen: s.fresh || !old ? now : old.seen });
-            if (n.bssid && !mine && (s.fresh || !old)) remember(key, now, n.rssi);
+            known.set(key, { ...n, rssi: mine ? c!.rssi : n.rssi, key, mine, seen: fresh || !old ? now : old.seen });
+            if (n.bssid && !mine && (fresh || !old)) remember(key, now, n.rssi);
           });
           for (const [k, r] of known) if (now - r.seen > Math.max(KEEP_MS, everyRef.current * 2000) && !r.mine) known.delete(k);
           for (const r of known.values()) if (r.mine && c?.bssid && r.key !== c.bssid) r.mine = false;
           if (c) remember("", now, c.rssi);
           setScan(s);
           setRows([...known.values()]);
-          if (s.fresh) setFreshAt(now);
+          if (fresh && s.networks.length) setFreshAt(at);
           setError(null);
         } catch (e) {
           if (!over) setError(t(errText(e)));
@@ -107,6 +123,7 @@ export function WifiTool() {
     tick();
     return () => {
       over = true;
+      keepAwake(false);
       clearTimeout(timer);
       setBusy(false);
     };
@@ -144,7 +161,7 @@ export function WifiTool() {
   return (
     <div className="tool" ref={box}>
       <form className="toolbar form" onSubmit={(e) => { e.preventDefault(); setRunning(true); }}>
-        <Field label={t("Update every, s")} hint={t("Your own network is measured every time. macOS scans the others for real about every 18 seconds, however often it is asked.")}>
+        <Field label={t("Update every, s")} hint={t(EVERY_HINT)}>
           <NumInput
             value={every}
             min={1}
@@ -169,7 +186,7 @@ export function WifiTool() {
       {scan && scan.names !== "granted" ? (
         <div className="card wifi-ask">
           <div>
-            {t("macOS hides the names of the networks until ExoIPtools may use Location Services. Channels and signal are shown anyway. The app does not read where you are.")}
+            {t(scan.names === "off" ? "Location is turned off on this phone, and Android then hides the Wi-Fi networks. Turn it on; the app does not read where you are." : WHY_LOCATION)}
           </div>
           <button type="button" className="btn small" onClick={() => (scan.names === "ask" ? api.wifiAsk() : api.wifiSettings()).catch((e) => setError(errText(e)))}>
             {scan.names === "ask" ? t("Allow") : t("Open settings")}
@@ -187,8 +204,24 @@ export function WifiTool() {
         </div>
       ) : null}
 
+      {c && mine && named ? (
+        <div className="card">
+          <div className="card-title">{t("What to improve")}</div>
+          <ul className="wifi-hints">
+            {hintsFor(rows, home, c).map((h) => (
+              <li key={h.text + (h.vars?.band ?? "")} className={h.tone}>
+                <span>
+                  {t(h.text, h.vars)}
+                  {h.radar ? " " + t("Radars use it too: when the router hears one, it changes the channel by itself.") : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {!scan ? <div className="card muted">{t("Press Start to see the Wi-Fi networks around and the channels they use.")}</div> : null}
-      {scan
+      {scan && (rows.length || scan.names === "granted")
         ? BANDS.map((b) => {
             const here = rows.filter((r) => r.band === b);
             const best = advise(b, here, own)[0];
@@ -204,8 +237,8 @@ export function WifiTool() {
                     </span>
                   ) : null}
                 </div>
-                {!scan.bands.includes(b) ? (
-                  <div className="muted">{t("The Wi-Fi adapter of this computer does not support {band} GHz.", { band: bandName(b) })}</div>
+                {scan.bands.length && !scan.bands.includes(b) ? (
+                  <div className="muted">{t("The Wi-Fi adapter of this device does not support {band} GHz.", { band: bandName(b) })}</div>
                 ) : (
                   <BandChart band={b} rows={here} named={named} active={hover ?? chosen?.key ?? null} onHover={setHover} onPick={setPicked} />
                 )}
@@ -220,7 +253,7 @@ export function WifiTool() {
             {t("Signal over time")} <span className="muted">{title(chosen, named)}</span>
           </div>
           <SignalChart points={points} />
-          {chosen.mine ? <div className="muted wifi-note">{t("Walk around the home with the laptop: where the line goes down, the coverage is weak.")}</div> : null}
+          {chosen.mine ? <div className="muted wifi-note">{t("Walk around the home with this device: where the line goes down, the coverage is weak.")}</div> : null}
         </div>
       ) : null}
 
@@ -238,16 +271,16 @@ export function WifiTool() {
             <CopyButton text={report} label={t("Copy list")} />
           </div>
           <div className="card table-wrap">
-            <table className="table">
+            <table className="table wifi-table">
               <thead>
                 <tr>
                   {head("name", t("Network"))}
                   {head("channel", t("Channel"), "r")}
                   <th className="r">{t("Width")}</th>
                   {head("rssi", t("Signal"), "r")}
-                  <th>{t("Security")}</th>
-                  <th>{t("Standard")}</th>
-                  <th className="r" title={t("How busy the channel is and how many devices are connected, as the access point itself counts. Not all of them tell.")}>
+                  <th className="wifi-wide">{t("Security")}</th>
+                  <th className="wifi-wide">{t("Standard")}</th>
+                  <th className="r wifi-wide" title={t("How busy the channel is and how many devices are connected, as the access point itself counts. Not all of them tell.")}>
                     {t("Load")}
                   </th>
                 </tr>
@@ -269,6 +302,7 @@ export function WifiTool() {
                           {r.bssid} {r.vendor ?? ""}
                         </div>
                       ) : null}
+                      <div className="sub wifi-more">{[r.security === "Open" ? tx("wifi", "Open") : r.security, r.standard, r.load != null ? `${t("Load")} ${r.load}%` : ""].filter(Boolean).join(" · ")}</div>
                     </td>
                     <td className="r">
                       {r.channel}
@@ -276,9 +310,9 @@ export function WifiTool() {
                     </td>
                     <td className="r">{r.width} MHz</td>
                     <td className={"r " + signalTone(r.rssi)}>{r.rssi} dBm</td>
-                    <td className={r.security === "Open" || r.security === "WEP" ? "bad" : ""}>{r.security === "Open" ? tx("wifi", "Open") : r.security || "—"}</td>
-                    <td>{r.standard || "—"}</td>
-                    <td className="r">
+                    <td className={"wifi-wide" + (r.security === "Open" || r.security === "WEP" ? " bad" : "")}>{r.security === "Open" ? tx("wifi", "Open") : r.security || "—"}</td>
+                    <td className="wifi-wide">{r.standard || "—"}</td>
+                    <td className="r wifi-wide">
                       {r.load != null ? `${r.load}%` : "—"}
                       {r.stations != null ? <div className="sub">{t("devices: {n}", { n: r.stations })}</div> : null}
                     </td>

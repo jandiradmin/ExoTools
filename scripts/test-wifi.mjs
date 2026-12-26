@@ -1,6 +1,6 @@
 // Run: node scripts/test-wifi.mjs
 import assert from "node:assert/strict";
-import { advise, freq, sameRadio, sameRouter, span } from "../src/lib/wifi.ts";
+import { advise, freq, hintsFor, sameRadio, sameRouter, span } from "../src/lib/wifi.ts";
 
 const n = (band, channel, width, rssi = -50, more = {}) => ({ band, channel, width, rssi, security: "", standard: "", ...more });
 assert.deepEqual([freq(2, 1), freq(2, 14), freq(5, 36), freq(6, 1)], [2412, 2484, 5180, 5955]);
@@ -31,4 +31,22 @@ assert.ok(mid.find((x) => x.channel === 1).noise > 0 && mid.find((x) => x.channe
 // Equal: without radar first.
 assert.deepEqual([advise(5, [], () => false)[0].channel, advise(5, [n(5, 36, 80)], () => false)[0].channel], [36, 149]);
 assert.equal(advise(6, [], () => false)[0].channel, 5);
+// Hints: texts are found by their start.
+const has = (list, start) => list.some((h) => h.text.startsWith(start));
+const me = (n) => ({ ssid: n.ssid, bssid: n.bssid, band: n.band, channel: n.channel, width: n.width, rssi: n.rssi, noise: 0, rateMbps: 100 });
+const h2 = n(2, 1, 40, -40, { ssid: "Home", bssid: "a0:11:22:33:44:50", security: "WPA2" });
+const h5 = n(5, 36, 80, -50, { ssid: "Home_5", bssid: "a0:11:22:33:44:51", security: "WPA2" });
+const near = n(2, 1, 20, -45, { bssid: "b0:99:22:33:44:51" });
+let hints = hintsFor([h2, h5, near], [h2], me(h2));
+assert.ok(has(hints, "2.4 GHz: your router uses") && has(hints, "You are on 2.4 GHz") && has(hints, "{band} GHz: strong neighbours"));
+assert.equal(hints.find((h) => h.vars?.best).vars.best, 11 - 5);
+hints = hintsFor([h5], [h5], me(h5));
+assert.deepEqual([hints.length, hints[0].tone], [1, "good"]);
+hints = hintsFor([{ ...h5, security: "Open", rssi: -80, load: 70 }], [{ ...h5, security: "Open", rssi: -80, load: 70 }], { ...me(h5), rssi: -80 });
+assert.ok(has(hints, "Your network is open") && has(hints, "The signal here is weak") && has(hints, "{band} GHz: channel {ch} is busy"));
+// A weak neighbour is no reason to move, and the best channel is never the one in use.
+assert.equal(hintsFor([h5, n(5, 36, 80, -85, { bssid: "b0:99:22:33:44:52" })], [h5], me(h5))[0].tone, "good");
+const crowd = [149, 36].map((ch, i) => n(5, ch, 80, -45, { bssid: `b0:99:22:33:4${i}:52` }));
+const move = hintsFor([h5, ...crowd], [h5], me(h5)).find((h) => h.vars?.best);
+assert.ok(move && move.vars.best === 52);
 console.log("wifi ok");

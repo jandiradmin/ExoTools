@@ -2364,3 +2364,31 @@ section[data-tool="subnet"] .card-title {
   border-radius: 50%;
   margin-right: 7px;
 }
+.wifi-hints {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.wifi-hints li {
+  border-left: 3px solid currentColor;
+  padding-left: 10px;
+}
+.wifi-hints span {
+  color: var(--text);
+}
+.wifi-more {
+  display: none;
+}
+@media (max-width: 700px) {
+  .wifi-wide {
+    display: none;
+  }
+  .wifi-more {
+    display: block;
+  }
+  .wifi-title {
+    flex-wrap: wrap;
+  }
+}

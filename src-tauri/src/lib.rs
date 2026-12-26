@@ -27,8 +27,8 @@ mod icmptrace;
 #[cfg(windows)]
 mod winicmp;
 mod whois;
-// The beacon reader waits for the Windows and Android scans.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+// Not on iPhone: iOS gives apps no list of networks.
+#[cfg_attr(target_os = "ios", allow(dead_code))]
 mod wifi;
 #[cfg(test)]
 mod tests;
@@ -233,6 +233,7 @@ pub fn run() {
             chatcmd::chat_file_cancel,
             chatcmd::chat_reveal,
             wifi::wifi_scan,
+            wifi::wifi_decode,
             wifi::wifi_ask,
             wifi::wifi_settings,
             mapfile::map_save,

@@ -1,7 +1,9 @@
 //! Wi-Fi channels: the networks around, their channel, width and signal.
-//! The scan itself is per system (macOS for now); reading the beacon's elements is common.
+//! The scan itself is per system (macOS and Windows here, Android in MainActivity.kt); reading the
+//! beacon's elements is common.
 
-use serde::Serialize;
+use crate::lanscan::{parse_mac, vendor};
+use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -46,12 +48,92 @@ pub struct Scan {
     pub interface: String,
     /// Location permission: "granted", "ask" or "denied".
     pub names: &'static str,
-    /// Bands of the adapter.
+    /// Bands of the adapter; empty = unknown.
     pub bands: Vec<u8>,
     pub current: Option<Current>,
     pub networks: Vec<Network>,
-    /// False: the system answered from its memory instead of scanning.
-    pub fresh: bool,
+    /// How old the list is: systems answer from memory between real scans.
+    pub age_ms: u64,
+}
+
+/// A network as Windows and Android describe it.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Raw {
+    pub ssid: String,
+    pub bssid: String,
+    /// Primary channel, MHz.
+    pub freq: u16,
+    pub rssi: i32,
+    /// Used when the beacon's elements are not available (0 = unknown).
+    pub width: u16,
+    pub center: u16,
+    /// Android's summary, like "[WPA2-PSK-CCMP][ESS]".
+    pub caps: String,
+    /// The beacon's elements, base64.
+    pub ie: String,
+}
+
+/// Band and channel of a frequency in MHz.
+fn channel_of(f: u16) -> Option<(u8, u16)> {
+    Some(match f {
+        2484 => (2, 14),
+        2412..=2472 => (2, (f - 2407) / 5),
+        5160..=5895 => (5, (f - 5000) / 5),
+        5935 => (6, 2),
+        5955..=7115 => (6, (f - 5950) / 5),
+        _ => return None,
+    })
+}
+
+fn from_raw(r: Raw, ie: &[u8]) -> Option<Network> {
+    let (band, channel) = channel_of(r.freq)?;
+    let e = elements(ie, band, channel);
+    let caps = |s: &str| r.caps.contains(s);
+    let security = if !e.security.is_empty() {
+        e.security
+    } else if caps("WEP") {
+        "WEP".into()
+    } else if caps("OWE") {
+        "Enhanced Open".into()
+    } else if caps("SAE") {
+        if caps("PSK") { "WPA2/WPA3" } else { "WPA3" }.into()
+    } else if caps("EAP") {
+        "WPA2 Enterprise".into()
+    } else if caps("WPA2") || caps("RSN") {
+        if caps("[WPA-") { "WPA/WPA2" } else { "WPA2" }.into()
+    } else if caps("WPA") {
+        "WPA".into()
+    } else {
+        "Open".into()
+    };
+    let ssid = r.ssid.trim_matches('\0');
+    Some(Network {
+        ssid: (!ssid.is_empty()).then(|| ssid.to_string()),
+        vendor: parse_mac(&r.bssid).and_then(vendor).map(str::to_string),
+        bssid: Some(r.bssid.to_lowercase()),
+        band,
+        channel,
+        width: e.width.unwrap_or(if r.width > 0 { r.width } else { 20 }),
+        center: e.center.or((r.center > 0).then_some(r.center)),
+        rssi: r.rssi,
+        security,
+        standard: e.generation.map(|g| format!("Wi-Fi {g}")).unwrap_or_default(),
+        stations: e.stations,
+        load: e.load,
+    })
+}
+
+/// Android: the phone's code lists the networks, this reads them.
+#[tauri::command]
+pub fn wifi_decode(list: Vec<Raw>) -> Vec<Network> {
+    use base64::Engine;
+    list.into_iter()
+        .filter_map(|r| {
+            let ie = base64::engine::general_purpose::STANDARD.decode(&r.ie).unwrap_or_default();
+            from_raw(r, &ie)
+        })
+        .collect()
 }
 
 /// What a beacon's information elements tell.
@@ -243,7 +325,6 @@ pub fn wifi_settings() -> Result<(), String> {
 #[cfg(target_os = "macos")]
 mod sys {
     use super::*;
-    use crate::lanscan::{parse_mac, vendor};
     use objc2::rc::{Retained, autoreleasepool};
     use objc2_core_location::{CLAuthorizationStatus, CLLocationManager};
     use objc2_core_wlan::{CWChannel, CWChannelBand, CWChannelWidth, CWNetwork, CWPHYMode, CWSecurity, CWWiFiClient};
@@ -349,7 +430,12 @@ mod sys {
             let t0 = Instant::now();
             let found = i.scanForNetworksWithName_includeHidden_error(None, true).map_err(|e| e.localizedDescription().to_string())?;
             // A real scan of all channels takes seconds; an answer from memory comes at once.
-            let fresh = t0.elapsed().as_millis() > 1000;
+            static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+            let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+            if t0.elapsed().as_millis() > 1000 || last.is_none() {
+                *last = Some(Instant::now());
+            }
+            let age_ms = last.map_or(0, |l| l.elapsed().as_millis() as u64);
             let mut networks: Vec<Network> = found.iter().filter_map(|n| network(&n)).collect();
             // Strongest first, and one row per access point. Without addresses, equal rows are the same one.
             networks.sort_by_key(|n| std::cmp::Reverse(n.rssi));
@@ -378,17 +464,170 @@ mod sys {
             });
             Ok(Scan {
                 interface: i.interfaceName().map(|s| s.to_string()).unwrap_or_default(),
-                names: permission(),
+                // The addresses are proof enough, whatever the status says.
+                names: if networks.iter().any(|n| n.bssid.is_some()) { "granted" } else { permission() },
                 bands,
                 current,
                 networks,
-                fresh,
+                age_ms,
             })
         })
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+mod sys {
+    use super::*;
+    use std::ffi::c_void;
+    use std::ptr::{addr_of, null, null_mut};
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, HANDLE};
+    use windows_sys::Win32::NetworkManagement::WiFi::*;
+
+    struct Handle(HANDLE);
+    impl Drop for Handle {
+        fn drop(&mut self) {
+            unsafe { WlanCloseHandle(self.0, null()) };
+        }
+    }
+    /// Memory handed out by the WLAN service.
+    struct Owned<T>(*mut T);
+    impl<T> Drop for Owned<T> {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe { WlanFreeMemory(self.0 as *const c_void) };
+            }
+        }
+    }
+
+    pub fn ask() {
+        let _ = settings();
+    }
+
+    pub fn settings() -> Result<(), String> {
+        std::process::Command::new("explorer.exe")
+            .arg("ms-settings:privacy-location")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
+    fn name(s: &DOT11_SSID) -> String {
+        String::from_utf8_lossy(&s.ucSSID[..(s.uSSIDLength as usize).min(32)]).into_owned()
+    }
+    fn mac(m: &[u8; 6]) -> String {
+        m.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":")
+    }
+
+    fn query<T>(h: &Handle, guid: &windows_sys::core::GUID, code: WLAN_INTF_OPCODE) -> Option<Owned<T>> {
+        let (mut size, mut data) = (0u32, null_mut::<c_void>());
+        let r = unsafe { WlanQueryInterface(h.0, guid, code, null(), &mut size, &mut data, null_mut()) };
+        let data = Owned(data as *mut T);
+        (r == 0 && !data.0.is_null() && size as usize >= size_of::<T>()).then_some(data)
+    }
+
+    pub fn scan() -> Result<Scan, String> {
+        /// When the adapter was last told to scan.
+        static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+        const NONE: &str = "This computer has no Wi-Fi adapter";
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        unsafe {
+            let (mut version, mut h) = (0, null_mut());
+            // The service is missing or stopped on computers without Wi-Fi.
+            if WlanOpenHandle(2, null(), &mut version, &mut h) != 0 {
+                return Err(NONE.into());
+            }
+            let h = Handle(h);
+            let mut list = null_mut();
+            if WlanEnumInterfaces(h.0, null(), &mut list) != 0 || list.is_null() {
+                return Err(NONE.into());
+            }
+            let list = Owned(list);
+            let all = std::slice::from_raw_parts(addr_of!((*list.0).InterfaceInfo) as *const WLAN_INTERFACE_INFO, (*list.0).dwNumberOfItems as usize);
+            // The connected adapter, else the first one.
+            let i = all.iter().find(|i| i.isState == wlan_interface_state_connected).or(all.first()).ok_or(NONE)?;
+            if i.isState == wlan_interface_state_not_ready {
+                return Err("Wi-Fi is turned off".into());
+            }
+            let guid = &i.InterfaceGuid;
+            let end = i.strInterfaceDescription.iter().position(|c| *c == 0).unwrap_or(256);
+            let mut scan = Scan { interface: String::from_utf16_lossy(&i.strInterfaceDescription[..end]), names: "granted", ..Default::default() };
+
+            // Windows wants a scan within 4 seconds; the first time wait for it, later take what is there.
+            if last.is_none_or(|l| l.elapsed() > Duration::from_secs(10)) {
+                let r = WlanScan(h.0, guid, null(), null(), null());
+                if r == ERROR_ACCESS_DENIED {
+                    scan.names = "denied";
+                    return Ok(scan);
+                }
+                if last.is_none() {
+                    std::thread::sleep(Duration::from_secs(4));
+                }
+                if r == 0 {
+                    *last = Some(Instant::now());
+                }
+            }
+            let mut bss = null_mut();
+            let r = WlanGetNetworkBssList(h.0, guid, null(), dot11_BSS_type_any, 0, null(), &mut bss);
+            if r == ERROR_ACCESS_DENIED {
+                scan.names = "denied";
+                return Ok(scan);
+            }
+            if r != 0 || bss.is_null() {
+                return Err(format!("Windows could not list the Wi-Fi networks (error {r})"));
+            }
+            let bss = Owned(bss);
+            let total = (*bss.0).dwTotalSize as usize;
+            let entries = std::slice::from_raw_parts(addr_of!((*bss.0).wlanBssEntries) as *const WLAN_BSS_ENTRY, (*bss.0).dwNumberOfItems as usize);
+            let mut newest = 0;
+            for e in entries {
+                newest = newest.max(e.ullHostTimestamp);
+                let at = e as *const WLAN_BSS_ENTRY as usize - bss.0 as usize + e.ulIeOffset as usize;
+                let ie = if at + e.ulIeSize as usize <= total {
+                    std::slice::from_raw_parts((bss.0 as *const u8).add(at), e.ulIeSize as usize)
+                } else {
+                    &[]
+                };
+                let raw = Raw {
+                    ssid: name(&e.dot11Ssid),
+                    bssid: mac(&e.dot11Bssid),
+                    freq: (e.ulChCenterFrequency / 1000) as u16,
+                    rssi: e.lRssi,
+                    // The privacy bit without WPA elements means WEP.
+                    caps: if e.usCapabilityInformation & 0x10 != 0 { "WEP".into() } else { String::new() },
+                    ..Default::default()
+                };
+                scan.networks.extend(from_raw(raw, ie));
+            }
+            scan.networks.sort_by_key(|n| std::cmp::Reverse(n.rssi));
+            // Host timestamps count 100 ns since 1601. Not every driver fills them in properly.
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64 + 11_644_473_600_000;
+            let since_scan = last.map_or(0, |l| l.elapsed().as_millis() as u64);
+            scan.age_ms = now.checked_sub(newest / 10_000).filter(|a| *a < 120_000).unwrap_or(since_scan);
+
+            if let Some(c) = query::<WLAN_CONNECTION_ATTRIBUTES>(&h, guid, wlan_intf_opcode_current_connection) {
+                let a = &(*c.0).wlanAssociationAttributes;
+                let bssid = mac(&a.dot11Bssid);
+                if let Some(n) = scan.networks.iter().find(|n| n.bssid.as_deref() == Some(&bssid)) {
+                    scan.current = Some(Current {
+                        ssid: n.ssid.clone().or(Some(name(&a.dot11Ssid))),
+                        bssid: Some(bssid),
+                        band: n.band,
+                        channel: n.channel,
+                        width: n.width,
+                        rssi: query::<i32>(&h, guid, wlan_intf_opcode_rssi).map(|v| *v.0).filter(|v| (-120..0).contains(v)).unwrap_or(n.rssi),
+                        noise: 0,
+                        rate_mbps: a.ulTxRate as f64 / 1000.0,
+                    });
+                }
+            }
+            Ok(scan)
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 mod sys {
     const NO: &str = "Wi-Fi channels are not available on this system yet";
     pub fn scan() -> Result<super::Scan, String> {
@@ -407,6 +646,25 @@ mod tests {
     #[test]
     fn frequencies() {
         assert_eq!([freq(2, 1), freq(2, 13), freq(2, 14), freq(5, 36), freq(6, 1), freq(6, 2)], [2412, 2472, 2484, 5180, 5955, 5935]);
+    }
+
+    #[test]
+    fn channels() {
+        for (band, list) in [(2u8, vec![1u16, 13, 14]), (5, vec![36, 144, 177]), (6, vec![1, 2, 233])] {
+            for ch in list {
+                assert_eq!(channel_of(freq(band, ch)), Some((band, ch)));
+            }
+        }
+        assert_eq!(channel_of(900), None);
+    }
+
+    #[test]
+    fn android_list() {
+        let raw = |caps: &str, ie: &str| Raw { bssid: "D0:21:F9:00:00:01".into(), freq: 5180, rssi: -50, width: 80, center: 5210, caps: caps.into(), ie: ie.into(), ..Default::default() };
+        let n = wifi_decode(vec![raw("[WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]", ""), raw("[ESS]", ""), raw("[RSN-PSK+SAE-CCMP][ESS]", "!broken"), raw("[WPA-PSK-TKIP][WPA2-PSK-CCMP]", ""), raw("[ESS]", "CwUHAIAAAA==")]);
+        assert_eq!(n.iter().map(|n| n.security.as_str()).collect::<Vec<_>>(), ["WPA2", "Open", "WPA2/WPA3", "WPA/WPA2", "Open"]);
+        assert_eq!((n[0].width, n[0].center, n[0].vendor.as_deref(), &n[0].ssid), (80, Some(5210), Some("Ubiquiti"), &None));
+        assert_eq!((n[4].stations, n[4].load), (Some(7), Some(50)));
     }
 
     #[test]
