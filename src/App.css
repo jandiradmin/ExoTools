@@ -1517,7 +1517,7 @@ td .lan-name .pill {
     gap: 8px;
   }
   .lan-name {
-    max-width: 210px;
+    max-width: calc(210px + (100vw - 1300px) * 0.9);
     overflow: hidden;
   }
   .lan-name > * {
@@ -1536,7 +1536,11 @@ td .lan-name .pill {
   }
   /* The buttons of an address lie over what follows it, and only while the mouse is on the address. */
   .table.lan .copyable {
-    margin-right: -46px;
+    margin-right: -24px;
+  }
+  /* An address has two buttons, a plain name only one. */
+  .table.lan .copyable:has(> .act-ico) {
+    margin-right: -48px;
   }
   .table.lan .copy-ico {
     opacity: 0;
