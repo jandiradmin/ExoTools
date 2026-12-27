@@ -1,4 +1,5 @@
 import type { BlockedPerson } from "./chatguard";
+import type { CheckEvent } from "./netcheck";
 import type { WifiCurrent, WifiNet, WifiScan } from "./wifi";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
@@ -113,9 +114,9 @@ export interface WhoisStep {
 export type SpeedEvent =
   | { kind: "server"; colo: string; clientIp: string; isp: string }
   | { kind: "latency"; sampleMs: number }
-  | { kind: "latencyDone"; pingMs: number; jitterMs: number }
-  | { kind: "progress"; phase: "download" | "upload"; mbps: number; bytes: number; elapsed: number }
-  | { kind: "phaseDone"; phase: "download" | "upload"; mbps: number }
+  | { kind: "latencyDone"; pingMs: number; jitterMs: number; idleMs: number }
+  | { kind: "progress"; phase: "download" | "upload"; mbps: number; bytes: number; elapsed: number; lagMs?: number | null }
+  | { kind: "phaseDone"; phase: "download" | "upload"; mbps: number; lagMs?: number | null }
   | { kind: "error"; message: string }
   | { kind: "done" };
 
@@ -365,6 +366,10 @@ export const api = {
   snmpPorts: (login: SnmpLogin, target: string) => invoke<MtPorts>("snmp_ports", { login, target }),
   snmpBlink: (opts: SnmpBlinkOpts, on: (e: LedEvent) => void) => stream("snmp_blink", { opts }, on),
   trace: (opts: TraceOpts, on: (e: TraceEvent) => void) => stream("trace", { opts }, on),
+  netCheck: (on: (e: CheckEvent) => void) => {
+    askLocalNetwork();
+    return stream("net_check", {}, on);
+  },
   speedtest: (on: (e: SpeedEvent) => void) => stream("speedtest", {}, on),
   ipConfig: () => invoke<IpConfig>("ip_config"),
   portScan: (opts: ScanOpts, on: (e: ScanEvent) => void) => stream("port_scan", { opts }, on),

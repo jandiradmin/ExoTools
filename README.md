@@ -99,6 +99,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 
 | Tool | What it does | Backend |
 |---|---|---|
+| Internet check | One button: goes from your network through the router to the internet, DNS, web pages and IPv6, and says in plain words where it stops and what to do. Recognises sign-in pages of hotel Wi-Fi, lost packets, weak signal, a wrong clock | ICMP, TCP and HTTP to 1.1.1.1, 8.8.8.8, Cloudflare, Google, Apple, Wikipedia; conclusions in `lib/netcheck.ts` |
 | My IP | Public IPv4/IPv6, geolocation, ISP/ASN, map, local interfaces, lookup any IP | ipify + ip-api.com, `if-addrs` |
 | IP Config | Host name, interfaces (IP/mask, MAC, MTU, state, traffic), default gateway, DNS servers — like `ipconfig /all` | `netdev`, system resolver config |
 | Ping | ICMP or TCP-connect ping, live RTT chart, loss/jitter/stddev | `surge-ping`, tokio |
@@ -115,7 +116,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | Subnet calculator | Network, mask, wildcard, broadcast, first/last address, number of devices, class, address type, reverse zone, bits; "is this address inside?"; range → networks; split into subnets; VLSM plan; merge (supernet). IPv4 and IPv6 | Own code (`lib/subnet.ts`), no network needed |
 | Wi-Fi channels | Networks around by channel on 2.4, 5 and 6 GHz charts: signal, width, security, standard, load; quietest channel, advice for your own network, signal over time; coverage map on a floor plan with before/after comparison. macOS, Windows, Android | CoreWLAN, WLAN API, WifiManager |
 | Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
-| Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com, provider name from Team Cymru DNS |
+| Speed test | Ping, jitter, download, upload (4 streams, 10 s each); ping under load, which shows whether calls and games survive a big download | speed.cloudflare.com, provider name from Team Cymru DNS |
 | LAN Chat | Messages and files (up to 1 GB) between copies of ExoIPtools on one network, with an optional room password. macOS, Windows, Android, iPhone, iPad | UDP discovery (port 47800), direct TCP links encrypted with Noise (`snow`; on iOS with the system's CryptoKit), Argon2 |
 
 Also: interface in English, French, Ukrainian and Russian; text size and light / dark / auto theme; query history and favorites;

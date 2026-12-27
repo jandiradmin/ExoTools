@@ -8,6 +8,7 @@ import type { LangSetting } from "./lib/i18n";
 import { t } from "./lib/i18n";
 import logo from "./assets/logo.svg";
 import { useDrawer } from "./lib/drawer";
+import { CheckTool } from "./tools/CheckTool";
 import { ChatTool } from "./tools/ChatTool";
 import { DnsTool } from "./tools/DnsTool";
 import { IpConfigTool } from "./tools/IpConfigTool";
@@ -25,7 +26,7 @@ import { TraceTool } from "./tools/TraceTool";
 import { WhoisTool } from "./tools/WhoisTool";
 import { WifiTool } from "./tools/WifiTool";
 
-type ToolId = "myip" | "ipconfig" | "ping" | "ledping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "lanscan" | "netmap" | "subnet" | "wifi" | "netmon" | "speed" | "lanchat";
+type ToolId = "check" | "myip" | "ipconfig" | "ping" | "ledping" | "traceroute" | "mtr" | "geomtr" | "nslookup" | "dns" | "whois" | "portscan" | "lanscan" | "netmap" | "subnet" | "wifi" | "netmon" | "speed" | "lanchat";
 
 const icon = (d: string) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -35,6 +36,7 @@ const icon = (d: string) => (
 
 // Labels and hints are English keys, translated with t() where they are rendered.
 const ALL_TOOLS: { id: ToolId; label: string; hint: string; icon: ReactNode; el: () => ReactNode }[] = [
+  { id: "check", label: "Internet check", hint: "what is wrong, in plain words", icon: icon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8 12.500l2.700 2.700L16 9.500"), el: () => <CheckTool /> },
   { id: "lanscan", label: "LAN scan", hint: "devices on LAN (ARP)", icon: icon("M10 3h4v4h-4z M3 17h4v4H3z M17 17h4v4h-4z M12 7v5 M5 17v-5h14v5"), el: () => <LanScanTool /> },
   { id: "netmap", label: "Network map", hint: "devices around the router", icon: icon("M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z M12 9.500V5 M9.800 13.300L6 16 M14.200 13.300L18 16 M12 5a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z M4.700 18.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z M19.300 18.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z"), el: () => <NetMapTool /> },
   { id: "wifi", label: "Wi-Fi channels", hint: "networks around, 2.4 / 5 / 6 GHz", icon: icon("M2.500 9a14 14 0 0 1 19 0 M5.500 12.500a9.500 9.500 0 0 1 13 0 M8.700 16a5 5 0 0 1 6.600 0 M12 19.500v.01"), el: () => <WifiTool /> },
@@ -274,7 +276,7 @@ export default function App() {
         </header>
         {TOOLS.filter((tool) => visited.has(tool.id)).map((tool) => (
           <section key={tool.id} data-tool={tool.id} hidden={tool.id !== active} className="panel">
-            {!["myip", "speed", "ipconfig"].includes(tool.id) ? <h1>{t(tool.label)}</h1> : null}
+            {!["check", "myip", "speed", "ipconfig"].includes(tool.id) ? <h1>{t(tool.label)}</h1> : null}
             {tool.el()}
           </section>
         ))}

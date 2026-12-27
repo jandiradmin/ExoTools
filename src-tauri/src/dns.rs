@@ -157,6 +157,12 @@ pub async fn dns_lookup(opts: DnsOpts) -> Result<DnsResult, String> {
     })
 }
 
+/// Does this server ("cloudflare", an address…) give an address for the name?
+pub async fn answers(server: &str, name: &str) -> bool {
+    let Ok((cfg, opts, _)) = server_config(server, false).await else { return false };
+    TokioAsyncResolver::tokio(cfg, opts).ipv4_lookup(name).await.is_ok()
+}
+
 /// First TXT record of a name through the system resolver.
 pub async fn txt(name: &str) -> Option<String> {
     let opts = DnsOpts { name: name.into(), record_type: "TXT".into(), server: "system".into(), tcp: false };

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { api, errText, Job, SpeedEvent } from "../lib/api";
 import { ErrorBox, StopButton } from "../lib/ui";
+import { lagHint } from "../lib/netcheck";
 import { t } from "../lib/i18n";
 
 type Phase = "idle" | "latency" | "download" | "upload" | "done";
@@ -27,6 +28,8 @@ function Gauge({ label, value, unit, active, max = 1000 }: { label: string; valu
   );
 }
 
+const lagText = (ms: number | null) => (ms == null ? "—" : `${Math.round(ms)} ms`);
+
 export function SpeedTool() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [server, setServer] = useState<{ colo: string; clientIp: string; isp: string } | null>(null);
@@ -34,6 +37,8 @@ export function SpeedTool() {
   const [jitter, setJitter] = useState<number | null>(null);
   const [down, setDown] = useState<number | null>(null);
   const [up, setUp] = useState<number | null>(null);
+  // Ping in the quiet and while the line is full.
+  const [lag, setLag] = useState<{ idle: number | null; download: number | null; upload: number | null }>({ idle: null, download: null, upload: null });
   const [series, setSeries] = useState<{ phase: string; mbps: number; t: number }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const job = useRef<Job | null>(null);
@@ -47,6 +52,7 @@ export function SpeedTool() {
     setDown(null);
     setUp(null);
     setSeries([]);
+    setLag({ idle: null, download: null, upload: null });
     setPhase("latency");
     const samples: number[] = [];
     const onEvent = (e: SpeedEvent) => {
@@ -61,15 +67,18 @@ export function SpeedTool() {
         case "latencyDone":
           setPing(e.pingMs);
           setJitter(e.jitterMs);
+          setLag((l) => ({ ...l, idle: e.idleMs }));
           setPhase("download");
           break;
         case "progress":
           setPhase(e.phase);
           (e.phase === "download" ? setDown : setUp)(e.mbps);
+          if (e.lagMs != null) setLag((l) => ({ ...l, [e.phase]: e.lagMs }));
           setSeries((s) => [...s, { phase: e.phase, mbps: e.mbps, t: e.elapsed }]);
           break;
         case "phaseDone":
           (e.phase === "download" ? setDown : setUp)(e.mbps);
+          if (e.lagMs != null) setLag((l) => ({ ...l, [e.phase]: e.lagMs }));
           break;
         case "error":
           setError(e.message);
@@ -88,6 +97,7 @@ export function SpeedTool() {
     }
   };
 
+  const hint = phase === "done" ? lagHint(lag.idle, lag.download, lag.upload) : null;
   const max = Math.max(10, ...series.map((s) => s.mbps)) * 1.1;
   const line = (ph: string) => {
     const pts = series.filter((s) => s.phase === ph);
@@ -132,6 +142,27 @@ export function SpeedTool() {
         </svg>
         </div>
       </div>
+
+      {lag.idle != null ? (
+        <div className="card">
+          <div className="card-title">{t("Ping under load")}</div>
+          <dl className="kv check-lag">
+            <dt>{t("Quiet line")}</dt>
+            <dd>{lagText(lag.idle)}</dd>
+            <dt>{t("While downloading")}</dt>
+            <dd>{lagText(lag.download)}</dd>
+            <dt>{t("While uploading")}</dt>
+            <dd>{lagText(lag.upload)}</dd>
+          </dl>
+          {hint ? (
+            <ul className="wifi-hints check-hint">
+              <li className={hint.tone}>
+                <span>{t(hint.text)}</span>
+              </li>
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
 
       {server ? (
         <div className="card">

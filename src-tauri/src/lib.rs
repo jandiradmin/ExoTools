@@ -1,4 +1,5 @@
 mod chat;
+mod check;
 mod chatcmd;
 #[cfg(target_os = "ios")]
 mod applecrypto;
@@ -234,6 +235,7 @@ pub fn run() {
             whois::whois,
             trace::trace,
             speedtest::speedtest,
+            check::net_check,
             geo::geo_lookup,
             ipconfig::ip_config,
             portscan::port_scan,
