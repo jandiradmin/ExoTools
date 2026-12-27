@@ -118,7 +118,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each) | speed.cloudflare.com, provider name from Team Cymru DNS |
 | LAN Chat | Messages and files (up to 1 GB) between copies of ExoIPtools on one network, with an optional room password. macOS, Windows, Android, iPhone, iPad | UDP discovery (port 47800), direct TCP links encrypted with Noise (`snow`; on iOS with the system's CryptoKit), Argon2 |
 
-Also: interface in English, Ukrainian and Russian; text size and light / dark / auto theme; query history and favorites;
+Also: interface in English, French, Ukrainian and Russian; text size and light / dark / auto theme; query history and favorites;
 in-app updates on macOS and Windows. Net monitor is not available on phones; LAN Chat is not in the Mac App Store version; Traceroute, MTR and Geo MTR work on iPhone and iPad (ICMP only) but not yet on Android.
 
 ### LAN scan: watching for new devices

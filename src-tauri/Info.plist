@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <!-- The languages of the interface: shown in the App Store, and system windows (Open, Save) use them. -->
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>fr</string>
+    <string>uk</string>
+    <string>ru</string>
+  </array>
   <key>NSLocalNetworkUsageDescription</key>
   <string>ExoIPtools scans your local network to list devices (LAN scan), pings, traces and port-scans hosts on it, and finds other copies of ExoIPtools for LAN Chat.</string>
 </dict>

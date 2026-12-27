@@ -20,7 +20,7 @@ export function loadSettings(): Settings {
     return {
       zoom: ZOOMS.includes(s.zoom) ? s.zoom : DEFAULTS.zoom,
       theme: ["auto", "light", "dark"].includes(s.theme) ? s.theme : DEFAULTS.theme,
-      lang: ["auto", "en", "uk", "ru"].includes(s.lang) ? s.lang : DEFAULTS.lang,
+      lang: ["auto", "en", "uk", "ru", "fr"].includes(s.lang) ? s.lang : DEFAULTS.lang,
     };
   } catch {
     return DEFAULTS;
@@ -174,6 +174,7 @@ export function SettingsBox() {
                 ["en", "English"],
                 ["uk", "Українська"],
                 ["ru", "Русский"],
+                ["fr", "Français"],
               ] as [LangSetting, string][]
             ).map(([l, label]) => (
               <button

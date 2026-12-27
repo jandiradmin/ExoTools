@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <!-- The languages of the interface: shown in the App Store, and system windows (Open, Save) use them. -->
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>fr</string>
+    <string>uk</string>
+    <string>ru</string>
+  </array>
   <!-- HTTPS/TLS, and for LAN Chat the encryption of iOS itself (CryptoKit): exempt from export-compliance questions in App Store Connect. -->
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>

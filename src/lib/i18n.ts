@@ -4,16 +4,17 @@
  */
 import { dictionaries } from "../i18n";
 
-export type Lang = "en" | "uk" | "ru";
+export type Lang = "en" | "uk" | "ru" | "fr";
 export type LangSetting = "auto" | Lang;
 
-/** Language the system prefers, if we have it (Ukrainian / Russian), else English. */
+/** Language the system prefers, if we have it (Ukrainian / Russian / French), else English. */
 export function systemLang(): Lang {
   const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
   for (const l of langs) {
     const p = l.toLowerCase().slice(0, 2);
     if (p === "uk") return "uk";
     if (p === "ru") return "ru";
+    if (p === "fr") return "fr";
     if (p === "en") return "en";
   }
   return "en";
@@ -48,9 +49,10 @@ export function tx(context: string, en: string, vars?: Record<string, string | n
   return hit ? fill(hit, vars) : t(en, vars);
 }
 
-/** Pick the right plural form: en [one, other]; uk/ru [one, few, many]. */
-export function plural(n: number, en: [string, string], uk: [string, string, string], ru: [string, string, string]): string {
+/** Pick the right plural form: en [one, other]; uk/ru [one, few, many]; fr [one (also 0), other]. */
+export function plural(n: number, en: [string, string], uk: [string, string, string], ru: [string, string, string], fr: [string, string]): string {
   if (lang === "en") return n === 1 ? en[0] : en[1];
+  if (lang === "fr") return Math.abs(n) < 2 ? fr[0] : fr[1];
   const f = lang === "uk" ? uk : ru;
   const a = Math.abs(n) % 100;
   const b = a % 10;

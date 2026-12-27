@@ -199,6 +199,11 @@ h2 {
   text-transform: uppercase;
   letter-spacing: 0.3px;
 }
+/* A list with long lines (LED Ping methods) stays inside a phone's screen. */
+.field,
+.field select {
+  max-width: 100%;
+}
 .field.grow {
   flex: 1;
   min-width: 200px;
@@ -2024,6 +2029,9 @@ td .lan-name .pill {
   margin: 6px 6px 0 0;
 }
 .chat-about .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 10px;
 }
 .linklike {

@@ -260,3 +260,134 @@ export const ru: Record<string, string> = {
   "Some managed switches show link speed, PoE or nothing on the LEDs; switch the LED mode to activity first. A port with nothing plugged in cannot be found this way.":
     "Некоторые управляемые коммутаторы показывают на светодиодах скорость линка, PoE или ничего; сначала переключите режим светодиодов на активность. Порт, к которому ничего не подключено, так не найти.",
 };
+
+export const fr: Record<string, string> = {
+  // PingTool
+  "connected to {ip}: seq={seq} time={time} ms": "connecté à {ip} : seq={seq} temps={time} ms",
+  "{bytes} bytes from {ip}: icmp_seq={seq}": "{bytes} octets de {ip} : icmp_seq={seq}",
+  "time={time} ms": "temps={time} ms",
+  "Request timeout for seq {seq}": "Délai dépassé pour seq {seq}",
+  Host: "Hôte",
+  "e.g. 1.1.1.1 or google.com": "p. ex. 1.1.1.1 ou google.com",
+  Mode: "Mode",
+  "TCP connect": "Connexion TCP",
+  Port: "Port",
+  Size: "Taille",
+  "Count (0 = ∞)": "Nombre (0 = ∞)",
+  "Interval ms": "Intervalle, ms",
+  Auto: "Auto",
+  Sent: "Envoyés",
+  Received: "Reçus",
+  Loss: "Perte",
+  Min: "Min",
+  Avg: "Moy.",
+  Max: "Max",
+  StdDev: "Éc. type",
+  Jitter: "Gigue",
+  "Round-trip time": "Temps aller-retour",
+  "Copy report": "Copier le rapport",
+  "Press Start to begin pinging.": "Appuyez sur « Démarrer » pour lancer le ping.",
+
+  // LedPingTool: patterns and methods
+  "Blink (0.5 s)": "Clignotement (0,5 s)",
+  "Slow (1 s)": "Lent (1 s)",
+  "Fast (0.15 s)": "Rapide (0,15 s)",
+  "Count N + pause": "N éclats + pause",
+  "Morse text": "Texte en morse",
+  "Solid (constant traffic)": "Fixe (trafic constant)",
+  "Traffic (any switch)": "Trafic (tout switch)",
+  "MikroTik: LED blink": "MikroTik : LED clignotante",
+  "MikroTik: port off/on": "MikroTik : port coupé/rétabli",
+  "SNMP: port off/on (Cisco, TP-Link, D-Link…)": "SNMP : port coupé/rétabli (Cisco, TP-Link, D-Link…)",
+
+  // LedPingTool: messages
+  "Type the switch address.": "Entrez l’adresse du switch.",
+  "Type the router address (e.g. 192.168.88.1).": "Entrez l’adresse du routeur (p. ex. 192.168.88.1).",
+  "{host} ({mac}) is not in the switch's MAC table: it may be behind another switch, or idle. Ping it and try again, or pick the port by hand.":
+    "{host} ({mac}) n’est pas dans la table MAC du switch : il est peut-être derrière un autre switch, ou inactif. Faites un ping et réessayez, ou choisissez le port à la main.",
+  "No MAC address for {host}: ping it first, or pick the port by hand.":
+    "Pas d’adresse MAC pour {host} : faites d’abord un ping, ou choisissez le port à la main.",
+  "Press “Find port” or pick a port first.": "Appuyez d’abord sur « Trouver le port » ou choisissez un port.",
+  "The pattern is empty: type letters or digits for Morse.": "Le motif est vide : entrez des lettres ou des chiffres pour le morse.",
+
+  // LedPingTool: form
+  Method: "Méthode",
+  "Traffic works on any switch. MikroTik methods log in to the router (API, port 8728). SNMP works on most managed switches (v1/v2c; port off/on needs a write community).":
+    "Le trafic fonctionne avec tous les switchs. Les méthodes MikroTik se connectent au routeur (API, port 8728). SNMP fonctionne avec la plupart des switchs administrables (v1/v2c ; couper/rétablir un port demande une write community).",
+  "Device (optional: finds its port)": "Appareil (facultatif : trouve son port)",
+  "Host (device on the switch port)": "Hôte (appareil branché au port du switch)",
+  "e.g. 192.168.1.50": "p. ex. 192.168.1.50",
+  Pattern: "Motif",
+  Blinks: "Éclats",
+  "N blinks, then a pause: e.g. the port number": "N éclats, puis une pause : p. ex. le numéro du port",
+  Text: "Texte",
+  "Dot ms": "Point, ms",
+  Tempo: "Tempo",
+  "Stretch the pattern for LEDs that update slowly (e.g. once a second)":
+    "Étirer le motif pour les LED qui se mettent à jour lentement (p. ex. une fois par seconde)",
+  Rate: "Cadence",
+  "Packets per second while the LED should be lit": "Paquets par seconde quand la LED doit être allumée",
+  "ICMP counts replies. UDP is one-way (port 9) and works where ICMP is blocked.":
+    "ICMP compte les réponses. UDP est à sens unique (port 9) et fonctionne là où ICMP est bloqué.",
+  "Loop the pattern until Stop": "Répéter le motif jusqu’à l’arrêt",
+  Repeat: "Répéter",
+  Switch: "Switch",
+  Router: "Routeur",
+  "Read community": "Read community",
+  "Not saved: kept only while the app is open": "Non enregistré : conservé seulement tant que l’app est ouverte",
+  "Write community": "Write community",
+  "Needed to switch the port off/on. Not saved.": "Nécessaire pour couper/rétablir le port. Non enregistrée.",
+  User: "Utilisateur",
+  Password: "Mot de passe",
+  "Find port": "Trouver le port",
+  "Load ports": "Charger les ports",
+  device: "appareil",
+  "this computer": "cet ordinateur",
+  disabled: "désactivé",
+  "no link": "pas de lien",
+  "{host} ({mac}) is on {port}": "{host} ({mac}) est sur {port}",
+  "Port off/on disconnects the device on {port} during the “off” steps. Every step lasts at least 3 s; the port is switched back on when you press Stop.":
+    "Couper/rétablir le port déconnecte l’appareil sur {port} pendant les phases coupées. Chaque phase dure au moins 3 s ; le port est rétabli quand vous appuyez sur « Arrêter ».",
+  "that port": "ce port",
+
+  // LedPingTool: LED card and stats
+  "LED on": "LED allumée",
+  "LED off": "LED éteinte",
+  Stopped: "Arrêté",
+  "The router is blinking the port LED": "Le routeur fait clignoter la LED du port",
+  "Port ON: link LED should be lit": "Port ACTIF : la LED de lien doit être allumée",
+  "Port OFF: link LED should be dark": "Port COUPÉ : la LED de lien doit être éteinte",
+  "Traffic: LED should be ON": "Trafic : la LED doit être ALLUMÉE",
+  "Silence: LED should be OFF": "Silence : la LED doit être ÉTEINTE",
+  "Pick a device on the switch port": "Choisissez un appareil branché au port du switch",
+  "One cycle: {s} s": "Un cycle : {s} s",
+  Replies: "Réponses",
+  Cycles: "Cycles",
+  "Few replies: the device may be off, block ICMP, or rate-limit it. The LED still blinks while packets reach the port; try UDP mode.":
+    "Peu de réponses : l’appareil est peut-être éteint, bloque ICMP ou en limite le débit. La LED clignote quand même tant que les paquets atteignent le port ; essayez le mode UDP.",
+
+  // LedPingTool: help
+  "How it works": "Comment ça marche",
+  'The app sends packets to the device only while the pattern is "on".':
+    "L’app n’envoie des paquets à l’appareil que pendant les phases allumées du motif.",
+  "The activity (ACT) LED": "La LED d’activité (ACT)",
+  "of the switch port the device is plugged into flickers or lights during traffic and goes dark in the pauses, so it blinks your pattern.":
+    "du port du switch où l’appareil est branché scintille ou s’allume pendant le trafic et s’éteint pendant les pauses : elle reproduit donc votre motif.",
+  "The device must be": "L’appareil doit être",
+  "on, connected and recently seen": "allumé, connecté et vu récemment",
+  "(ping it once). If the switch does not know its MAC, the traffic is flooded and every port blinks.":
+    "(faites un ping une fois). Si le switch ne connaît pas sa MAC, le trafic est envoyé partout et tous les ports clignotent.",
+  "Your own uplink port blinks too. Background traffic (Wi-Fi APs, cameras, PCs) adds noise: use":
+    "Votre propre port d’uplink clignote aussi. Le trafic de fond (points d’accès Wi-Fi, caméras, PC) ajoute du bruit : utilisez",
+  "Count N": "N éclats",
+  or: "ou",
+  Slow: "Lent",
+  "and a higher rate to make it stand out.": "et une cadence plus élevée pour bien le distinguer.",
+  "Managed switches:": "Switchs administrables :",
+  "finds the port in the switch's MAC table and switches it off/on with the write community (most brands; turn SNMP on in the switch's web UI).":
+    "trouve le port dans la table MAC du switch et le coupe/rétablit avec la write community (la plupart des marques ; activez SNMP dans l’interface web du switch).",
+  ": the methods log in to the router and find the port by the device's MAC. “LED blink” flashes the port LED without cutting the link; “port off/on” switches the link itself, which every LED shows.":
+    " : les méthodes se connectent au routeur et trouvent le port d’après la MAC de l’appareil. « LED clignotante » fait clignoter la LED du port sans couper le lien ; « port coupé/rétabli » coupe le lien lui-même, ce que toute LED montre.",
+  "Some managed switches show link speed, PoE or nothing on the LEDs; switch the LED mode to activity first. A port with nothing plugged in cannot be found this way.":
+    "Sur certains switchs administrables, les LED indiquent la vitesse du lien, le PoE ou rien ; passez d’abord les LED en mode activité. Un port où rien n’est branché ne peut pas être trouvé ainsi.",
+};

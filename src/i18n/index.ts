@@ -11,7 +11,8 @@ import * as wifi from "./wifi";
 
 const parts = [app, chat, coverage, netmap, subnet, tools1, tools2, tools3, tools4, wifi];
 
-export const dictionaries: Record<"uk" | "ru", Record<string, string>> = {
+export const dictionaries: Record<"uk" | "ru" | "fr", Record<string, string>> = {
   uk: Object.assign({}, ...parts.map((p) => p.uk)),
   ru: Object.assign({}, ...parts.map((p) => p.ru)),
+  fr: Object.assign({}, ...parts.map((p) => p.fr)),
 };

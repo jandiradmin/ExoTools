@@ -105,7 +105,7 @@ export function DnsTool() {
           <div className="card-title">
             <span className="pill">{r.recordType}</span>
             <span className="muted">
-              {r.records.length} {plural(r.records.length, ["record", "records"], ["запис", "записи", "записів"], ["запись", "записи", "записей"])} · {r.elapsedMs.toFixed(0)} {t("ms")}
+              {r.records.length} {plural(r.records.length, ["record", "records"], ["запис", "записи", "записів"], ["запись", "записи", "записей"], ["enregistrement", "enregistrements"])} · {r.elapsedMs.toFixed(0)} {t("ms")}
             </span>
           </div>
           {r.records.length ? (

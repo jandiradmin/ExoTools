@@ -435,6 +435,7 @@ export function ChatTool() {
             [`${locked} more device is in the chat with a different password.`, `${locked} more devices are in the chat with a different password.`],
             [`Ще ${locked} пристрій у чаті з іншим паролем.`, `Ще ${locked} пристрої в чаті з іншим паролем.`, `Ще ${locked} пристроїв у чаті з іншим паролем.`],
             [`Ещё ${locked} устройство в чате с другим паролем.`, `Ещё ${locked} устройства в чате с другим паролем.`, `Ещё ${locked} устройств в чате с другим паролем.`],
+            [`${locked} autre appareil est dans le chat avec un mot de passe différent.`, `${locked} autres appareils sont dans le chat avec un mot de passe différent.`],
           )}
         </div>
       ) : null}

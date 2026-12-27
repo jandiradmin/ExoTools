@@ -132,3 +132,70 @@ export const ru: Record<string, string> = {
   "AS name": "Имя AS",
   Abuse: "Жалобы (abuse)",
 };
+
+export const fr: Record<string, string> = {
+  // My IP
+  "not available": "non disponible",
+  Location: "Lieu",
+  ISP: "FAI",
+  Org: "Organisation",
+  Timezone: "Fuseau horaire",
+  Coordinates: "Coordonnées",
+  "My IP": "Mon IP",
+  Refresh: "Actualiser",
+  "Public IPv4": "IPv4 publique",
+  "Public IPv6": "IPv6 publique",
+  "Look up any IP or host": "Rechercher une IP ou un hôte",
+  "e.g. 8.8.8.8 or example.com": "p. ex. 8.8.8.8 ou example.com",
+  Geolocate: "Géolocaliser",
+  "Lookup: {query}": "Recherche : {query}",
+  "Local interfaces": "Interfaces locales",
+  Interface: "Interface",
+  Family: "Famille",
+  Address: "Adresse",
+  Netmask: "Masque réseau",
+
+  // DNS / NSLookup shared
+  Name: "Nom",
+  Type: "Type",
+  Data: "Données",
+  Server: "Serveur",
+  "System resolver": "Résolveur du système",
+  "resolver|Custom…": "Autre…",
+  "IP or name, optional :port — e.g. hydrogen.ns.hetzner.com": "IP ou nom, :port facultatif, p. ex. hydrogen.ns.hetzner.com",
+  "IP or ns1.example.com": "IP ou ns1.example.com",
+  Lookup: "Rechercher",
+  ms: "ms",
+
+  // DNS
+  "e.g. example.com, or an IP for PTR": "p. ex. example.com, ou une IP pour PTR",
+  "All common": "Tous les courants",
+  "Copy as dig": "Copier au format dig",
+  "No records of this type.": "Aucun enregistrement de ce type.",
+
+  // NSLookup
+  "Name or IP": "Nom ou IP",
+  "e.g. google.com or 8.8.8.8": "p. ex. google.com ou 8.8.8.8",
+  "via {server}": "via {server}",
+  "no PTR record": "pas d’enregistrement PTR",
+  Aliases: "Alias",
+  none: "aucun",
+
+  // Whois
+  "Domain, IP or ASN": "Domaine, IP ou ASN",
+  "e.g. example.com, 8.8.8.8, AS13335": "p. ex. example.com, 8.8.8.8, AS13335",
+  Summary: "Résumé",
+  "Copy all": "Tout copier",
+  Registrar: "Registrar",
+  Created: "Créé",
+  Updated: "Mis à jour",
+  Expires: "Expire",
+  Status: "Statut",
+  "Name servers": "Serveurs de noms",
+  Organization: "Organisation",
+  Network: "Réseau",
+  "Net name": "Nom du réseau",
+  Country: "Pays",
+  "AS name": "Nom de l’AS",
+  Abuse: "Abus (abuse)",
+};
