@@ -128,7 +128,7 @@ export const fr: Record<string, string> = {
   "Room password (optional)": "Mot de passe du salon (facultatif)",
   "Join": "Rejoindre",
   "Leave": "Quitter",
-  "Your report is ready: join the chat to send it.": "Votre rapport est prêt : rejoignez le chat pour l’envoyer.",
+  "Your report is ready: join the chat to send it.": "Votre signalement est prêt : rejoignez le chat pour l’envoyer.",
   "Messages and files between copies of ExoIPtools on the same local network. No server and no internet needed.": "Messages et fichiers entre les appareils équipés d’ExoIPtools sur le même réseau local. Ni serveur ni Internet nécessaires.",
   "Open LAN Chat on the other computers and press Join. They find each other by themselves.": "Ouvrez LAN Chat sur les autres ordinateurs et appuyez sur « Rejoindre ». Ils se trouvent tout seuls.",
   "Everyone with the same password is in one room. Without a password, anyone on this network can join.": "Tous ceux qui ont le même mot de passe sont dans le même salon. Sans mot de passe, toute personne sur ce réseau peut entrer.",

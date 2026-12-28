@@ -117,7 +117,7 @@ export const ru: Record<string, string> = {
 };
 export const fr: Record<string, string> = {
   "Wi-Fi channels": "Canaux Wi-Fi",
-  "networks around, 2.4 / 5 / 6 GHz": "alentour, 2,4 / 5 / 6 GHz",
+  "networks around, 2.4 / 5 / 6 GHz": "réseaux alentour, 2,4 / 5 / 6 GHz",
   "(hidden)": "(masqué)",
   "(no name)": "(sans nom)",
   "Band": "Bande",
