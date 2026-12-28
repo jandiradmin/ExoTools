@@ -482,8 +482,11 @@ export async function openFeedback() {
 /** Open a device's web page (router, printer, camera…) in the default browser. */
 export async function openInBrowser(addr: string) {
   const host = addr.includes(":") && !addr.startsWith("[") ? `[${addr}]` : addr;
+  await openLink(`http://${host}/`);
+}
+export async function openLink(url: string) {
   const { openUrl } = await import("@tauri-apps/plugin-opener");
-  await openUrl(`http://${host}/`);
+  await openUrl(url);
 }
 
 export function openTool(tool: string, query: string) {

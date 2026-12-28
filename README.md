@@ -117,7 +117,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | Wi-Fi channels | Networks around by channel on 2.4, 5 and 6 GHz charts: signal, width, security, standard, load; quietest channel, advice for your own network, signal over time; coverage map on a floor plan with before/after comparison. macOS, Windows, Android | CoreWLAN, WLAN API, WifiManager |
 | Net monitor | Which apps use the network right now: per-app traffic split into Internet / LAN / loopback, live connections (macOS) | `nettop` |
 | Speed test | Ping, jitter, download, upload (4 streams, 10 s each); ping under load, which shows whether calls and games survive a big download | speed.cloudflare.com, provider name from Team Cymru DNS |
-| LAN Chat | Messages and files (up to 1 GB) between copies of ExoIPtools on one network, with an optional room password. macOS, Windows, Android, iPhone, iPad | UDP discovery (port 47800), direct TCP links encrypted with Noise (`snow`; on iOS with the system's CryptoKit), Argon2 |
+| LAN Chat | Messages and files (up to 1 GB) between copies of ExoIPtools on one network, with an optional room password. Links open in the browser, IP addresses and host names open a menu of tools. macOS, Windows, Android, iPhone, iPad | UDP discovery (port 47800), direct TCP links encrypted with Noise (`snow`; on iOS with the system's CryptoKit), Argon2 |
 
 Also: interface in English, French, Ukrainian and Russian; text size and light / dark / auto theme; query history and favorites;
 in-app updates on macOS and Windows. Net monitor is not available on phones; LAN Chat is not in the Mac App Store version; Traceroute, MTR and Geo MTR work on iPhone and iPad (ICMP only) but not yet on Android.

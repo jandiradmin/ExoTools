@@ -2042,6 +2042,17 @@ td .lan-name .pill {
   font: inherit;
   cursor: pointer;
 }
+.text-link {
+  color: var(--accent);
+  cursor: pointer;
+}
+.text-link:hover,
+.text-link:focus-visible {
+  text-decoration: underline;
+}
+.chat-ip .text-link {
+  color: inherit;
+}
 .chat-dot {
   width: 9px;
   height: 9px;

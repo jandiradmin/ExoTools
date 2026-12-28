@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } 
 import { ANDROID, api, ChatEvent, ChatPerson, copy, errText, MOBILE, openFeedback, shareBox, STORE } from "../lib/api";
 import { BlockedPerson, clean, deviceId, loadBlocked, loadFilter, reportText, saveBlocked, saveFilter } from "../lib/chatguard";
 import { plural, t, currentLang } from "../lib/i18n";
-import { CopyButton, ErrorBox, Field } from "../lib/ui";
+import { AddressLink, CopyButton, ErrorBox, Field, LinkedText } from "../lib/ui";
 
 type FileState = "preparing" | "offered" | "shared" | "receiving" | "saved" | "failed";
 type Item =
@@ -458,7 +458,7 @@ export function ChatTool() {
                 {i.mine ? null : (
                   <b style={{ color: `hsl(${hue(i.name)} 65% 42%)` }}>{show(i.name)}</b>
                 )}
-                {i.ip ? <span className="chat-ip">{i.ip}</span> : null}
+                {i.ip ? <span className="chat-ip"><AddressLink value={i.ip} /></span> : null}
                 <span>{clock(i.at)}</span>
                 {i.type === "text" ? <CopyButton text={() => i.text} /> : null}
                 {i.mine ? null : (
@@ -468,7 +468,7 @@ export function ChatTool() {
                 )}
               </div>
               {i.type === "text" ? (
-                <div className={"chat-text" + (/\n.* {3}/.test(i.text) ? " report" : "")}>{i.mine ? i.text : show(i.text)}</div>
+                <div className={"chat-text" + (/\n.* {3}/.test(i.text) ? " report" : "")}><LinkedText text={i.text} show={i.mine ? undefined : show} /></div>
               ) : (
                 <FileCard f={i} fileName={i.mine ? i.fileName : show(i.fileName)} onAccept={() => accept(i)} onCancel={() => api.chatFileCancel(i.file).catch(() => {})} />
               )}

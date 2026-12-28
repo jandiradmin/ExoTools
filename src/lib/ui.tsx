@@ -1,6 +1,7 @@
-import { InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { addrKind, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, openInBrowser, openTool, shareBox } from "./api";
+import { Fragment, InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { addrKind, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, openInBrowser, openLink, openTool, shareBox } from "./api";
 import { t } from "./i18n";
+import { linkify } from "./linkify";
 
 export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
   return (
@@ -215,12 +216,101 @@ export function PopMenu({ at, head, items, children, onClose }: { at: { x: numbe
   );
 }
 
+/** What can be done with an address: a list of tools at a point of the window. `web`: the page to open, if not just http://address/. */
+function AddressMenu({ value, web, at, onClose, children }: { value: string; web?: string; at: { x: number; y: number }; onClose: () => void; children?: ReactNode }) {
+  return (
+    <PopMenu
+      at={at}
+      head={value}
+      onClose={onClose}
+      items={actionsFor(value).map((a) => ({
+        label: a.label,
+        run: () => {
+          if (a.tool === "web") (web ? openLink(web) : openInBrowser(value)).catch(() => {});
+          else openTool(a.tool, value);
+        },
+      }))}
+    >
+      {children}
+    </PopMenu>
+  );
+}
+
+/** A click (or Enter) on a piece of text. Not a button: a long address has to wrap and be selectable as text. */
+function TextLink({ text, title, menu, onOpen }: { text: string; title?: string; menu?: boolean; onOpen: (at: { x: number; y: number }) => void }) {
+  const at = (el: Element) => {
+    const r = el.getClientRects()[0];
+    return { x: r.left, y: r.bottom + 4 };
+  };
+  return (
+    <span
+      className="text-link"
+      role={menu ? "button" : "link"}
+      aria-haspopup={menu ? "menu" : undefined}
+      tabIndex={0}
+      title={title}
+      onClick={(e) => {
+        // The end of a selection with the mouse is not a click.
+        if (getSelection()?.toString()) return;
+        onOpen(at(e.currentTarget));
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") onOpen(at(e.currentTarget));
+      }}
+    >
+      {text}
+    </span>
+  );
+}
+
+/** An address that opens the menu of tools when clicked. */
+export function AddressLink({ value, text, web }: { value: string; text?: string; web?: string }) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <>
+      <TextLink text={text ?? value} menu title={t("Open {value} in another tool", { value })} onOpen={setAt} />
+      {at ? <AddressMenu value={value} web={web} at={at} onClose={() => setAt(null)} /> : null}
+    </>
+  );
+}
+
+function NetLink({ net, text }: { net: string; text: string }) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const items = [{ label: t("Subnet calculator"), run: () => openTool("subnet", net) }];
+  if (!net.includes(":")) items.push({ label: t("LAN scan"), run: () => openTool("lanscan", net) });
+  return (
+    <>
+      <TextLink text={text} menu title={t("Open {value} in another tool", { value: net })} onOpen={setAt} />
+      {at ? <PopMenu at={at} head={net} items={items} onClose={() => setAt(null)} /> : null}
+    </>
+  );
+}
+
+/** Text with clickable links, addresses and networks. `show`: how to print it (LAN Chat hides offensive words). */
+export function LinkedText({ text, show = (s) => s }: { text: string; show?: (s: string) => string }) {
+  const parts = useMemo(() => linkify(text), [text]);
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.kind === "text" ? (
+          <Fragment key={i}>{show(p.text)}</Fragment>
+        ) : p.kind === "url" ? (
+          <TextLink key={i} text={show(p.text)} title={p.url} onOpen={() => openLink(p.url).catch(() => {})} />
+        ) : p.kind === "net" ? (
+          <NetLink key={i} net={p.net} text={p.text} />
+        ) : (
+          <AddressLink key={i} value={p.addr} text={show(p.text)} web={p.web} />
+        ),
+      )}
+    </>
+  );
+}
+
 /** "Open in…" menu: send an address to another tool and run it there. `dots`: a button that is always in sight. */
 export function ActionMenu({ value, dots, details }: { value: string; dots?: boolean; details?: (string | null | undefined)[] }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  const items = actionsFor(value);
-  if (!items.length) return null;
+  if (!actionsFor(value).length) return null;
   return (
     <>
       <button
@@ -246,18 +336,7 @@ export function ActionMenu({ value, dots, details }: { value: string; dots?: boo
         )}
       </button>
       {at ? (
-        <PopMenu
-          at={at}
-          head={value}
-          onClose={() => setAt(null)}
-          items={items.map((a) => ({
-            label: a.label,
-            run: () => {
-              if (a.tool === "web") openInBrowser(value).catch(() => {});
-              else openTool(a.tool, value);
-            },
-          }))}
-        >
+        <AddressMenu value={value} at={at} onClose={() => setAt(null)}>
           {details?.some(Boolean) ? (
             <div className="act-details">
               {details.filter(Boolean).map((d) => (
@@ -265,7 +344,7 @@ export function ActionMenu({ value, dots, details }: { value: string; dots?: boo
               ))}
             </div>
           ) : null}
-        </PopMenu>
+        </AddressMenu>
       ) : null}
     </>
   );
