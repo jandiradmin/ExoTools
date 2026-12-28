@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, DnsResult, errText } from "../lib/api";
-import { t, tx, plural } from "../lib/i18n";
-import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
+import { t, plural } from "../lib/i18n";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, DnsServerField, useDnsServer, Copyable } from "../lib/ui";
 
 const TYPES = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "SRV", "CAA", "PTR", "HTTPS", "DS", "DNSKEY"];
 const ALL = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "CAA"];
@@ -10,8 +10,7 @@ export function DnsTool() {
   const [name, setName] = useState("");
   const history = useHistory("dns");
   const [type, setType] = useState("A");
-  const [server, setServer] = useState("system");
-  const [custom, setCustom] = useState("");
+  const dns = useDnsServer();
   const [tcp, setTcp] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +25,7 @@ export function DnsTool() {
     setRunning(true);
     setError(null);
     setResults([]);
-    const srv = server === "custom" ? custom : server;
+    const srv = dns.take();
     try {
       // Reverse lookups are what people want when they type an IP.
       const looksLikeIp = /^[\d.]+$|:/.test(q);
@@ -66,20 +65,7 @@ export function DnsTool() {
             ))}
           </select>
         </Field>
-        <Field label={t("Server")}>
-          <select value={server} onChange={(e) => setServer(e.target.value)}>
-            <option value="system">{t("System resolver")}</option>
-            <option value="cloudflare">Cloudflare 1.1.1.1</option>
-            <option value="google">Google 8.8.8.8</option>
-            <option value="quad9">Quad9 9.9.9.9</option>
-            <option value="custom">{tx("resolver", "Custom…")}</option>
-          </select>
-        </Field>
-        {server === "custom" ? (
-          <Field label={t("Server")} hint={t("IP or name, optional :port — e.g. hydrogen.ns.hetzner.com")}>
-            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={t("IP or ns1.example.com")} className="mono" />
-          </Field>
-        ) : null}
+        <DnsServerField dns={dns} />
         <div className="checks">
           <label>
             <input type="checkbox" checked={tcp} onChange={(e) => setTcp(e.target.checked)} /> TCP

@@ -9,6 +9,8 @@ import {
 } from "../lib/api";
 import {
   ClearableInput,
+  DnsServerField,
+  useDnsServer,
   ErrorBox,
   Field,
   HistoryBar,
@@ -210,6 +212,7 @@ export function LedPingTool() {
   const [size, setSize] = useState(1000);
   const [mode, setMode] = useState<"icmp" | "udp">("icmp");
   const [family, setFamily] = useState<Family>("any");
+  const dns = useDnsServer();
   const [repeat, setRepeat] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -377,7 +380,7 @@ export function LedPingTool() {
       }
     };
     const j = api.ledPing(
-      { host: h, family, steps, rate, size, mode, port: 9, repeat },
+      { host: h, family, dns: dns.take(), steps, rate, size, mode, port: 9, repeat },
       onEvent,
     );
     job.current = j;
@@ -543,6 +546,7 @@ export function LedPingTool() {
                 step={100}
               />
             </Field>
+            <DnsServerField dns={dns} disabled={running} />
             <Field label="IP">
               <select
                 value={family}

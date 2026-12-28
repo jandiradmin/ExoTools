@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, DnsResult, errText } from "../lib/api";
-import { t, tx } from "../lib/i18n";
-import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
+import { t } from "../lib/i18n";
+import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, DnsServerField, useDnsServer, Copyable } from "../lib/ui";
 
 interface Answer {
   query: string;
@@ -20,8 +20,7 @@ const isIp = (s: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(s) || s.includes(":")
 export function NslookupTool() {
   const [name, setName] = useState("");
   const history = useHistory("nslookup");
-  const [server, setServer] = useState("system");
-  const [custom, setCustom] = useState("");
+  const dns = useDnsServer();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Answer[]>([]);
@@ -34,7 +33,7 @@ export function NslookupTool() {
     history.add(q);
     setRunning(true);
     setError(null);
-    const srv = server === "custom" ? custom : server;
+    const srv = dns.take();
     try {
       let a: Answer;
       if (isIp(q)) {
@@ -79,20 +78,7 @@ export function NslookupTool() {
         <Field label={t("Name or IP")} grow>
           <ClearableInput value={name} onValue={setName} placeholder={t("e.g. google.com or 8.8.8.8")} spellCheck={false} data-main list={history.listId} />
         </Field>
-        <Field label={t("Server")}>
-          <select value={server} onChange={(e) => setServer(e.target.value)}>
-            <option value="system">{t("System resolver")}</option>
-            <option value="cloudflare">Cloudflare 1.1.1.1</option>
-            <option value="google">Google 8.8.8.8</option>
-            <option value="quad9">Quad9 9.9.9.9</option>
-            <option value="custom">{tx("resolver", "Custom…")}</option>
-          </select>
-        </Field>
-        {server === "custom" ? (
-          <Field label={t("Server")} hint={t("IP or name, optional :port — e.g. hydrogen.ns.hetzner.com")}>
-            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={t("IP or ns1.example.com")} className="mono" />
-          </Field>
-        ) : null}
+        <DnsServerField dns={dns} />
         <RunButton running={running} onRun={() => {}} label={t("Lookup")} />
       </form>
       <HistoryBar history={history} onPick={(q) => { setName(q); run(undefined, q); }} />

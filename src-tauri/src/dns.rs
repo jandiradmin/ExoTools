@@ -1,6 +1,9 @@
 //! dig-like DNS lookups with a selectable record type and resolver.
 
 use hickory_resolver::config::{NameServerConfigGroup, ResolverConfig, ResolverOpts};
+use crate::Family;
+use hickory_resolver::error::{ResolveError, ResolveErrorKind};
+use hickory_resolver::proto::op::ResponseCode;
 use hickory_resolver::proto::rr::RecordType;
 use hickory_resolver::TokioAsyncResolver;
 use serde::{Deserialize, Serialize};
@@ -140,12 +143,19 @@ pub async fn dns_lookup(opts: DnsOpts) -> Result<DnsResult, String> {
     } else {
         let rtype = RecordType::from_str(&rtype_str).map_err(|e| e.to_string())?;
         let fqdn = format!("{name}.");
-        match resolver.lookup(fqdn, rtype).await {
+        match resolver.lookup(fqdn.clone(), rtype).await {
             Ok(lookup) => lookup.record_iter().map(to_record).collect(),
-            Err(e) if matches!(e.kind(), hickory_resolver::error::ResolveErrorKind::NoRecordsFound { .. }) => {
-                Vec::new()
+            Err(e) => {
+                let why = no_records(&e, &label)?;
+                // A registrar's server knows that the name is an alias, but not the address behind it
+                // when that is in another zone: show the alias, like dig.
+                let alias = if rtype == RecordType::CNAME { None } else { resolver.lookup(fqdn, RecordType::CNAME).await.ok() };
+                match (alias, why) {
+                    (Some(l), _) => l.record_iter().map(to_record).collect(),
+                    (None, Some(refused)) => return Err(refused),
+                    (None, None) => Vec::new(),
+                }
             }
-            Err(e) => return Err(e.to_string()),
         }
     };
     Ok(DnsResult {
@@ -155,6 +165,52 @@ pub async fn dns_lookup(opts: DnsOpts) -> Result<DnsResult, String> {
         elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
         records,
     })
+}
+
+/// The server answered, but without records: Ok(None) when there simply are none, Ok(Some(why)) when it
+/// refused or failed. Err: it did not answer at all.
+fn no_records(e: &ResolveError, label: &str) -> Result<Option<String>, String> {
+    match e.kind() {
+        ResolveErrorKind::NoRecordsFound { response_code, .. } => Ok(match response_code {
+            ResponseCode::Refused | ResponseCode::NotAuth => {
+                Some(format!("DNS server {label} refused: it does not serve this domain"))
+            }
+            ResponseCode::ServFail => Some(format!("DNS server {label} failed to answer (SERVFAIL)")),
+            _ => None,
+        }),
+        _ => Err(format!("DNS server {label}: {e}")),
+    }
+}
+
+/// Address of a host name, asked from the given DNS server.
+pub async fn resolve(server: &str, host: &str, family: Family) -> Result<IpAddr, String> {
+    let (cfg, opts, label) = server_config(server, false).await?;
+    let resolver = TokioAsyncResolver::tokio(cfg, opts);
+    let types: &[RecordType] = match family {
+        Family::Any => &[RecordType::A, RecordType::AAAA],
+        Family::V4 => &[RecordType::A],
+        Family::V6 => &[RecordType::AAAA],
+    };
+    let fqdn = format!("{host}.");
+    let mut refused = None;
+    for rtype in types {
+        match resolver.lookup(fqdn.clone(), *rtype).await {
+            Ok(l) => {
+                if let Some(ip) = l.iter().find_map(|r| r.ip_addr()) {
+                    return Ok(ip);
+                }
+            }
+            Err(e) => refused = no_records(&e, &label)?.or(refused),
+        }
+    }
+    // An alias into a zone that this server does not serve: the system resolver knows the rest.
+    if let Ok(l) = resolver.lookup(fqdn, RecordType::CNAME).await {
+        let alias = l.iter().find_map(|r| r.as_cname().map(|c| c.0.to_string()));
+        if let Some(alias) = alias {
+            return crate::resolve_host(&alias, family).await;
+        }
+    }
+    Err(refused.unwrap_or_else(|| format!("No suitable address found for {host} on DNS server {label}")))
 }
 
 /// Does this server ("cloudflare", an address…) give an address for the name?

@@ -7,7 +7,7 @@
 //! cancellation immediate between rounds and keeps the interval under our control.
 
 use crate::geo::{Geo, GeoCache};
-use crate::{resolve_host, Family, Jobs};
+use crate::{resolve_host_via, Family, Jobs};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
@@ -33,6 +33,9 @@ pub struct TraceOpts {
     host: String,
     #[serde(default)]
     family: Family,
+    /// DNS server to ask for the host's address; empty = the system's.
+    #[serde(default)]
+    dns: String,
     max_hops: u8,
     /// Number of rounds; 0 = run until stopped.
     count: u32,
@@ -188,7 +191,7 @@ async fn run(
     tx: &Channel<TraceEvent>,
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<(), String> {
-    let target = resolve_host(&opts.host, opts.family).await?;
+    let target = resolve_host_via(&opts.host, opts.family, &opts.dns).await?;
 
     // Prefer unprivileged sockets (no sudo on macOS/Linux, no administrator on Windows); fall back to raw.
     let icmp = !matches!(opts.protocol.as_str(), "udp" | "tcp");
@@ -398,6 +401,7 @@ fn clone_opts(o: &TraceOpts) -> TraceOpts {
     TraceOpts {
         host: o.host.clone(),
         family: o.family,
+        dns: o.dns.clone(),
         max_hops: o.max_hops,
         count: o.count,
         interval_ms: o.interval_ms,
@@ -418,6 +422,7 @@ mod tests {
         let opts = TraceOpts {
             host: "1.1.1.1".into(),
             family: Family::Any,
+            dns: String::new(),
             max_hops: 30,
             count: 1,
             interval_ms: 1000,

@@ -159,6 +159,16 @@ pub async fn resolve_host(host: &str, family: Family) -> Result<IpAddr, String> 
         .ok_or_else(|| format!("No suitable address found for {host}"))
 }
 
+/// The same, but asking the DNS server that the user typed; an empty one means the system's.
+pub async fn resolve_host_via(host: &str, family: Family, server: &str) -> Result<IpAddr, String> {
+    let name = clean_host(host);
+    let server = server.trim();
+    if server.is_empty() || name.is_empty() || name.parse::<IpAddr>().is_ok() {
+        return resolve_host(host, family).await;
+    }
+    dns::resolve(server, &name, family).await
+}
+
 /// reqwest client builder with TLS roots that work on every platform.
 /// Android: the OS verifier needs JNI initialisation (it panics without it), so use bundled Mozilla roots.
 pub fn http_builder() -> reqwest::ClientBuilder {

@@ -2,7 +2,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { api, cleanHost, errText, Family, flag, HopView, MOBILE, ms, place, TraceEvent } from "../lib/api";
 import { t } from "../lib/i18n";
 import { esc, GeoMap, MapPoint } from "../lib/GeoMap";
-import { CopyButton, ErrorBox, Field, LossBadge, RunButton, useJob, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, LossBadge, RunButton, useJob, NumInput, HistoryBar, useHistory, ClearableInput, DnsServerField, useDnsServer, Copyable } from "../lib/ui";
 
 export type TraceMode = "traceroute" | "mtr" | "geomtr";
 
@@ -22,6 +22,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
   const [interval, setIntervalMs] = useState(1000);
   const [maxHops, setMaxHops] = useState(30);
   const [family, setFamily] = useState<Family>("any");
+  const dns = useDnsServer();
   const [rdns, setRdns] = useState(true);
   const [geo, setGeo] = useState(preset.geo);
   const [running, setRunning] = useState(false);
@@ -54,7 +55,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
       }
     };
     const j = api.trace(
-      { host: target, family, maxHops, count, intervalMs: interval, timeoutMs: 2000, protocol, port, geo, rdns },
+      { host: target, family, dns: dns.take(), maxHops, count, intervalMs: interval, timeoutMs: 2000, protocol, port, geo, rdns },
       onEvent,
     );
     job.current = j;
@@ -135,6 +136,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
         <Field label={t("Max hops")}>
           <NumInput value={maxHops} onChange={setMaxHops} min={1} max={64} />
         </Field>
+        <DnsServerField dns={dns} />
         <Field label="IP">
           <select value={family} onChange={(e) => setFamily(e.target.value as Family)}>
             <option value="any">{t("Auto")}</option>

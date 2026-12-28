@@ -49,6 +49,8 @@ export type PingEvent =
 export interface PingOpts {
   host: string;
   family: Family;
+  /** DNS server to ask for the address; "" = the system's. */
+  dns: string;
   count: number;
   intervalMs: number;
   timeoutMs: number;
@@ -82,6 +84,8 @@ export type TraceEvent =
 export interface TraceOpts {
   host: string;
   family: Family;
+  /** DNS server to ask for the address; "" = the system's. */
+  dns: string;
   maxHops: number;
   count: number;
   intervalMs: number;
@@ -162,6 +166,8 @@ export interface IpConfig {
 export interface ScanOpts {
   host: string;
   family: Family;
+  /** DNS server to ask for the address; "" = the system's. */
+  dns: string;
   ports: string;
   timeoutMs: number;
   concurrency: number;
@@ -266,6 +272,8 @@ function stream<E>(cmd: string, args: Record<string, unknown>, onEvent: (e: E) =
 export interface LedOpts {
   host: string;
   family: Family;
+  /** DNS server to ask for the address; "" = the system's. */
+  dns: string;
   /** ms, alternating on, off, on… */
   steps: number[];
   rate: number;
@@ -471,6 +479,11 @@ export function cleanHost(input: string): string {
     .replace(/\.$/, "")
     .toLowerCase()
     .replace(/^as(\d+)$/, "AS$1");
+}
+
+/** What was typed as a DNS server: "1,1,1,1" (number keypads) -> "1.1.1.1", "@ns1.example.com." -> "ns1.example.com". */
+export function cleanDnsServer(input: string): string {
+  return input.trim().replace(/^@/, "").replace(/,/g, ".").replace(/\.$/, "").toLowerCase();
 }
 
 /** Where people reach the developer. */

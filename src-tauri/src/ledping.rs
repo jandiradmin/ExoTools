@@ -5,7 +5,7 @@
 //! "off" steps send nothing (the LED goes dark). The UI turns presets, a blink count
 //! or Morse text into the list of step durations.
 
-use crate::{resolve_host, Family, Jobs};
+use crate::{resolve_host_via, Family, Jobs};
 use serde::{Deserialize, Serialize};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -22,6 +22,9 @@ pub struct LedOpts {
     host: String,
     #[serde(default)]
     family: Family,
+    /// DNS server to ask for the host's address; empty = the system's.
+    #[serde(default)]
+    dns: String,
     /// Step durations in ms, alternating on, off, on, off… (starts with on).
     steps: Vec<u32>,
     /// Packets per second while a step is "on".
@@ -74,7 +77,7 @@ async fn run(opts: &LedOpts, tx: &Channel<LedEvent>, cancel: &AtomicBool) -> Res
     if steps.is_empty() {
         return Err("The pattern is empty.".into());
     }
-    let ip = resolve_host(&opts.host, opts.family).await?;
+    let ip = resolve_host_via(&opts.host, opts.family, &opts.dns).await?;
     let udp = opts.mode == "udp";
     let rate = opts.rate.clamp(2, 500);
     let period = Duration::from_micros(1_000_000 / rate as u64);
@@ -215,6 +218,7 @@ mod tests {
         let opts = LedOpts {
             host: std::env::var("LED_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
             family: Family::default(),
+            dns: String::new(),
             steps: vec![300, 200, 300, 200],
             rate: 50,
             size: 500,

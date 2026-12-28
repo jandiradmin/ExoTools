@@ -1,5 +1,8 @@
 // Translations for: My IP, DNS (dig), NSLookup, Whois. Key = English text exactly as passed to t().
 export const uk: Record<string, string> = {
+  "DNS server": "DNS-сервер",
+  system: "системний",
+  "Empty: the DNS server of the system. Or an IP or name, optional :port, e.g. 1.1.1.1 or the name server of your registrar.": "Порожньо: DNS-сервер системи. Або IP чи ім'я, за потреби :порт, напр. 1.1.1.1 або NS вашого реєстратора.",
   // My IP
   "not available": "недоступно",
   Location: "Розташування",
@@ -26,10 +29,6 @@ export const uk: Record<string, string> = {
   Type: "Тип",
   Data: "Дані",
   Server: "Сервер",
-  "System resolver": "Системний резолвер",
-  "resolver|Custom…": "Інший…",
-  "IP or name, optional :port — e.g. hydrogen.ns.hetzner.com": "IP або ім'я, за потреби :порт — напр. hydrogen.ns.hetzner.com",
-  "IP or ns1.example.com": "IP або ns1.example.com",
   Lookup: "Запит",
   ms: "мс",
 
@@ -67,6 +66,9 @@ export const uk: Record<string, string> = {
 };
 
 export const ru: Record<string, string> = {
+  "DNS server": "DNS-сервер",
+  system: "системный",
+  "Empty: the DNS server of the system. Or an IP or name, optional :port, e.g. 1.1.1.1 or the name server of your registrar.": "Пусто: DNS-сервер системы. Или IP либо имя, при необходимости :порт, напр. 1.1.1.1 или NS вашего регистратора.",
   // My IP
   "not available": "недоступно",
   Location: "Местоположение",
@@ -93,10 +95,6 @@ export const ru: Record<string, string> = {
   Type: "Тип",
   Data: "Данные",
   Server: "Сервер",
-  "System resolver": "Системный резолвер",
-  "resolver|Custom…": "Другой…",
-  "IP or name, optional :port — e.g. hydrogen.ns.hetzner.com": "IP или имя, при необходимости :порт — напр. hydrogen.ns.hetzner.com",
-  "IP or ns1.example.com": "IP или ns1.example.com",
   Lookup: "Запрос",
   ms: "мс",
 
@@ -134,6 +132,9 @@ export const ru: Record<string, string> = {
 };
 
 export const fr: Record<string, string> = {
+  "DNS server": "Serveur DNS",
+  system: "système",
+  "Empty: the DNS server of the system. Or an IP or name, optional :port, e.g. 1.1.1.1 or the name server of your registrar.": "Vide : le serveur DNS du système. Sinon une IP ou un nom, :port facultatif, p. ex. 1.1.1.1 ou le serveur de noms de votre registraire.",
   // My IP
   "not available": "non disponible",
   Location: "Lieu",
@@ -160,10 +161,6 @@ export const fr: Record<string, string> = {
   Type: "Type",
   Data: "Données",
   Server: "Serveur",
-  "System resolver": "Résolveur du système",
-  "resolver|Custom…": "Autre…",
-  "IP or name, optional :port — e.g. hydrogen.ns.hetzner.com": "IP ou nom, :port facultatif, p. ex. hydrogen.ns.hetzner.com",
-  "IP or ns1.example.com": "IP ou ns1.example.com",
   Lookup: "Rechercher",
   ms: "ms",
 

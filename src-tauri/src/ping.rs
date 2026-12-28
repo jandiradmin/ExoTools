@@ -1,6 +1,6 @@
 //! ICMP echo ping (unprivileged; on Windows through the system ICMP API) and TCP-connect ping.
 
-use crate::{resolve_host, Family, Jobs};
+use crate::{resolve_host_via, Family, Jobs};
 use serde::{Deserialize, Serialize};
 #[cfg(not(windows))]
 use std::net::IpAddr;
@@ -17,6 +17,9 @@ pub struct PingOpts {
     host: String,
     #[serde(default)]
     family: Family,
+    /// DNS server to ask for the host's address; empty = the system's.
+    #[serde(default)]
+    dns: String,
     /// 0 = infinite.
     count: u32,
     interval_ms: u64,
@@ -63,7 +66,7 @@ async fn run(
     tx: &Channel<PingEvent>,
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<(), String> {
-    let ip = resolve_host(&opts.host, opts.family).await?;
+    let ip = resolve_host_via(&opts.host, opts.family, &opts.dns).await?;
     let tcp = opts.mode == "tcp";
     let _ = tx.send(PingEvent::Start {
         ip: ip.to_string(),

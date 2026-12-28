@@ -1,7 +1,7 @@
 //! TCP connect port scanner (nmap -sT style): open / closed / filtered, service
 //! names and optional banner grabbing. Needs no special privileges.
 
-use crate::{resolve_host, Family, Jobs};
+use crate::{resolve_host_via, Family, Jobs};
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, SocketAddr};
@@ -63,6 +63,9 @@ pub struct ScanOpts {
     host: String,
     #[serde(default)]
     family: Family,
+    /// DNS server to ask for the host's address; empty = the system's.
+    #[serde(default)]
+    dns: String,
     /// "top100", "common", "1-1024", "all", or a list like "22,80,8000-8100".
     ports: String,
     timeout_ms: u64,
@@ -188,7 +191,7 @@ pub async fn port_scan(
 
 async fn run(opts: &ScanOpts, tx: &Channel<ScanEvent>, cancel: &AtomicBool) -> Result<(), String> {
     let ports = parse_ports(&opts.ports)?;
-    let ip = resolve_host(&opts.host, opts.family).await?;
+    let ip = resolve_host_via(&opts.host, opts.family, &opts.dns).await?;
     let total = ports.len();
     let _ = tx.send(ScanEvent::Start { ip: ip.to_string(), total });
     let timeout = Duration::from_millis(opts.timeout_ms.clamp(100, 10_000));
@@ -256,7 +259,7 @@ mod tests {
     #[tokio::test]
     async fn scan_known_host() {
         // scanme.nmap.org is provided by the nmap project for exactly this purpose.
-        let ip = resolve_host("scanme.nmap.org", Family::V4).await.unwrap();
+        let ip = crate::resolve_host("scanme.nmap.org", Family::V4).await.unwrap();
         for port in [22u16, 80, 81] {
             let s = probe(ip, port, Duration::from_secs(3), true).await;
             match s {

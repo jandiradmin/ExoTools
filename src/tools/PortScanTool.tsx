@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { api, cleanHost, errText, Family, ScanEvent } from "../lib/api";
 import { t } from "../lib/i18n";
-import { CopyButton, ErrorBox, Field, RunButton, useJob, Stat, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RunButton, useJob, Stat, NumInput, HistoryBar, useHistory, ClearableInput, DnsServerField, useDnsServer, Copyable } from "../lib/ui";
 
 interface OpenPort {
   port: number;
@@ -27,6 +27,7 @@ export function PortScanTool() {
   const [concurrency, setConcurrency] = useState(300);
   const [banner, setBanner] = useState(true);
   const [family, setFamily] = useState<Family>("any");
+  const dns = useDnsServer();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ip, setIp] = useState("");
@@ -64,7 +65,7 @@ export function PortScanTool() {
       }
     };
     const j = api.portScan(
-      { host: target, family, ports: preset === "custom" ? custom : preset, timeoutMs: timeout, concurrency, banner },
+      { host: target, family, dns: dns.take(), ports: preset === "custom" ? custom : preset, timeoutMs: timeout, concurrency, banner },
       onEvent,
     );
     job.current = j;
@@ -114,6 +115,7 @@ export function PortScanTool() {
         <Field label={t("Parallel")} hint={t("How many ports are checked at the same time (1–2000). Higher is faster; lower is gentler on the network and on firewalls.")}>
           <NumInput value={concurrency} onChange={setConcurrency} min={1} max={2000} step={50} title={t("Ports checked at the same time (1–2000)")} />
         </Field>
+        <DnsServerField dns={dns} />
         <Field label="IP">
           <select value={family} onChange={(e) => setFamily(e.target.value as Family)}>
             <option value="any">{t("Auto")}</option>

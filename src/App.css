@@ -849,6 +849,9 @@ textarea.mono {
   min-width: 0;
   padding-left: 32px;
 }
+.dns-server {
+  width: 260px; /* a name like hydrogen.ns.hetzner.com */
+}
 .clear-x {
   position: absolute;
   left: 7px;

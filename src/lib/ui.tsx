@@ -1,5 +1,5 @@
-import { Fragment, InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { addrKind, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, openInBrowser, openLink, openTool, shareBox } from "./api";
+import { Fragment, InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { addrKind, cleanDnsServer, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, openInBrowser, openLink, openTool, shareBox } from "./api";
 import { t } from "./i18n";
 import { linkify } from "./linkify";
 
@@ -119,6 +119,71 @@ export function ClearableInput({
         </button>
       ) : null}
     </span>
+  );
+}
+
+/** DNS servers used lately, offered after the well-known ones. */
+const DNS_KEY = "exotools.dnsServers";
+const KNOWN_DNS: [string, string][] = [
+  ["1.1.1.1", "Cloudflare"],
+  ["8.8.8.8", "Google"],
+  ["9.9.9.9", "Quad9"],
+];
+const recentDns = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(DNS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+/** The DNS server a tool asks; empty (always at start) = the one of the system. */
+export function useDnsServer() {
+  const [value, set] = useState("");
+  return {
+    value,
+    set,
+    /** The server for this run, tidied up and remembered for the suggestions. */
+    take: () => {
+      const s = cleanDnsServer(value);
+      if (s !== value) set(s);
+      if (s && !KNOWN_DNS.some(([ip]) => ip === s)) {
+        try {
+          localStorage.setItem(DNS_KEY, JSON.stringify([s, ...recentDns().filter((x) => x !== s)].slice(0, 8)));
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      return s;
+    },
+  };
+}
+
+export function DnsServerField({ dns, disabled }: { dns: ReturnType<typeof useDnsServer>; disabled?: boolean }) {
+  const id = useId();
+  return (
+    <Field label={t("DNS server")} hint={t("Empty: the DNS server of the system. Or an IP or name, optional :port, e.g. 1.1.1.1 or the name server of your registrar.")}>
+      <ClearableInput
+        value={dns.value}
+        onValue={dns.set}
+        placeholder={t("system")}
+        className="mono dns-server"
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        disabled={disabled}
+        list={id}
+      />
+      <datalist id={id}>
+        {KNOWN_DNS.map(([ip, who]) => (
+          <option key={ip} value={ip} label={who} />
+        ))}
+        {recentDns().map((s) => (
+          <option key={s} value={s} />
+        ))}
+      </datalist>
+    </Field>
   );
 }
 

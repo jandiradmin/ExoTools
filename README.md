@@ -126,7 +126,7 @@ All versions: [releases](https://github.com/jandiradmin/ExoTools/releases).
 | MTR | Continuous traceroute with per-hop loss and latency stats | `trippy-core` |
 | Geo MTR | MTR + city/country/ASN per hop + route map | `trippy-core` + ip-api.com + Leaflet |
 | NSLookup | Name → all IPv4/IPv6 + CNAME chain, or IP → name | `hickory-resolver` |
-| DNS (dig) | Any record type, system/Cloudflare/Google/Quad9/custom resolver, UDP/TCP, PTR | `hickory-resolver` |
+| DNS (dig) | Any record type, any DNS server (empty = the system's), UDP/TCP, PTR | `hickory-resolver` |
 | Whois | Domains, IPs, ASNs; follows referrals IANA → registry → registrar / RIR | raw TCP/43 |
 | Port scan | nmap-style TCP connect scan: top-100 / common / 1–1024 / all / custom, open/closed/filtered, service names, banners | tokio |
 | LAN scan | Every device on the local network: IP, name (DNS/mDNS/NetBIOS), MAC, vendor (IEEE OUI), operating system, ping — like arp-scan / Angry IP Scanner, no admin rights. Keeps watching until Stop: devices that join are marked **NEW**, and each device shows how long ago it appeared | ARP table (`sysctl`) + UDP sweep on macOS/Linux, `SendARP` on Windows |

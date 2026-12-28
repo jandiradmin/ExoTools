@@ -194,7 +194,7 @@ const answers: Record<string, (a: Args) => unknown> = {
   dns_lookup: (a) => {
     const { name, recordType, server } = a.opts!;
     const records = (RECORDS[recordType] ?? []).map(([ttl, data]) => ({ name: name + ".", ttl, recordType, data }));
-    return { query: name, recordType, server: server === "cloudflare" ? "1.1.1.1" : "192.168.1.1", elapsedMs: 9 + recordType.length * 2, records };
+    return { query: name, recordType, server: server || "192.168.1.1", elapsedMs: 9 + recordType.length * 2, records };
   },
   cancel_job: () => null,
   keep_awake: () => null,

@@ -1,7 +1,7 @@
 import { FormEvent, useRef, useState } from "react";
 import { api, cleanHost, errText, Family, ms, PingEvent } from "../lib/api";
 import { t } from "../lib/i18n";
-import { CopyButton, ErrorBox, Field, RttChart, RunButton, useJob, Stat, NumInput, HistoryBar, useHistory, ClearableInput } from "../lib/ui";
+import { CopyButton, ErrorBox, Field, RttChart, RunButton, useJob, Stat, NumInput, HistoryBar, useHistory, ClearableInput, DnsServerField, useDnsServer } from "../lib/ui";
 
 interface Line {
   seq: number;
@@ -18,6 +18,7 @@ export function PingTool() {
   const [interval, setIntervalMs] = useState(1000);
   const [size, setSize] = useState(56);
   const [family, setFamily] = useState<Family>("any");
+  const dns = useDnsServer();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [target, setTarget] = useState("");
@@ -61,7 +62,7 @@ export function PingTool() {
       setLines((ls) => [...ls.slice(-499), l]);
       requestAnimationFrame(() => logRef.current?.scrollTo({ top: 1e9 }));
     };
-    const j = api.ping({ host: target, family, count, intervalMs: interval, timeoutMs: 2000, size, mode, port }, onEvent);
+    const j = api.ping({ host: target, family, dns: dns.take(), count, intervalMs: interval, timeoutMs: 2000, size, mode, port }, onEvent);
     job.current = j;
     try {
       await j.done;
@@ -118,6 +119,7 @@ export function PingTool() {
         <Field label={t("Interval ms")}>
           <NumInput value={interval} onChange={setIntervalMs} min={100} step={100} />
         </Field>
+        <DnsServerField dns={dns} />
         <Field label="IP">
           <select value={family} onChange={(e) => setFamily(e.target.value as Family)}>
             <option value="any">{t("Auto")}</option>
