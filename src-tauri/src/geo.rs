@@ -37,7 +37,8 @@ pub struct Geo {
     pub isp: String,
     #[serde(default)]
     pub org: String,
-    #[serde(default, rename = "as")]
+    /// "as" in the answer of ip-api.com, "asn" for our own window.
+    #[serde(default, rename(deserialize = "as"))]
     pub asn: String,
     #[serde(default)]
     pub asname: String,
@@ -172,4 +173,14 @@ pub async fn geo_lookup(
         .await
         .remove(&ip)
         .ok_or_else(|| "Geolocation service unavailable".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_window_gets_asn() {
+        let g: super::Geo = serde_json::from_str(r#"{"status":"success","as":"AS64500 Example"}"#).unwrap();
+        assert_eq!(g.asn, "AS64500 Example");
+        assert_eq!(serde_json::to_value(&g).unwrap()["asn"], "AS64500 Example");
+    }
 }

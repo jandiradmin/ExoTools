@@ -1,7 +1,9 @@
-import { Fragment, MouseEvent, useEffect, useRef, useState } from "react";
+import { Fragment, MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, errText, flag, Geo, Job, NetApp, NetClass, NetConn, NetMonEvent, openTool, place, Signing } from "../lib/api";
 import { CopyButton, ErrorBox, Stat, Copyable } from "../lib/ui";
-import { t } from "../lib/i18n";
+import { currentLang, t } from "../lib/i18n";
+import { esc, GeoMap } from "../lib/GeoMap";
+import { addFlow, byCountry, Flow, flowOf, Habit, ipOf, learn, spots, top } from "../lib/netflow";
 
 /** Bytes per class in one tick: [rx inet, tx inet, rx lan, tx lan, rx lo, tx lo]. */
 type Vec = number[];
@@ -9,6 +11,17 @@ interface Tick {
   t: number;
   dt: number;
   apps: Record<string, Vec>;
+  /** Internet addresses of the apps with traffic. */
+  flows: Record<string, Flow>;
+}
+/** An app went to a country or company it never used before. */
+interface News {
+  t: number;
+  app: string;
+  name: string;
+  ip: string;
+  country?: string;
+  owner?: string;
 }
 interface Meta {
   name: string;
@@ -146,12 +159,23 @@ function SignBadge({ s }: { s?: Signing }) {
   );
 }
 
-/** "1.2.3.4:443" / "[2001:db8::1]:443" -> IP, or null for "*". */
-function ipOf(remote: string): string | null {
-  if (remote.startsWith("*")) return null;
-  if (remote.startsWith("[")) return remote.slice(1, remote.indexOf("]"));
-  const i = remote.lastIndexOf(":");
-  return i > 0 ? remote.slice(0, i) : remote;
+const HABITS_KEY = "exotools.netmon.habits";
+const savedHabits = (): Record<string, Habit> => {
+  try {
+    const v = JSON.parse(localStorage.getItem(HABITS_KEY) ?? "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+};
+
+function countryName(code: string): string {
+  if (!code) return t("unknown");
+  try {
+    return new Intl.DisplayNames([currentLang()], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 function Owner({ g }: { g?: Geo }) {
@@ -248,6 +272,30 @@ export function NetMonTool() {
   const [geo, setGeo] = useState<Record<string, Geo>>({});
   const askedSign = useRef(new Set<string>());
   const askedGeo = useRef(new Set<string>());
+  const geoBusy = useRef(false);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const askedNames = useRef(new Set<string>());
+  const [mapOpen, setMapOpen] = useState(() => localStorage.getItem("exotools.netmon.map") === "1");
+  useEffect(() => localStorage.setItem("exotools.netmon.map", mapOpen ? "1" : "0"), [mapOpen]);
+  const [watch, setWatch] = useState(() => localStorage.getItem("exotools.netmon.watch") === "1");
+  useEffect(() => localStorage.setItem("exotools.netmon.watch", watch ? "1" : "0"), [watch]);
+  const watching = useRef(watch);
+  watching.current = watch;
+  const [news, setNews] = useState<News[]>([]);
+  const habits = useRef<Record<string, Habit> | null>(null);
+  habits.current ??= savedHabits();
+  /** App → addresses not compared with its habits yet; and those that were. */
+  const fresh = useRef(new Map<string, Set<string>>());
+  const compared = useRef(new Set<string>());
+  const flowMinutes = useRef<Map<number, Record<string, Flow>>>(new Map());
+
+  const saveHabits = () => {
+    try {
+      localStorage.setItem(HABITS_KEY, JSON.stringify(habits.current));
+    } catch {
+      // Not kept, that is all.
+    }
+  };
 
   const onEvent = (ev: NetMonEvent) => {
     if (ev.kind === "error") {
@@ -256,9 +304,10 @@ export function NetMonTool() {
     }
     if (ev.kind !== "tick") return;
     setError(null);
-    const tick: Tick = { t: ev.t, dt: ev.dtMs, apps: {} };
+    const tick: Tick = { t: ev.t, dt: ev.dtMs, apps: {}, flows: {} };
     const m = Math.floor(ev.t / 60_000) * 60_000;
     const bucket = minutes.current.get(m) ?? {};
+    const flowBucket = flowMinutes.current.get(m) ?? {};
     const present = new Set<string>();
     for (const a of ev.apps) {
       present.add(a.key);
@@ -267,6 +316,20 @@ export function NetMonTool() {
       if (active) {
         tick.apps[a.key] = v;
         bucket[a.key] = add(bucket[a.key], v);
+      }
+      const flow = flowOf(a.conns);
+      if (Object.values(flow).some(([rx, tx]) => rx + tx > 0)) {
+        addFlow((tick.flows[a.key] = {}), flow);
+        addFlow((flowBucket[a.key] ??= {}), flow);
+      }
+      if (watching.current) {
+        const h = (habits.current![a.key] ??= { ms: 0, countries: [], owners: [] });
+        h.ms += ev.dtMs;
+        for (const ip of Object.keys(flow)) {
+          if (compared.current.has(`${a.key} ${ip}`)) continue;
+          if (!fresh.current.has(a.key)) fresh.current.set(a.key, new Set());
+          fresh.current.get(a.key)!.add(ip);
+        }
       }
       const old = meta.current.get(a.key);
       meta.current.set(a.key, {
@@ -282,10 +345,14 @@ export function NetMonTool() {
     }
     // Apps that closed all sockets keep their history but no longer have live connections.
     for (const [k, mt] of meta.current) if (!present.has(k)) meta.current.set(k, { ...mt, conns: [], now: [0, 0, 0, 0, 0, 0] });
+    // Once a minute is enough: at worst a minute of learning is lost.
+    if (watching.current && !minutes.current.has(m)) saveHabits();
     minutes.current.set(m, bucket);
+    flowMinutes.current.set(m, flowBucket);
     raw.current.push(tick);
     while (raw.current.length && raw.current[0].t < ev.t - RAW_KEEP) raw.current.shift();
     for (const k of minutes.current.keys()) if (k < ev.t - MIN_KEEP) minutes.current.delete(k);
+    for (const k of flowMinutes.current.keys()) if (k < ev.t - MIN_KEEP) flowMinutes.current.delete(k);
     lastT.current = ev.t;
     setVersion((x) => x + 1);
   };
@@ -330,6 +397,8 @@ export function NetMonTool() {
   const reset = () => {
     raw.current = [];
     minutes.current = new Map();
+    flowMinutes.current = new Map();
+    setNews([]);
     meta.current = new Map();
     started.current = Date.now();
     setSelected(null);
@@ -374,6 +443,31 @@ export function NetMonTool() {
       }
     }
   }
+  // ---- who the apps talk to, over the chosen period ----
+  const flows: Record<string, Flow> = {};
+  if (mapOpen) {
+    const parts = useRaw ? raw.current.filter((tk) => tk.t > from).map((tk) => tk.flows) : [...flowMinutes.current].filter(([m]) => m + 60_000 > from).map(([, f]) => f);
+    for (const p of parts) for (const [k, f] of Object.entries(p)) if (!selected || k === selected) addFlow((flows[k] ??= {}), f);
+  }
+  const lands = byCountry(flows, geo);
+  const spotKey = JSON.stringify(
+    spots(flows, geo).map((s) => ({
+      lat: s.lat,
+      lon: s.lon,
+      tag: s.ips > 1 ? String(s.ips) : undefined,
+      label: `<b>${esc(place(s.geo))}</b><br>${s.owners.slice(0, 6).map(esc).join("<br>")}${s.owners.length > 6 ? "<br>…" : ""}`,
+    })),
+  );
+  // The same places must stay the same array: the map redraws its markers for a new one.
+  const points = useMemo(() => JSON.parse(spotKey), [spotKey]);
+
+  // ---- the apps with the most traffic, in the last hour and day ----
+  const most = (ms: number) => {
+    const sums = new Map<string, Vec>();
+    for (const [m, apps] of minutes.current) if (m + 60_000 > now - ms) for (const [k, v] of Object.entries(apps)) sums.set(k, add(sums.get(k), v));
+    return top(sums, (v) => rxOf(v, view) + txOf(v, view));
+  };
+
   const toRate = (b: [number, number][]) => b.map(([r, t]) => [r / (binMs / 1000), t / (binMs / 1000)] as [number, number]);
   const sinceStart = started.current ? now - started.current : 0;
 
@@ -395,7 +489,7 @@ export function NetMonTool() {
       };
     })
     .filter((r) => r.rx + r.tx > 0 || r.conns.length > 0)
-    .filter((r) => !q || r.m.name.toLowerCase().includes(q) || r.m.procs.some((p) => p.toLowerCase().includes(q)) || r.m.path?.toLowerCase().includes(q) || r.conns.some((c) => c.remote.includes(q)));
+    .filter((r) => !q || r.m.name.toLowerCase().includes(q) || r.m.procs.some((p) => p.toLowerCase().includes(q)) || r.m.path?.toLowerCase().includes(q) || r.conns.some((c) => c.remote.includes(q) || names[ipOf(c.remote) ?? ""]?.toLowerCase().includes(q)));
   const val = (r: (typeof rows)[number]): number | string =>
     sort.key === "name" ? r.m.name.toLowerCase() : sort.key === "conns" ? r.conns.length : sort.key === "last" ? r.m.lastActive : r[sort.key];
   // Idle = connections open but no traffic in the period: always below the active ones.
@@ -436,16 +530,52 @@ export function NetMonTool() {
     });
     setSelected(open ? key : selected === key ? null : selected);
   };
-  // Owner / country of Internet peers of the expanded apps (one batched request for new IPs).
-  const openConns = shown.filter((r) => expanded.has(r.key)).flatMap((r) => r.conns);
-  const needGeo = [...new Set(openConns.filter((c) => c.class === "inet").map((c) => ipOf(c.remote)))].filter(
-    (ip): ip is string => !!ip && !askedGeo.current.has(ip),
-  );
+  // Names of the Internet addresses of the opened apps, from the system's DNS.
+  const openIps = [...new Set(shown.filter((r) => expanded.has(r.key)).flatMap((r) => Object.keys(flowOf(r.conns))))];
   useEffect(() => {
-    if (!needGeo.length) return;
-    needGeo.forEach((ip) => askedGeo.current.add(ip));
-    api.geoBatch(needGeo).then((m) => setGeo((g) => ({ ...g, ...m })), () => needGeo.forEach((ip) => askedGeo.current.delete(ip)));
+    const ask = openIps.filter((ip) => !askedNames.current.has(ip));
+    if (!ask.length) return;
+    ask.forEach((ip) => askedNames.current.add(ip));
+    api.reverseNames(ask).then((m) => setNames((n) => ({ ...n, ...m })), () => {});
   });
+  // Owner / country: of the opened apps, of the map, and of everything only when asked to watch. One request at a time.
+  useEffect(() => {
+    if (geoBusy.current) return;
+    const wanted = new Set([...openIps, ...Object.values(flows).flatMap((f) => Object.keys(f)), ...(watch ? [...fresh.current.values()].flatMap((s) => [...s]) : [])]);
+    const ask = [...wanted].filter((ip) => !geo[ip] && !askedGeo.current.has(ip)).slice(0, 100);
+    if (!ask.length) return;
+    geoBusy.current = true;
+    ask.forEach((ip) => askedGeo.current.add(ip));
+    api
+      .geoBatch(ask)
+      .catch(() => ({}) as Record<string, Geo>)
+      .then((m) => {
+        geoBusy.current = false;
+        // No answer for some: ask again in a minute.
+        const missed = ask.filter((ip) => !m[ip]);
+        if (missed.length) setTimeout(() => missed.forEach((ip) => askedGeo.current.delete(ip)), 60_000);
+        setGeo((g) => ({ ...g, ...m }));
+      });
+  });
+  // Compare the places of new addresses with what is usual for the app.
+  useEffect(() => {
+    if (!watch) return;
+    const out: News[] = [];
+    let changed = false;
+    for (const [app, ips] of fresh.current)
+      for (const ip of ips) {
+        if (!geo[ip]) continue;
+        ips.delete(ip);
+        compared.current.add(`${app} ${ip}`);
+        changed = true;
+        const n = learn((habits.current![app] ??= { ms: 0, countries: [], owners: [] }), geo[ip]);
+        if (n) out.push({ t: Date.now(), app, name: meta.current.get(app)?.name ?? app, ip, ...n });
+      }
+    if (changed) saveHabits();
+    if (out.length) setNews((old) => [...out, ...old].slice(0, 200));
+  });
+  const newApps = new Set(news.map((n) => n.app));
+  const newIps = new Set(news.map((n) => `${n.app} ${n.ip}`));
 
   const th = (key: SortKey, label: string, right = true) => (
     <th
@@ -465,7 +595,7 @@ export function NetMonTool() {
     ].join("\n");
 
   return (
-    <div className="tool">
+    <div className="tool netmon">
       <div className="toolbar">
         <div className="seg">
           {FILTERS.map(([f, l]) => (
@@ -516,6 +646,61 @@ export function NetMonTool() {
         <Stat label={t("Sent")} value={bytes(sum[1])} />
       </div>
 
+      {(() => {
+        const HOUR = 60 * 60_000;
+        const since = sinceStart < 60_000 ? "" : sinceStart < HOUR ? t("{n} min", { n: Math.floor(sinceStart / 60_000) }) : t("{n} h", { n: Math.floor(sinceStart / HOUR) });
+        const day = sinceStart >= 24 * HOUR ? t("Last 24 hours") : since ? t("Since start, {time}", { time: since }) : t("Since start");
+        const lines: [string, [string, number][]][] = [...(sinceStart > HOUR ? [[t("Last hour"), most(HOUR)] as [string, [string, number][]]] : []), [day, most(24 * HOUR)]];
+        return (
+          <div className="most">
+            <b>{t("Most traffic")}</b>
+            {lines.map(([label, list]) => (
+              <span key={label}>
+                <span className="muted">{label}:</span>{" "}
+                {list.length
+                  ? list.map(([k, b], i) => (
+                      <Fragment key={k}>
+                        {i ? " · " : ""}
+                        <button type="button" className="link" onClick={() => setSelected(k)}>
+                          {meta.current.get(k)?.name ?? k}
+                        </button>{" "}
+                        <span className="mono">{bytes(b)}</span>
+                      </Fragment>
+                    ))
+                  : "—"}
+              </span>
+            ))}
+          </div>
+        );
+      })()}
+
+      {watch && news.length ? (
+        <div className="card">
+          <div className="card-title">
+            {t("New connections")}
+            <button type="button" className="btn ghost small" onClick={() => setNews([])}>
+              {t("Mark as seen")}
+            </button>
+          </div>
+          <div className="news">
+            {news.map((n) => (
+              <div key={`${n.app} ${n.ip}`}>
+                <span className="muted mono">{new Date(n.t).toLocaleTimeString(currentLang(), { hour: "2-digit", minute: "2-digit" })}</span>
+                <button type="button" className="link" onClick={() => setSelected(n.app)}>
+                  {n.name}
+                </button>
+                <span>
+                  {n.country ? `${t("new country")}: ${flag(n.country)} ${countryName(n.country)}` : ""}
+                  {n.country && n.owner ? ", " : ""}
+                  {n.owner ? `${t("new company")}: ${n.owner}` : ""}
+                </span>
+                <span className="muted mono">{n.ip}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="card chart-card">
         <div className="card-title">
           {sel ? (
@@ -535,11 +720,44 @@ export function NetMonTool() {
         <TrafficChart bins={toRate(sel ? binsSel : binsAll)} binMs={binMs} period={period} />
       </div>
 
+      {mapOpen ? (
+        <div className="card">
+          <div className="card-title">{sel ? t("Where {app} connects", { app: sel.name }) : t("Where the apps connect")}</div>
+          <div className="lands">
+            <GeoMap points={points} path={false} height={340} fitKey={points.length ? `${selected} ${period}` : ""} />
+            <div className="lands-list">
+              {lands.map((l) => (
+                <div key={l.code}>
+                  <span className="ellip">
+                    {l.code ? flag(l.code) + " " : ""}
+                    {countryName(l.code)}
+                  </span>
+                  <span className="mono">
+                    ↓ {bytes(l.rx)} ↑ {bytes(l.tx)}
+                  </span>
+                  <span className="muted ellip apps-of">{l.apps.map((a) => meta.current.get(a)?.name ?? a).join(", ")}</span>
+                </div>
+              ))}
+              {lands.length ? null : <span className="muted">{t("No internet traffic in this period.")}</span>}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <div className="statusline">
         <span className="muted">
           {running ? <span className="dot on" /> : <span className="dot off" />} {running ? t("Monitoring") : t("Paused")} — {t("click an app to see its connections and signature.")}
         </span>
         <span className="spacer" />
+        <button type="button" className={"btn ghost small" + (mapOpen ? " active" : "")} aria-pressed={mapOpen} onClick={() => setMapOpen(!mapOpen)} title={t("To find the country and the owner, the addresses the apps connect to are sent to ip-api.com.")}>
+          {mapOpen ? t("Hide map") : t("World map")}
+        </button>
+        <label
+          className="check-inline"
+          title={t("Marks an app that connects to a country or a company it never used before. Each app is watched for an hour first.") + "\n" + t("To find the country and the owner, the addresses the apps connect to are sent to ip-api.com.")}
+        >
+          <input type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} /> {t("Watch for new")}
+        </label>
         <label className="check-inline" title={t("Apps with open connections but no traffic during the period")}>
           <input
             type="checkbox"
@@ -569,7 +787,7 @@ export function NetMonTool() {
           <colgroup>
             <col />
             <col style={{ width: 190 }} />
-            <col style={{ width: 130 }} />
+            <col style={{ width: 190 }} />
             <col style={{ width: 70 }} />
             <col style={{ width: 110 }} />
             <col style={{ width: 110 }} />
@@ -605,6 +823,7 @@ export function NetMonTool() {
                         <span className="caret">{open ? "▾" : "▸"}</span>
                         <Avatar name={r.m.name} />
                         <span className="ellip app-name">{r.m.name}</span>
+                        {watch && newApps.has(r.key) ? <span className="pill new">{t("NEW")}</span> : null}
                         {r.rateIn + r.rateOut > 0 ? <span className="dot on" title={t("Active now")} /> : null}
                       </span>
                     </td>
@@ -655,16 +874,16 @@ export function NetMonTool() {
                         ) : null}
                         <table className="table conns">
                           <colgroup>
-                            <col style={{ width: "19%" }} />
+                            <col style={{ width: 270 }} />
                             <col />
-                            <col style={{ width: 100 }} />
-                            <col style={{ width: 60 }} />
-                            <col style={{ width: 105 }} />
-                            <col style={{ width: "15%" }} />
-                            <col style={{ width: 90 }} />
-                            <col style={{ width: 90 }} />
-                            <col style={{ width: 80 }} />
-                            <col style={{ width: 80 }} />
+                            <col style={{ width: 85 }} />
+                            <col style={{ width: 50 }} />
+                            <col style={{ width: 95 }} />
+                            <col style={{ width: 130 }} />
+                            <col style={{ width: 85 }} />
+                            <col style={{ width: 85 }} />
+                            <col style={{ width: 72 }} />
+                            <col style={{ width: 72 }} />
                           </colgroup>
                           <thead>
                             <tr>
@@ -684,12 +903,18 @@ export function NetMonTool() {
                             {withKeys(conns).map(([c, key]) => (
                               <tr key={key}>
                                 <td className="mono" title={c.remote}>
+                                  {names[ipOf(c.remote) ?? ""] ? (
+                                    <div className="peer-name ellip" title={names[ipOf(c.remote)!]}>
+                                      {names[ipOf(c.remote)!]}
+                                    </div>
+                                  ) : null}
                                   <Copyable value={ipOf(c.remote) ? c.remote : null}>{c.remote}</Copyable>
                                 </td>
                                 <td>
                                   {c.class === "inet" ? (
                                     <span className="owner-cell">
                                       <Owner g={geo[ipOf(c.remote) ?? ""]} />
+                                      {watch && newIps.has(`${r.key} ${ipOf(c.remote)}`) ? <span className="pill new">{t("NEW")}</span> : null}
                                       <button type="button" className="btn ghost small" title={t("Whois: who owns this IP")} onClick={() => openTool("whois", ipOf(c.remote)!)}>
                                         Whois
                                       </button>

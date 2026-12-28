@@ -184,6 +184,12 @@ const RECORDS: Record<string, [ttl: number, data: string][]> = {
   CAA: [[3600, '0 issue "letsencrypt.org"']],
   SOA: [[3600, "ns1.example.net. admin.example.net. 2026122701 7200 3600 1209600 300"]],
 };
+/** Invented owners of the addresses the apps in Net monitor talk to. */
+const PEERS: Record<string, [Record<string, unknown>, string]> = {
+  "192.0.2.80": [{ country: "Germany", countryCode: "DE", city: "Frankfurt", lat: 50.11, lon: 8.68, org: "Example Hosting", asn: "AS64510 Example Hosting" }, "www.example.net"],
+  "198.51.100.20": [{ country: "Sweden", countryCode: "SE", city: "Stockholm", lat: 59.33, lon: 18.07, org: "Example Music", asn: "AS64511 Example Music" }, "stream.example.org"],
+  "203.0.113.90": [{ country: "United States", countryCode: "US", city: "Ashburn", lat: 39.04, lon: -77.49, org: "Example Mail", asn: "AS64512 Example Mail" }, ""],
+};
 const answers: Record<string, (a: Args) => unknown> = {
   dns_lookup: (a) => {
     const { name, recordType, server } = a.opts!;
@@ -196,7 +202,8 @@ const answers: Record<string, (a: Args) => unknown> = {
   wifi_scan: wifi,
   wifi_now: () => wifi().current,
   app_signing: () => ({}),
-  geo_batch: () => ({}),
+  geo_batch: (a) => Object.fromEntries((a.ips as string[]).filter((ip) => PEERS[ip]).map((ip) => [ip, { query: ip, status: "success", regionName: "", timezone: "", isp: "", asname: "", ...PEERS[ip][0] }])),
+  reverse_names: (a) => Object.fromEntries((a.ips as string[]).filter((ip) => PEERS[ip]?.[1]).map((ip) => [ip, PEERS[ip][1]])),
   chat_send: () => 2,
   chat_wake: () => null,
   chat_leave: () => null,

@@ -1,7 +1,7 @@
 import { FormEvent, useMemo, useState } from "react";
 import { api, cleanHost, errText, Family, flag, HopView, MOBILE, ms, place, TraceEvent } from "../lib/api";
 import { t } from "../lib/i18n";
-import { GeoMap, MapPoint } from "../lib/GeoMap";
+import { esc, GeoMap, MapPoint } from "../lib/GeoMap";
 import { CopyButton, ErrorBox, Field, LossBadge, RunButton, useJob, NumInput, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
 export type TraceMode = "traceroute" | "mtr" | "geomtr";
@@ -76,7 +76,7 @@ export function TraceTool({ mode }: { mode: TraceMode }) {
           lat: h.geo!.lat!,
           lon: h.geo!.lon!,
           tag: String(h.ttl),
-          label: `<b>${h.ttl}. ${h.host ?? h.ip}</b><br>${place(h.geo)}<br>${h.geo!.asn}`,
+          label: `<b>${h.ttl}. ${esc(h.host ?? h.ip ?? "")}</b><br>${esc(place(h.geo))}<br>${esc(h.geo!.asn ?? "")}`,
           final: h.ip === info?.ip,
         })),
     [hops, info],

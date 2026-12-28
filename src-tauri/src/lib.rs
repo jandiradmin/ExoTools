@@ -244,6 +244,7 @@ pub fn run() {
             netmon::net_monitor,
             netmon::app_signing,
             netmon::geo_batch,
+            netmon::reverse_names,
             chatcmd::chat_join,
             chatcmd::chat_leave,
             chatcmd::chat_wake,

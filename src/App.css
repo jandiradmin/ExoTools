@@ -989,6 +989,68 @@ tr.fresh > td:first-child {
 }
 
 /* Net monitor */
+/* Kept together at the left: on a wide window the numbers must not run away from the names. */
+.netmon {
+  max-width: 1240px;
+}
+/* A narrow window scrolls the table instead of squeezing the names out. */
+.table.apps {
+  min-width: 1180px;
+}
+.most {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.news {
+  max-height: 170px;
+  overflow-y: auto;
+}
+.news > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 3px 0;
+}
+.lands {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 14px;
+}
+@media (max-width: 1000px) {
+  .lands {
+    grid-template-columns: 1fr;
+  }
+}
+.lands-list {
+  max-height: 340px;
+  overflow-y: auto;
+}
+.lands-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+.lands-list .apps-of {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+.peer-name {
+  font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
+}
 .seg {
   display: flex;
   gap: 2px;

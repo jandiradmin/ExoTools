@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, cleanHost, errText, flag, Geo, MyIp, place } from "../lib/api";
-import { GeoMap, MapPoint } from "../lib/GeoMap";
+import { esc, GeoMap, MapPoint } from "../lib/GeoMap";
 import { t } from "../lib/i18n";
 import { CopyButton, ErrorBox, Field, RunButton, HistoryBar, useHistory, ClearableInput, Copyable } from "../lib/ui";
 
@@ -84,7 +84,7 @@ export function MyIpTool() {
 
   const points: MapPoint[] = [];
   const g = lookup ?? data?.geo ?? data?.geo6;
-  if (g?.lat != null && g.lon != null) points.push({ lat: g.lat, lon: g.lon, label: `${g.query}<br>${place(g)}`, final: true });
+  if (g?.lat != null && g.lon != null) points.push({ lat: g.lat, lon: g.lon, label: `${esc(g.query)}<br>${esc(place(g))}`, final: true });
 
   return (
     <div className="tool">

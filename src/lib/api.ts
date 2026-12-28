@@ -392,6 +392,7 @@ export const api = {
   mapReveal: (path: string, open: boolean) => invoke<void>("map_reveal", { path, open }),
   appSigning: (paths: string[]) => invoke<Record<string, Signing>>("app_signing", { paths }),
   geoBatch: (ips: string[]) => invoke<Record<string, Geo>>("geo_batch", { ips }),
+  reverseNames: (ips: string[]) => invoke<Record<string, string>>("reverse_names", { ips }),
   netMonitor: (intervalMs: number, on: (e: NetMonEvent) => void) => stream("net_monitor", { intervalMs }, on),
 };
 

@@ -558,6 +558,22 @@ pub async fn app_signing(cache: tauri::State<'_, SigningCache>, paths: Vec<Strin
     Ok(out)
 }
 
+/// Reverse DNS names of remote addresses, asked from the system's DNS server.
+/// Addresses without a name are left out.
+#[tauri::command]
+pub async fn reverse_names(ips: Vec<String>) -> Result<HashMap<String, String>, String> {
+    let r = hickory_resolver::TokioAsyncResolver::tokio_from_system_conf().map_err(|e| e.to_string())?;
+    let ask = ips.into_iter().filter_map(|s| Some((parse_ip(&s)?, s))).map(|(ip, s)| {
+        let r = r.clone();
+        async move {
+            let l = tokio::time::timeout(Duration::from_secs(4), r.reverse_lookup(ip)).await.ok()?.ok()?;
+            let name = l.iter().next()?.to_string();
+            Some((s, name.trim_end_matches('.').to_string()))
+        }
+    });
+    Ok(futures_util::future::join_all(ask).await.into_iter().flatten().collect())
+}
+
 /// Country / ISP / ASN of many remote addresses at once (shared geo cache).
 #[tauri::command]
 pub async fn geo_batch(cache: tauri::State<'_, crate::geo::GeoCache>, ips: Vec<String>) -> Result<HashMap<String, crate::geo::Geo>, String> {
@@ -645,6 +661,16 @@ mod tests {
         assert_eq!(lan(acc.feed(snap(&[3117, 3117]))), [0, 0]);
         assert_eq!(lan(acc.feed(snap(&[4000100, 3117, 3117]))), [100, 0]);
         assert_eq!(lan(acc.feed(snap(&[3117, 3200, 4000100]))), [83, 0]);
+    }
+
+    #[test]
+    #[ignore]
+    fn live_names() {
+        let ask = ["1.1.1.1", "2606:4700:4700::1111", "192.0.2.1", "nonsense"].map(String::from).to_vec();
+        let got = tokio::runtime::Runtime::new().unwrap().block_on(reverse_names(ask)).unwrap();
+        println!("{got:?}");
+        assert_eq!(got.get("1.1.1.1").map(String::as_str), Some("one.one.one.one"));
+        assert!(!got.contains_key("192.0.2.1"));
     }
 
     #[test]
