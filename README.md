@@ -12,6 +12,11 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**1.20.0**
+- **Your own DNS server** in Ping, Traceroute, MTR, Geo MTR, Port scan, LED Ping, NSLookup and DNS: type 1.1.1.1 or the name server of your registrar. Empty means the DNS server of the system.
+- DNS (dig) says when a server refuses to answer for a domain (it said "No records of this type"), and shows the alias (CNAME) when its target is on another server.
+- French: four wording fixes.
+
 **1.19.1**
 - **Net monitor** (macOS): every column sorts, now also Signing and Where. The connections of an app and the list of countries next to the map sort too. Click a heading once for the biggest first, again to reverse; the order is remembered.
 
