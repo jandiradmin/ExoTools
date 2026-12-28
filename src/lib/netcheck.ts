@@ -71,6 +71,15 @@ export function online(f: Facts): boolean | undefined {
   return f.internet ? false : undefined;
 }
 
+/**
+ * Most pings are gone, yet names and secure pages come at once: the network cuts pings down, the data arrives.
+ * With such a real loss no page would open in time.
+ */
+function pingCut(f: Facts): boolean {
+  const p = best(f);
+  return !!p && lossOf(p) >= 50 && !!f.web?.secure && !!f.dns?.ok && f.dns.ms < 500;
+}
+
 const signIn = (f: Facts) => f.web?.open === false && !f.web.secure;
 
 function pingSay(p: Probe): Say[] {
@@ -101,7 +110,7 @@ export function stepsOf(f: Facts): Step[] {
   }
   if (internet) {
     const p = best(f);
-    if (p) add("internet", "Internet", lossOf(p) >= LOSSY || (p.ms ?? 0) > 150 ? "warn" : "good", ...pingSay(p));
+    if (p && !pingCut(f)) add("internet", "Internet", lossOf(p) >= LOSSY || (p.ms ?? 0) > 150 ? "warn" : "good", ...pingSay(p));
     else if (online(f)) add("internet", "Internet", "good", plain("works, ping is blocked"));
     else add("internet", "Internet", "bad", plain("no connection"));
   }
@@ -125,7 +134,7 @@ export function stepsOf(f: Facts): Step[] {
 /** The trouble starts before the router: lost or slow pings there, and behind it as well. */
 function routerSick(f: Facts): boolean {
   const [r, i] = [f.router?.probe, best(f)];
-  if (!r?.got || !i) return false;
+  if (!r?.got || !i || pingCut(f)) return false;
   return (lossOf(r) >= LOSSY && lossOf(i) >= LOSSY) || ((r.ms ?? 0) > 80 && (i.ms ?? 0) > 80);
 }
 
@@ -158,7 +167,7 @@ export function findings(f: Facts): Finding[] {
   if (web && !web.secure)
     out.push(bad("The internet works, but secure pages do not open.", "Check the date and time of this device. A filter, an antivirus or a VPN can also block pages: turn it off and check again."));
   if (off) warn("The clock of this device is wrong.", "Turn on the automatic date and time: with a wrong clock sites and apps refuse to connect.");
-  const i = best(f);
+  const i = pingCut(f) ? undefined : best(f);
   const lossy = i && lossOf(i) >= LOSSY;
   const slow = i && (i.ms ?? 0) > 150;
   if ((lossy || slow) && routerSick(f))

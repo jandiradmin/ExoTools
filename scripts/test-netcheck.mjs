@@ -51,6 +51,12 @@ const lossy = { internet: { kind: "internet", probes: [p(15, 20), p(16, 20)], tc
 assert.match(first(lossy), /gets lost/);
 assert.equal(findings({ ...well(), ...lossy })[0].vars.n, 20);
 assert.match(first({ ...lossy, router: { kind: "router", probe: p(16, 9) } }), /between this device and the router/);
+// A network that lets only a few pings through: pages and names come at once, so nothing is lost.
+const few = { internet: { kind: "internet", probes: [p(1, 10), p(0)], tcp: true } };
+assert.equal(first(few), "");
+assert.equal(step(few, "internet").tone, "good");
+assert.match(first({ ...few, web: { kind: "web", open: true, secure: false } }), /secure pages/);
+assert.match(first({ ...few, dns: { kind: "dns", ok: true, ms: 2600 } }), /gets lost/);
 // A router that answers only some pings, while everything arrives behind it, is fine; so is one lost ping, and one busy server.
 assert.equal(first({ router: { kind: "router", probe: p(10, 3) } }), "");
 assert.equal(first({ internet: { kind: "internet", probes: [p(19, 12), p(4, 300)], tcp: true } }), "");

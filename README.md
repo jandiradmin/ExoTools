@@ -12,6 +12,14 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**1.18.0**
+- New tool: **Internet check**. One button goes from your network through the router to the internet, DNS and web pages, and says in plain words what is wrong and what to do about it. It recognises hotel sign-in pages, lost packets, a weak Wi-Fi signal and a wrong clock.
+- **Speed test**: ping under load shows whether calls and games keep working while something is downloading or uploading.
+- **LAN Chat**: links open in the browser; a click on an IP address, host name or network opens a menu of tools.
+- Interface in **French**.
+- New icon.
+- On phones, long lists no longer go beyond the edge of the screen.
+
 **1.17.0**
 - **LAN scan**: names no longer disappear in networks with many devices, silent devices are asked again, and names are remembered between scans. If nobody answers, the network is swept again.
 - **LAN scan list**: one line per device in a wide window, two in a narrow one and on phones. Sort by every column.
