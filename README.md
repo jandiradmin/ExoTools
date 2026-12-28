@@ -12,6 +12,13 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**1.19.0**
+- **Net monitor** (macOS) shows where your apps connect: names of the addresses where DNS has them, a **world map** with traffic per country, and the apps with the most traffic in the last hour and day.
+- **Watch for new** (off by default) marks an app that connects to a country or a company it never used before.
+- Net monitor stays compact at the left on wide windows; in narrow ones the table scrolls instead of hiding the names of the apps.
+- Fixed: the network number (AS) was missing in Geo MTR, My IP and Net monitor.
+- Phones and tablets: lists say "this device", not "this computer".
+
 **1.18.0**
 - New tool: **Internet check**. One button goes from your network through the router to the internet, DNS and web pages, and says in plain words what is wrong and what to do about it. It recognises hotel sign-in pages, lost packets, a weak Wi-Fi signal and a wrong clock.
 - **Speed test**: ping under load shows whether calls and games keep working while something is downloading or uploading.
