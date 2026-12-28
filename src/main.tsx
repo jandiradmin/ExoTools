@@ -10,3 +10,6 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <App />
   </React.StrictMode>,
 );
+
+// Screenshot build (scripts/shots.py): invented data, tools open by themselves.
+if (import.meta.env.VITE_SHOTS) import("./shots/driver");

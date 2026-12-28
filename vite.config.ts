@@ -8,6 +8,8 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react()],
+  // Screenshot build: an invented network instead of the backend, see src/shots/.
+  resolve: process.env.VITE_SHOTS ? { alias: [{ find: /^@tauri-apps\/api\/core$/, replacement: new URL("./src/shots/core.ts", import.meta.url).pathname }] } : undefined,
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

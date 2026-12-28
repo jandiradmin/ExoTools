@@ -1,0 +1,210 @@
+{
+ "ios": [
+  {
+   "name": "1-check",
+   "tool": "check",
+   "query": ""
+  },
+  {
+   "name": "2-lanscan",
+   "tool": "lanscan",
+   "query": "192.168.1.0/24"
+  },
+  {
+   "name": "3-netmap",
+   "tool": "netmap",
+   "query": "192.168.1.0/24"
+  },
+  {
+   "name": "4-speed",
+   "tool": "speed",
+   "query": ""
+  },
+  {
+   "name": "5-geomtr",
+   "tool": "geomtr",
+   "query": "www.example.net"
+  },
+  {
+   "name": "6-ping",
+   "tool": "ping",
+   "query": "www.example.net"
+  },
+  {
+   "name": "7-chat",
+   "tool": "lanchat",
+   "query": ""
+  },
+  {
+   "name": "8-portscan",
+   "tool": "portscan",
+   "query": "192.168.1.10"
+  },
+  {
+   "name": "9-dns",
+   "tool": "dns",
+   "query": "example.net",
+   "sel": {
+    "0": "ALL",
+    "1": "cloudflare"
+   }
+  },
+  {
+   "name": "10-menu",
+   "tool": "check",
+   "menu": true
+  }
+ ],
+ "mac": [
+  {
+   "name": "1-check",
+   "tool": "check",
+   "query": ""
+  },
+  {
+   "name": "2-lanscan",
+   "tool": "lanscan",
+   "query": "192.168.1.0/24"
+  },
+  {
+   "name": "3-netmap",
+   "tool": "netmap",
+   "query": "192.168.1.0/24"
+  },
+  {
+   "name": "4-speed",
+   "tool": "speed",
+   "query": ""
+  },
+  {
+   "name": "5-geomtr",
+   "tool": "geomtr",
+   "query": "www.example.net"
+  },
+  {
+   "name": "6-ping",
+   "tool": "ping",
+   "query": "www.example.net"
+  },
+  {
+   "name": "7-netmon",
+   "tool": "netmon",
+   "query": ""
+  },
+  {
+   "name": "8-portscan",
+   "tool": "portscan",
+   "query": "192.168.1.10"
+  },
+  {
+   "name": "9-dns",
+   "tool": "dns",
+   "query": "example.net",
+   "sel": {
+    "0": "ALL",
+    "1": "cloudflare"
+   }
+  },
+  {
+   "name": "10-subnet",
+   "tool": "subnet",
+   "query": "192.168.1.10/26"
+  }
+ ],
+ "site": [
+  {
+   "name": "check",
+   "tool": "check",
+   "query": ""
+  },
+  {
+   "name": "lanscan",
+   "tool": "lanscan",
+   "query": "192.168.1.0/24"
+  },
+  {
+   "name": "netmap",
+   "tool": "netmap",
+   "query": "192.168.1.0/24"
+  },
+  {
+   "name": "wifi",
+   "tool": "wifi",
+   "query": ""
+  },
+  {
+   "name": "coverage",
+   "tool": "wifi",
+   "tab": 1
+  },
+  {
+   "name": "lanchat",
+   "tool": "lanchat",
+   "query": ""
+  },
+  {
+   "name": "mtr",
+   "tool": "mtr",
+   "query": "www.example.net"
+  },
+  {
+   "name": "geomtr",
+   "tool": "geomtr",
+   "query": "www.example.net"
+  },
+  {
+   "name": "ledping",
+   "tool": "ledping",
+   "query": "192.168.1.40"
+  },
+  {
+   "name": "ping",
+   "tool": "ping",
+   "query": "www.example.net"
+  },
+  {
+   "name": "trace",
+   "tool": "traceroute",
+   "query": "www.example.net"
+  },
+  {
+   "name": "nslookup",
+   "tool": "nslookup",
+   "query": "www.example.net"
+  },
+  {
+   "name": "dns",
+   "tool": "dns",
+   "query": "example.net",
+   "sel": {
+    "0": "ALL",
+    "1": "cloudflare"
+   }
+  },
+  {
+   "name": "whois",
+   "tool": "whois",
+   "query": "example.com"
+  },
+  {
+   "name": "portscan",
+   "tool": "portscan",
+   "query": "192.168.1.10"
+  },
+  {
+   "name": "subnet",
+   "tool": "subnet",
+   "query": "192.168.1.10/26"
+  },
+  {
+   "name": "netmon",
+   "tool": "netmon",
+   "query": ""
+  },
+  {
+   "name": "speed",
+   "tool": "speed",
+   "query": ""
+  }
+ ]
+}
