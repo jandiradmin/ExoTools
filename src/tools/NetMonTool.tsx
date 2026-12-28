@@ -3,7 +3,7 @@ import { api, errText, flag, Geo, Job, NetApp, NetClass, NetConn, NetMonEvent, o
 import { CopyButton, ErrorBox, Stat, Copyable } from "../lib/ui";
 import { currentLang, t } from "../lib/i18n";
 import { esc, GeoMap } from "../lib/GeoMap";
-import { addFlow, byCountry, Flow, flowOf, Habit, ipOf, learn, spots, top } from "../lib/netflow";
+import { addFlow, byCountry, Flow, flowOf, Habit, ipOf, learn, ownerOf, spots, top } from "../lib/netflow";
 
 /** Bytes per class in one tick: [rx inet, tx inet, rx lan, tx lan, rx lo, tx lo]. */
 type Vec = number[];
@@ -34,7 +34,26 @@ interface Meta {
   nowDt: number;
 }
 type Filter = "all" | NetClass;
-type SortKey = "name" | "conns" | "rateIn" | "rateOut" | "rx" | "tx" | "last";
+type SortKey = "name" | "sign" | "where" | "conns" | "rateIn" | "rateOut" | "rx" | "tx" | "last";
+
+type ConnKey = "remote" | "owner" | "where" | "proto" | "state" | "local" | "dRx" | "dTx" | "rx" | "tx";
+type LandKey = "name" | "rx" | "tx";
+interface Order<K> {
+  key: K;
+  desc: boolean;
+}
+/** Text goes up first, numbers down: the biggest are what one looks for. */
+const turn = <K,>(old: Order<K> | null, key: K, text: boolean): Order<K> => ({ key, desc: old?.key === key ? !old.desc : !text });
+const compare = (a: string | number, b: string | number) => (typeof a === "string" && typeof b === "string" ? a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }) : a < b ? -1 : a > b ? 1 : 0);
+function savedOrder<K extends string>(name: string, keys: readonly K[]): Order<K> | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(name) ?? "null");
+    return v && keys.includes(v.key) && typeof v.desc === "boolean" ? v : null;
+  } catch {
+    return null;
+  }
+}
+const arrow = (on: boolean, desc: boolean) => (on ? (desc ? "▾ " : "▴ ") : "");
 
 const RAW_KEEP = 60 * 60_000; // per-tick samples: last hour
 const MIN_KEEP = 24 * 60 * 60_000; // per-minute sums: last day
@@ -258,6 +277,10 @@ export function NetMonTool() {
     return { key: "name", desc: false };
   });
   useEffect(() => localStorage.setItem("exotools.netmon.sort", JSON.stringify(sort)), [sort]);
+  const [connSort, setConnSort] = useState(() => savedOrder<ConnKey>("exotools.netmon.connsort", ["remote", "owner", "where", "proto", "state", "local", "dRx", "dTx", "rx", "tx"]));
+  useEffect(() => localStorage.setItem("exotools.netmon.connsort", JSON.stringify(connSort)), [connSort]);
+  const [landSort, setLandSort] = useState(() => savedOrder<LandKey>("exotools.netmon.landsort", ["name", "rx", "tx"]));
+  useEffect(() => localStorage.setItem("exotools.netmon.landsort", JSON.stringify(landSort)), [landSort]);
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [showIdle, setShowIdle] = useState(() => localStorage.getItem("exotools.netmon.idle") !== "0");
@@ -450,6 +473,10 @@ export function NetMonTool() {
     for (const p of parts) for (const [k, f] of Object.entries(p)) if (!selected || k === selected) addFlow((flows[k] ??= {}), f);
   }
   const lands = byCountry(flows, geo);
+  if (landSort) {
+    const of = (l: (typeof lands)[number]) => (landSort.key === "name" ? countryName(l.code) : l[landSort.key]);
+    lands.sort((a, b) => compare(of(a), of(b)) * (landSort.desc ? -1 : 1));
+  }
   const spotKey = JSON.stringify(
     spots(flows, geo).map((s) => ({
       lat: s.lat,
@@ -490,15 +517,28 @@ export function NetMonTool() {
     })
     .filter((r) => r.rx + r.tx > 0 || r.conns.length > 0)
     .filter((r) => !q || r.m.name.toLowerCase().includes(q) || r.m.procs.some((p) => p.toLowerCase().includes(q)) || r.m.path?.toLowerCase().includes(q) || r.conns.some((c) => c.remote.includes(q) || names[ipOf(c.remote) ?? ""]?.toLowerCase().includes(q)));
-  const val = (r: (typeof rows)[number]): number | string =>
-    sort.key === "name" ? r.m.name.toLowerCase() : sort.key === "conns" ? r.conns.length : sort.key === "last" ? r.m.lastActive : r[sort.key];
-  // Idle = connections open but no traffic in the period: always below the active ones.
+  const has = (r: (typeof rows)[number], c: NetClass, i: number) => (r.v && r.v[i] + r.v[i + 1] > 0) || r.m.conns.some((x) => x.class === c);
+  const val = (r: (typeof rows)[number]): number | string => {
+    switch (sort.key) {
+      case "name":
+        return r.m.name;
+      case "sign":
+        return (r.m.path && signing[r.m.path]?.publisher) || "\uffff";
+      case "where":
+        return (has(r, "inet", 0) ? "1" : "") + (has(r, "lan", 2) ? "2" : "") + (has(r, "lo", 4) ? "3" : "");
+      case "conns":
+        return r.conns.length;
+      case "last":
+        return r.m.lastActive;
+      default:
+        return r[sort.key];
+    }
+  };
+  // Idle = connections open but no traffic in the period: below the active ones, but not where that would break a group apart.
   const isIdle = (r: (typeof rows)[number]) => r.rx + r.tx === 0;
   rows.sort((a, b) => {
-    if (isIdle(a) !== isIdle(b)) return isIdle(a) ? 1 : -1;
-    const x = val(a);
-    const y = val(b);
-    const c = x < y ? -1 : x > y ? 1 : 0;
+    if (!["sign", "where", "conns"].includes(sort.key) && isIdle(a) !== isIdle(b)) return isIdle(a) ? 1 : -1;
+    const c = compare(val(a), val(b));
     return (sort.desc ? -c : c) || b.rx + b.tx - (a.rx + a.tx) || a.m.name.localeCompare(b.m.name);
   });
   const idleCount = rows.filter(isIdle).length;
@@ -518,8 +558,21 @@ export function NetMonTool() {
   const sel = selected ? meta.current.get(selected) : undefined;
   // Stable order (by kind, then address) so rows do not jump while counters change.
   const CLASS_ORDER: Record<NetClass, number> = { inet: 0, lan: 1, lo: 2 };
+  const connVal = (c: NetConn): string | number => {
+    const ip = ipOf(c.remote) ?? "";
+    switch (connSort!.key) {
+      case "remote":
+        return names[ip] || c.remote;
+      case "owner":
+        return c.class === "inet" ? ownerOf(geo[ip]) || "\uffff" : "\uffff" + c.class;
+      case "where":
+        return CLASS_ORDER[c.class];
+      default:
+        return c[connSort!.key];
+    }
+  };
   const connsOf = (r: (typeof rows)[number]) =>
-    [...r.conns].sort((a, b) => CLASS_ORDER[a.class] - CLASS_ORDER[b.class] || (a.remote.startsWith("*") ? 1 : 0) - (b.remote.startsWith("*") ? 1 : 0) || a.remote.localeCompare(b.remote) || a.local.localeCompare(b.local));
+    [...r.conns].sort((a, b) => (connSort ? compare(connVal(a), connVal(b)) * (connSort.desc ? -1 : 1) : 0) || CLASS_ORDER[a.class] - CLASS_ORDER[b.class] || (a.remote.startsWith("*") ? 1 : 0) - (b.remote.startsWith("*") ? 1 : 0) || a.remote.localeCompare(b.remote) || a.local.localeCompare(b.local));
   const toggle = (key: string) => {
     const open = !expanded.has(key);
     setExpanded((e) => {
@@ -580,11 +633,24 @@ export function NetMonTool() {
   const th = (key: SortKey, label: string, right = true) => (
     <th
       className={(right ? "r " : "") + "sortable" + (sort.key === key ? " sorted" : "")}
-      onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== "name" }))}
+      onClick={() => setSort((s) => turn(s, key, ["name", "sign", "where"].includes(key)))}
     >
+      {arrow(sort.key === key, sort.desc)}
       {label}
-      {sort.key === key ? (sort.desc ? " ▾" : " ▴") : ""}
     </th>
+  );
+
+  const connTh = (key: ConnKey, label: string, right = false) => (
+    <th className={(right ? "r " : "") + "sortable" + (connSort?.key === key ? " sorted" : "")} onClick={() => setConnSort((s) => turn(s, key, !right))}>
+      {arrow(connSort?.key === key, !!connSort?.desc)}
+      {label}
+    </th>
+  );
+  const landBtn = (key: LandKey, label: string) => (
+    <button type="button" className={"th-sort" + (landSort?.key === key ? " sorted" : "")} onClick={() => setLandSort((s) => turn(s, key, key === "name"))}>
+      {arrow(landSort?.key === key, !!landSort?.desc)}
+      {label}
+    </button>
   );
 
   const report = () =>
@@ -726,6 +792,12 @@ export function NetMonTool() {
           <div className="lands">
             <GeoMap points={points} path={false} height={340} fitKey={points.length ? `${selected} ${period}` : ""} />
             <div className="lands-list">
+              <div className="lands-head">
+                {landBtn("name", t("Country"))}
+                <span>
+                  {landBtn("rx", t("Received"))} {landBtn("tx", t("Sent"))}
+                </span>
+              </div>
               {lands.map((l) => (
                 <div key={l.code}>
                   <span className="ellip">
@@ -798,8 +870,8 @@ export function NetMonTool() {
           <thead>
             <tr>
               {th("name", t("Application"), false)}
-              <th>{t("Signing")}</th>
-              <th>{t("Where")}</th>
+              {th("sign", t("Signing"), false)}
+              {th("where", t("Where"), false)}
               {th("conns", t("Conns"))}
               {th("rateIn", t("↓ now"))}
               {th("rateOut", t("↑ now"))}
@@ -874,29 +946,29 @@ export function NetMonTool() {
                         ) : null}
                         <table className="table conns">
                           <colgroup>
-                            <col style={{ width: 270 }} />
+                            <col style={{ width: 245 }} />
                             <col />
                             <col style={{ width: 85 }} />
                             <col style={{ width: 50 }} />
                             <col style={{ width: 95 }} />
                             <col style={{ width: 130 }} />
-                            <col style={{ width: 85 }} />
-                            <col style={{ width: 85 }} />
+                            <col style={{ width: 98 }} />
+                            <col style={{ width: 98 }} />
                             <col style={{ width: 72 }} />
                             <col style={{ width: 72 }} />
                           </colgroup>
                           <thead>
                             <tr>
-                              <th>{t("Remote")}</th>
-                              <th>{t("Owner · country")}</th>
-                              <th>{t("Where")}</th>
-                              <th>{t("Proto")}</th>
-                              <th>{t("State")}</th>
-                              <th>{t("Local")}</th>
-                              <th className="r">{t("↓ now")}</th>
-                              <th className="r">{t("↑ now")}</th>
-                              <th className="r">{t("Received")}</th>
-                              <th className="r">{t("Sent")}</th>
+                              {connTh("remote", t("Remote"))}
+                              {connTh("owner", t("Owner · country"))}
+                              {connTh("where", t("Where"))}
+                              {connTh("proto", t("Proto"))}
+                              {connTh("state", t("State"))}
+                              {connTh("local", t("Local"))}
+                              {connTh("dRx", t("↓ now"), true)}
+                              {connTh("dTx", t("↑ now"), true)}
+                              {connTh("rx", t("Received"), true)}
+                              {connTh("tx", t("Sent"), true)}
                             </tr>
                           </thead>
                           <tbody>

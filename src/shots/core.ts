@@ -158,7 +158,7 @@ const jobs: Record<string, (send: Send, a: Args) => Promise<void> | void> = {
   async net_monitor(send) {
     send({ kind: "start", source: "nettop" });
     const conn = (remote: string, cls: string, dRx: number, dTx: number) => ({ proto: "tcp4", local: "192.168.1.23:52344", remote, state: "Established", class: cls, rx: dRx * 40, tx: dTx * 40, dRx, dTx });
-    const app = (name: string, rx: number, tx: number, lan: [number, number], remote: string) => ({ key: name, name, path: null, procs: [name], pids: [400 + name.length], inet: [rx, tx], lan, lo: [0, 0], conns: [conn(remote, rx ? "inet" : "lan", rx || lan[0], tx || lan[1])] });
+    const app = (name: string, rx: number, tx: number, lan: [number, number], remote: string) => ({ key: name, name, path: `/Applications/${name}.app`, procs: [name], pids: [400 + name.length], inet: [rx, tx], lan, lo: [0, 0], conns: [conn(remote, rx ? "inet" : "lan", rx || lan[0], tx || lan[1]), ...(name === "Safari" ? [conn("203.0.113.90:443", "inet", 5e3, 2e4), conn("198.51.100.20:443", "inet", 9e4, 1e3), conn("192.168.1.10:80", "lan", 0, 0)] : [])] });
     const PAST = 150; // five minutes of history at once, then live
     for (let i = 0; ; i++) {
       const k = 1 + 0.35 * Math.sin(i / 5) + 0.2 * Math.sin(i * 1.9);
@@ -201,7 +201,7 @@ const answers: Record<string, (a: Args) => unknown> = {
   lan_network: () => ({ network: NET, gatewayMac: MAC }),
   wifi_scan: wifi,
   wifi_now: () => wifi().current,
-  app_signing: () => ({}),
+  app_signing: (a) => Object.fromEntries((a.paths as string[]).map((p) => [p, { kind: p.includes("Backup") ? "devid" : "apple", publisher: p.includes("Backup") ? "Example Software" : "Apple", authority: [], notarized: false, hardenedRuntime: false }])),
   geo_batch: (a) => Object.fromEntries((a.ips as string[]).filter((ip) => PEERS[ip]).map((ip) => [ip, { query: ip, status: "success", regionName: "", timezone: "", isp: "", asname: "", ...PEERS[ip][0] }])),
   reverse_names: (a) => Object.fromEntries((a.ips as string[]).filter((ip) => PEERS[ip]?.[1]).map((ip) => [ip, PEERS[ip][1]])),
   chat_send: () => 2,

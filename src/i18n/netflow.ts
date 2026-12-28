@@ -1,5 +1,6 @@
 // Translations for: Net monitor: world map, new connections, most traffic. Key = English text exactly as passed to t().
 export const uk: Record<string, string> = {
+  "Country": "Країна",
   "Last 24 hours": "Останні 24 години",
   "Last hour": "Остання година",
   "Since start": "Від запуску",
@@ -19,6 +20,7 @@ export const uk: Record<string, string> = {
   "To find the country and the owner, the addresses the apps connect to are sent to ip-api.com.": "Щоб визначити країну і власника, адреси, з якими з'єднуються програми, надсилаються на ip-api.com.",
 };
 export const ru: Record<string, string> = {
+  "Country": "Страна",
   "Last 24 hours": "Последние 24 часа",
   "Last hour": "Последний час",
   "Since start": "С запуска",
@@ -38,6 +40,7 @@ export const ru: Record<string, string> = {
   "To find the country and the owner, the addresses the apps connect to are sent to ip-api.com.": "Чтобы определить страну и владельца, адреса, к которым подключаются программы, отправляются на ip-api.com.",
 };
 export const fr: Record<string, string> = {
+  "Country": "Pays",
   "Last 24 hours": "Dernières 24 heures",
   "Last hour": "Dernière heure",
   "Since start": "Depuis le démarrage",
