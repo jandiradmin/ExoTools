@@ -12,6 +12,9 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**1.19.1**
+- **Net monitor** (macOS): every column sorts, now also Signing and Where. The connections of an app and the list of countries next to the map sort too. Click a heading once for the biggest first, again to reverse; the order is remembered.
+
 **1.19.0**
 - **Net monitor** (macOS) shows where your apps connect: names of the addresses where DNS has them, a **world map** with traffic per country, and the apps with the most traffic in the last hour and day.
 - **Watch for new** (off by default) marks an app that connects to a country or a company it never used before.
