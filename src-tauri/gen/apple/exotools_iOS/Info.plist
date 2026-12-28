@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.17.0</string>
+	<string>1.18.0</string>
 	<key>CFBundleVersion</key>
-	<string>26</string>
+	<string>27</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
@@ -52,5 +52,12 @@
 	<string>ExoIPtools uses the camera only when you take a photo or video to send in LAN Chat.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>ExoIPtools uses the microphone only to record sound in a video you take to send in LAN Chat.</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>fr</string>
+		<string>uk</string>
+		<string>ru</string>
+	</array>
 </dict>
 </plist>
