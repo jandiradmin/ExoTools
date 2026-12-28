@@ -4,7 +4,7 @@ import { compare, deviceName, findMap, fits, fromFile, inOrder, layout, Live, Ma
 import { mapInPage, toPage } from "../lib/mappage";
 import { t } from "../lib/i18n";
 import { LogoPicture, OsLogo } from "../lib/oslogo";
-import { ClearableInput, Copyable, ErrorBox, Field, RunButton, Stat } from "../lib/ui";
+import { ClearableInput, Copyable, ErrorBox, Field, RunButton, Stat, thisDevice } from "../lib/ui";
 import { RowActions } from "./LanScanTool";
 
 /** The maps of the networks this device has been on, the last one first. */
@@ -544,7 +544,7 @@ function Details({ d, live, locked, style, onEdit, onClose }: { d: MapDevice; li
       <div className="muted small-text">
         {live?.on ? <span className="good">{t("online")}</span> : live?.on === false ? <span className="bad">{t("not answering")}</span> : t("not checked yet")}
         {live?.on && live.rttMs && !live.self ? ` · ${live.rttMs.toFixed(1)} ms` : ""}
-        {live?.self ? ` · ${MOBILE ? t("this device") : t("this computer")}` : ""}
+        {live?.self ? ` · ${thisDevice()}` : ""}
         {d.isGateway ? ` · ${t("router")}` : ""}
         {!live?.on && d.lastSeen ? ` · ${t("last seen {time}", { time: new Date(d.lastSeen).toLocaleString() })}` : ""}
         {live?.wasIp ? ` · ${t("was {ip}", { ip: live.wasIp })}` : ""}

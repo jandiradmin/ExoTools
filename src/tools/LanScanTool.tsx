@@ -3,7 +3,7 @@ import { api, errText, keepAwake, MOBILE, HIDDEN_ON_MOBILE, LanEvent, LanHost, m
 import { t } from "../lib/i18n";
 import { OsLogo } from "../lib/oslogo";
 import { learn, Names, recall, sortHosts, SortKey } from "../lib/lanlist";
-import { ActionMenu, ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, useColumns, useJob, Stat, Copyable } from "../lib/ui";
+import { ActionMenu, ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, useColumns, useJob, Stat, Copyable, thisDevice } from "../lib/ui";
 
 const NAMES_KEY = "exotools.lan.names";
 const savedNames = (): Names => {
@@ -160,7 +160,7 @@ export function LanScanTool() {
       ...all.map(
         (h) =>
           `${h.ip.padEnd(16)} ${`${ago(h)} ago${h.isNew ? " NEW" : ""}`.padEnd(14)} ${(h.mac ?? "—").padEnd(18)} ${(h.os ? h.os.name + (h.os.sure ? "" : "?") : "unknown").slice(0, 20).padEnd(20)} ${vendorText(h).slice(0, 30).padEnd(31)} ${[h.hostname, h.friendly, h.model].filter(Boolean).join(" · ")}${
-            h.isSelf ? " (this computer)" : h.isGateway ? " (router)" : ""
+            h.isSelf ? (MOBILE ? " (this device)" : " (this computer)") : h.isGateway ? " (router)" : ""
           }`,
       ),
     ].join("\n");
@@ -180,7 +180,7 @@ export function LanScanTool() {
   return (
     <div className="tool">
       <form className="toolbar form" onSubmit={start}>
-        <Field label={t("Network")} grow hint={t("Leave empty to scan the network this computer is on. Or type a range like 192.168.1.0/24 (up to /20).")}>
+        <Field label={t("Network")} grow hint={t("Leave empty to scan the network this device is on. Or type a range like 192.168.1.0/24 (up to /20).")}>
           <ClearableInput
             value={network}
             onValue={setNetwork}
@@ -310,7 +310,7 @@ export function LanScanTool() {
                 </td>
                 <td className="lan-who">
                   <div className="lan-name" title={[[h.hostname, h.friendly, h.model].filter(Boolean).join(" · "), h.recalled ? t("The name is from an earlier scan: the device did not say it now.") : "", ...(h.services ?? [])].filter(Boolean).join("\n")}>
-                    {h.isSelf || h.isGateway ? <span className="pill">{h.isSelf ? t("this computer") : t("router")}</span> : null}
+                    {h.isSelf || h.isGateway ? <span className="pill">{h.isSelf ? thisDevice() : t("router")}</span> : null}
                     {h.hostname ? <Copyable value={h.hostname} className={h.recalled ? "muted" : undefined} /> : h.friendly || h.isSelf || h.isGateway ? null : <span className="muted">—</span>}
                     {h.friendly ? <span className={h.hostname || h.recalled ? "muted" : ""}>{h.friendly}</span> : null}
                     {h.model ? <span className="muted small-text">{h.model}</span> : null}

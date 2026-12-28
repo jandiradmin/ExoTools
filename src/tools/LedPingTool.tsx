@@ -17,6 +17,7 @@ import {
   Stat,
   useHistory,
   useJob,
+  thisDevice,
 } from "../lib/ui";
 import { t } from "../lib/i18n";
 
@@ -666,7 +667,7 @@ export function LedPingTool() {
                   {p.name}
                   {p.comment ? ` (${p.comment})` : ""}
                   {p.id === mt.found ? ` ← ${t("device")}` : ""}
-                  {p.id === mt.own ? ` ← ${t("this computer")}` : ""}
+                  {p.id === mt.own ? ` ← ${thisDevice()}` : ""}
                   {p.disabled
                     ? ` [${t("disabled")}]`
                     : p.running

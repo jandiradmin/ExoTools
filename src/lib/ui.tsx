@@ -3,6 +3,9 @@ import { addrKind, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, o
 import { t } from "./i18n";
 import { linkify } from "./linkify";
 
+/** What the app calls the device it runs on. */
+export const thisDevice = () => (MOBILE ? t("this device") : t("this computer"));
+
 export function Field({ label, children, grow, hint }: { label: string; children: ReactNode; grow?: boolean; hint?: string }) {
   return (
     <label className={"field" + (grow ? " grow" : "")} title={hint}>
