@@ -42,12 +42,26 @@ pub struct DnsResult {
     records: Vec<DnsRecord>,
 }
 
+/// Say that long answers are welcome (EDNS). Without it the reply buffer is 512 bytes, and some home routers
+/// send a longer answer anyway (a DKIM key): it was cut and dropped, and the question timed out.
+fn long_answers(opts: &mut ResolverOpts) {
+    opts.edns0 = true;
+    opts.try_tcp_on_error = true;
+}
+
+/// A router may list the same record twice.
+fn without_repeats(records: Vec<DnsRecord>) -> Vec<DnsRecord> {
+    let mut seen = std::collections::HashSet::new();
+    records.into_iter().filter(|r| seen.insert((r.name.to_lowercase(), r.record_type.clone(), r.data.clone()))).collect()
+}
+
 async fn server_config(server: &str, tcp: bool) -> Result<(ResolverConfig, ResolverOpts, String), String> {
     let mut opts = ResolverOpts::default();
     opts.timeout = Duration::from_secs(4);
     opts.attempts = 2;
     opts.cache_size = 0; // always ask the server, like dig
     opts.use_hosts_file = false;
+    long_answers(&mut opts);
     let mut name_label: Option<String> = None;
     let mut port = 53u16;
     let ips: Vec<IpAddr> = match server.trim().to_lowercase().as_str() {
@@ -55,6 +69,7 @@ async fn server_config(server: &str, tcp: bool) -> Result<(ResolverConfig, Resol
             let (cfg, mut sys) =
                 hickory_resolver::system_conf::read_system_conf().map_err(|e| e.to_string())?;
             sys.cache_size = 0;
+            long_answers(&mut sys);
             let label = cfg
                 .name_servers()
                 .first()
@@ -163,7 +178,7 @@ pub async fn dns_lookup(opts: DnsOpts) -> Result<DnsResult, String> {
         record_type: rtype_str,
         server: label,
         elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
-        records,
+        records: without_repeats(records),
     })
 }
 
@@ -276,13 +291,13 @@ pub async fn dns_common_names(name: String, server: String, tcp: bool) -> Result
     // In order, and not too many at once: a home router's DNS drops bursts.
     let answers: Vec<_> = futures_util::stream::iter(questions).buffered(16).collect().await;
     let failed = answers.iter().filter(|a| a.is_err()).count();
-    let records = answers
+    let records: Vec<_> = answers
         .into_iter()
         .flatten()
         .flatten()
         .filter(|r| !any.iter().any(|(t, d)| *t == r.record_type && *d == r.data))
         .collect();
-    Ok(CommonNames { server: label, elapsed_ms: start.elapsed().as_secs_f64() * 1000.0, checked, failed, wildcard: !any.is_empty(), records })
+    Ok(CommonNames { server: label, elapsed_ms: start.elapsed().as_secs_f64() * 1000.0, checked, failed, wildcard: !any.is_empty(), records: without_repeats(records) })
 }
 
 /// The server answered, but without records: Ok(None) when there simply are none, Ok(Some(why)) when it

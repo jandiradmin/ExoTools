@@ -114,3 +114,31 @@ async fn common_names_of_a_domain() {
     assert!(refused.unwrap_err().contains("refused"));
     assert!(ip.is_err());
 }
+
+/// Some routers answer with more than 512 bytes whatever was asked, and list records twice.
+#[tokio::test]
+async fn long_and_repeated_dns_answers() {
+    use hickory_proto::op::{Message, MessageType};
+    use hickory_proto::rr::{rdata::TXT, RData, Record};
+    let sock = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let server = sock.local_addr().unwrap().to_string();
+    tokio::spawn(async move {
+        let mut buf = [0u8; 4096];
+        while let Ok((n, from)) = sock.recv_from(&mut buf).await {
+            let mut m = Message::from_vec(&buf[..n]).unwrap();
+            let name = m.queries()[0].name().clone();
+            m.set_message_type(MessageType::Response);
+            for _ in 0..2 {
+                m.add_answer(Record::from_rdata(name.clone(), 60, RData::TXT(TXT::new(vec!["k".repeat(250), "p".repeat(250)]))));
+            }
+            let out = m.to_vec().unwrap();
+            assert!(out.len() > 512);
+            sock.send_to(&out, from).await.unwrap();
+        }
+    });
+    let opts = serde_json::from_value(serde_json::json!({ "name": "dkim._domainkey.example.com", "recordType": "TXT", "server": server })).unwrap();
+    let t = std::time::Instant::now();
+    let r = serde_json::to_value(crate::dns::dns_lookup(opts).await.unwrap()).unwrap();
+    assert_eq!(r["records"].as_array().unwrap().len(), 1);
+    assert!(t.elapsed().as_secs() < 2, "{:?}", t.elapsed());
+}
