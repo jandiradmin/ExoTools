@@ -1,5 +1,5 @@
 import { Fragment, InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { addrKind, cleanDnsServer, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, openInBrowser, openLink, openTool, shareBox } from "./api";
+import { addrKind, cleanDnsServer, cleanHost, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, openInBrowser, openLink, openTool, shareBox } from "./api";
 import { t } from "./i18n";
 import { linkify } from "./linkify";
 
@@ -641,7 +641,8 @@ export function useHistory(_tool?: string) {
   return {
     items,
     favorites,
-    add: (q: string) => q && historyStore.set([q, ...historyStore.get().filter((x) => x !== q)]),
+    /** The same address saved with stray characters ("example.com\\") goes away; a network ("10.0.0.0/24") stays. */
+    add: (q: string) => q && historyStore.set([q, ...historyStore.get().filter((x) => x !== q && (x.includes("/") || cleanHost(x) !== q))]),
     remove: (q: string) => historyStore.set(historyStore.get().filter((x) => x !== q)),
     /** Clears the recent list; favorites stay. */
     clear: () => historyStore.set([]),

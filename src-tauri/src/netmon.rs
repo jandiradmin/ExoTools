@@ -562,7 +562,7 @@ pub async fn app_signing(cache: tauri::State<'_, SigningCache>, paths: Vec<Strin
 /// Addresses without a name are left out.
 #[tauri::command]
 pub async fn reverse_names(ips: Vec<String>) -> Result<HashMap<String, String>, String> {
-    let r = hickory_resolver::TokioAsyncResolver::tokio_from_system_conf().map_err(|e| e.to_string())?;
+    let r = crate::sysdns::resolver()?;
     let ask = ips.into_iter().filter_map(|s| Some((parse_ip(&s)?, s))).map(|(ip, s)| {
         let r = r.clone();
         async move {

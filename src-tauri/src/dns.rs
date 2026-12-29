@@ -66,8 +66,7 @@ async fn server_config(server: &str, tcp: bool) -> Result<(ResolverConfig, Resol
     let mut port = 53u16;
     let ips: Vec<IpAddr> = match server.trim().to_lowercase().as_str() {
         "" | "system" => {
-            let (cfg, mut sys) =
-                hickory_resolver::system_conf::read_system_conf().map_err(|e| e.to_string())?;
+            let (cfg, mut sys) = crate::sysdns::config()?;
             sys.cache_size = 0;
             long_answers(&mut sys);
             let label = cfg

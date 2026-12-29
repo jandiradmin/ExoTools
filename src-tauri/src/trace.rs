@@ -212,7 +212,7 @@ async fn run(
     let names: Arc<Mutex<HashMap<IpAddr, Option<String>>>> = Arc::default();
     let geo_requested: Arc<Mutex<HashSet<IpAddr>>> = Arc::default();
     let rdns = if opts.rdns {
-        hickory_resolver::TokioAsyncResolver::tokio_from_system_conf().ok()
+        crate::sysdns::resolver().ok()
     } else {
         None
     };

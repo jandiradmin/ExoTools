@@ -476,27 +476,7 @@ export async function copy(text: string) {
   }
 }
 
-/** Same rules as the backend's clean_host: strip scheme, credentials, port, path. */
-export function cleanHost(input: string): string {
-  let s = input.trim();
-  const i = s.indexOf("://");
-  if (i >= 0) s = s.slice(i + 3);
-  s = s.split(/[/?#]/)[0];
-  const at = s.lastIndexOf("@");
-  if (at >= 0) s = s.slice(at + 1);
-  if (s.startsWith("[")) s = s.slice(1).split("]")[0];
-  else if ((s.match(/:/g) ?? []).length === 1) s = s.split(":")[0];
-  return s
-    .trim()
-    .replace(/\.$/, "")
-    .toLowerCase()
-    .replace(/^as(\d+)$/, "AS$1");
-}
-
-/** What was typed as a DNS server: "1,1,1,1" (number keypads) -> "1.1.1.1", "@ns1.example.com." -> "ns1.example.com". */
-export function cleanDnsServer(input: string): string {
-  return input.trim().replace(/^@/, "").replace(/,/g, ".").replace(/\.$/, "").toLowerCase();
-}
+export { cleanDnsServer, cleanHost } from "./cleanhost";
 
 /** Where people reach the developer. */
 export async function openFeedback() {

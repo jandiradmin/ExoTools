@@ -19,6 +19,7 @@ mod ping;
 mod restore;
 mod portscan;
 mod speedtest;
+mod sysdns;
 // Android: no traceroute yet (its ICMP sockets report routers' answers differently); a stub answers.
 #[cfg_attr(target_os = "android", path = "trace_android.rs")]
 mod trace;
@@ -109,30 +110,57 @@ pub enum Family {
 }
 
 /// Turn whatever the user pasted into a bare host / IP:
-/// `https://user@Example.com:8443/path?q#x` -> `example.com`, `[2001:db8::1]:80` -> `2001:db8::1`.
+/// `https://user@Example.com:8443/path?q#x` -> `example.com`, `[2001:db8::1]:80` -> `2001:db8::1`,
+/// `"example.com\` -> `example.com`. Same rules as cleanHost in src/lib/cleanhost.ts.
 pub fn clean_host(input: &str) -> String {
-    let mut s = input.trim();
-    if let Some(i) = s.find("://") {
-        s = &s[i + 3..];
+    let hidden = |c: char| matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}' | '\u{feff}');
+    let mut text = String::new();
+    for c in input.chars().filter(|c| !hidden(*c)) {
+        if c == '.' {
+            text.truncate(text.trim_end().len());
+        }
+        text.push(c);
     }
-    // Cut path, query and fragment.
-    if let Some(i) = s.find(['/', '?', '#']) {
-        s = &s[..i];
+    let words: Vec<String> = text.split_whitespace().map(clean_word).filter(|w| !w.is_empty()).collect();
+    if let [a, n, ..] = words.as_slice() {
+        if a.eq_ignore_ascii_case("as") && n.bytes().all(|b| b.is_ascii_digit()) {
+            return format!("as{n}");
+        }
     }
-    // Drop user:password@
-    if let Some(i) = s.rfind('@') {
-        s = &s[i + 1..];
+    // "IP: 1.2.3.4", "- example.com": the word that looks like an address.
+    words.iter().find(|w| w.contains(['.', ':'])).or(words.first()).map(|w| w.to_lowercase()).unwrap_or_default()
+}
+
+fn clean_word(word: &str) -> String {
+    // Without what cannot start an address.
+    let lead = |s: &str| s.trim_start_matches(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | ':' | '['))).to_string();
+    let mut s = lead(word);
+    if let Some((scheme, rest)) = s.split_once(':') {
+        let is_scheme = scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+            && scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'));
+        let host = rest.trim_start_matches(['/', '\\']);
+        if is_scheme && rest.len() - host.len() >= 2 {
+            s = host.to_string();
+        }
     }
-    let s = if let Some(rest) = s.strip_prefix('[') {
-        // [IPv6]:port
-        rest.split(']').next().unwrap_or("")
-    } else if s.matches(':').count() == 1 {
-        // host:port (a bare IPv6 address has several colons and is left alone)
-        s.split(':').next().unwrap_or("")
-    } else {
-        s
+    let s = s.split(['/', '\\', '?', '#']).next().unwrap_or("");
+    let s = lead(s.rsplit('@').next().unwrap_or(""));
+    let s = match s.strip_prefix('[') {
+        Some(rest) => rest.split(']').next().unwrap_or(""),
+        None => &s,
     };
-    s.trim().trim_end_matches('.').to_lowercase()
+    let s = s.split([';', '|', '<', '>', '"', '\'', '`', '(', ')', '{', '}', '[', ']', '«', '»', '“', '”', '„']).next().unwrap_or("");
+    // Number keypads have a comma instead of the dot.
+    let dotted = s.trim_end_matches(',').replace(',', ".");
+    let s = if dotted.parse::<std::net::Ipv4Addr>().is_ok() { dotted.as_str() } else { s.split(',').next().unwrap_or("") };
+    // An IPv6 or MAC address keeps its colons, "host:port" does not.
+    let addr = s.split('%').next().unwrap_or("");
+    if addr.matches(':').count() >= 2 && addr.chars().all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '.')) {
+        return s.trim_end_matches('.').to_string();
+    }
+    let s = s.split([':', '%']).next().unwrap_or("");
+    let s: String = s.chars().filter(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '-')).collect();
+    s.trim_matches(['.', '-']).to_string()
 }
 
 /// Resolve a host name (or literal IP) into a single address.
@@ -195,19 +223,10 @@ mod clean_tests {
     use super::clean_host;
     #[test]
     fn cleans() {
-        for (i, o) in [
-            ("https://Google.com/search?q=1", "google.com"),
-            ("http://user:pw@example.com:8080/x", "example.com"),
-            ("example.com.", "example.com"),
-            ("  8.8.8.8  ", "8.8.8.8"),
-            ("1.1.1.1:53", "1.1.1.1"),
-            ("[2001:db8::1]:443", "2001:db8::1"),
-            ("2001:db8::1", "2001:db8::1"),
-            ("https://[2606:4700::1111]/", "2606:4700::1111"),
-            ("ftp://files.example.org", "files.example.org"),
-            ("AS13335", "as13335"),
-        ] {
-            assert_eq!(clean_host(i), o, "{i}");
+        // The page's cleanHost is tested with the same list.
+        let table: Vec<(String, String)> = serde_json::from_str(include_str!("../../scripts/cleanhost.json")).unwrap();
+        for (i, o) in table {
+            assert_eq!(clean_host(&i), o, "{i}");
         }
     }
 }

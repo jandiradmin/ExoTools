@@ -133,7 +133,7 @@ fn collect() -> IpConfig {
     let default = interfaces.iter().find(|i| i.default);
     let gateway = default.map(|i| i.gateway_ip.clone()).unwrap_or_default();
 
-    let (mut dns_servers, search_domains) = match hickory_resolver::system_conf::read_system_conf() {
+    let (mut dns_servers, search_domains) = match crate::sysdns::config() {
         Ok((cfg, _)) => {
             let mut v: Vec<String> = Vec::new();
             for ns in cfg.name_servers() {
