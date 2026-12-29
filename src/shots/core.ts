@@ -196,6 +196,11 @@ const answers: Record<string, (a: Args) => unknown> = {
     const records = (RECORDS[recordType] ?? []).map(([ttl, data]) => ({ name: name + ".", ttl, recordType, data }));
     return { query: name, recordType, server: server || "192.168.1.1", elapsedMs: 9 + recordType.length * 2, records };
   },
+  dns_common_names: (a) => {
+    const domain = (a as unknown as { name: string }).name;
+    const rec = (n: string, recordType: string, data: string) => ({ name: `${n}.${domain}.`, ttl: 3600, recordType, data });
+    return { server: "192.168.1.1", elapsedMs: 412, checked: 140, failed: 0, wildcard: false, records: [rec("www", "CNAME", domain + "."), rec("_dmarc", "TXT", "v=DMARC1; p=none"), rec("dkim._domainkey", "TXT", "v=DKIM1; k=rsa; p=MIIBIjANBgkq")] };
+  },
   cancel_job: () => null,
   keep_awake: () => null,
   lan_network: () => ({ network: NET, gatewayMac: MAC }),

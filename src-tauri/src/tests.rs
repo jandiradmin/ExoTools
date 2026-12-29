@@ -86,3 +86,31 @@ async fn hosts_through_a_chosen_dns_server() {
     println!("{e}");
     assert!(e.contains("refused"), "{e}");
 }
+
+#[tokio::test]
+async fn common_names_of_a_domain() {
+    let ask = |name: &'static str, server: &'static str| async move {
+        let r = crate::dns::dns_common_names(name.into(), server.into(), false).await?;
+        Ok::<_, String>(serde_json::to_value(&r).unwrap())
+    };
+    let (own, public, any, refused, ip) = tokio::join!(
+        ask("exokey.top", "hydrogen.ns.hetzner.com"),
+        ask("github.com", "1.1.1.1"),
+        ask("github.io", "8.8.8.8"),
+        ask("google.com", "hydrogen.ns.hetzner.com"),
+        ask("1.1.1.1", ""),
+    );
+    for v in [own.unwrap(), public.unwrap()] {
+        println!("{} ms, failed {} of {}, wildcard {}", v["elapsedMs"], v["failed"], v["checked"], v["wildcard"]);
+        let rec = v["records"].as_array().unwrap();
+        for r in rec {
+            println!("  {} {} {:.60}", r["name"].as_str().unwrap(), r["recordType"].as_str().unwrap(), r["data"].as_str().unwrap());
+        }
+        assert!(rec.iter().any(|r| r["name"].as_str().unwrap().starts_with("www.")));
+    }
+    let any = any.unwrap();
+    println!("github.io: {} records, wildcard {}", any["records"].as_array().unwrap().len(), any["wildcard"]);
+    assert_eq!(any["wildcard"], true);
+    assert!(refused.unwrap_err().contains("refused"));
+    assert!(ip.is_err());
+}

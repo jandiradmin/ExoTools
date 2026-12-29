@@ -109,6 +109,21 @@ export interface DnsResult {
   elapsedMs: number;
   records: DnsRecord[];
 }
+/** What exists among the names that domains often have (www, mail, _dmarc, DKIM keys…). */
+export interface CommonNames {
+  server: string;
+  elapsedMs: number;
+  checked: number;
+  failed: number;
+  wildcard: boolean;
+  records: DnsRecord[];
+}
+/** Android gives apps no system DNS settings to read: ask the phone, else a public server. */
+function dnsServerFor(server: string): string {
+  if (!ANDROID || (server && server !== "system")) return server;
+  const phone = (window as { ExoScreen?: { dnsServers?(): string } }).ExoScreen?.dnsServers?.().split(",") ?? [];
+  return phone.find((s) => s.includes(".")) || phone[0] || "cloudflare";
+}
 
 export interface WhoisStep {
   server: string;
@@ -359,13 +374,10 @@ export const api = {
   chatReveal: (path: string) => invoke<void>("chat_reveal", { path }),
   myIp: () => invoke<MyIp>("my_ip"),
   geo: (host: string) => invoke<Geo>("geo_lookup", { host }),
-  dns: (name: string, recordType: string, server: string, tcp: boolean) => {
-    if (ANDROID && (!server || server === "system")) {
-      const phone = (window as { ExoScreen?: { dnsServers?(): string } }).ExoScreen?.dnsServers?.().split(",") ?? [];
-      server = phone.find((s) => s.includes(".")) || phone[0] || "cloudflare";
-    }
-    return invoke<DnsResult>("dns_lookup", { opts: { name, recordType, server, tcp } });
-  },
+  dns: (name: string, recordType: string, server: string, tcp: boolean) =>
+    invoke<DnsResult>("dns_lookup", { opts: { name, recordType, server: dnsServerFor(server), tcp } }),
+  dnsCommonNames: (name: string, server: string, tcp: boolean) =>
+    invoke<CommonNames>("dns_common_names", { name, server: dnsServerFor(server), tcp }),
   whois: (target: string) => invoke<WhoisStep[]>("whois", { target }),
   ping: (opts: PingOpts, on: (e: PingEvent) => void) => stream("ping", { opts }, on),
   ledPing: (opts: LedOpts, on: (e: LedEvent) => void) => stream("led_ping", { opts }, on),

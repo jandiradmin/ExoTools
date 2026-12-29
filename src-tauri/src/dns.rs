@@ -167,6 +167,124 @@ pub async fn dns_lookup(opts: DnsOpts) -> Result<DnsResult, String> {
     })
 }
 
+/// Names that domains often have. DNS has no "list everything" question (a zone transfer is refused almost
+/// everywhere), so the only way to see more than the domain itself is to ask name by name.
+const COMMON_HOSTS: &[&str] = &[
+    "www", "mail", "webmail", "smtp", "imap", "pop", "pop3", "mx", "mx1", "mx2", "email", "autodiscover", "autoconfig",
+    "ftp", "sftp", "ssh", "vpn", "remote", "gateway", "ns1", "ns2", "ns3", "dns", "api", "app", "admin", "panel",
+    "cpanel", "whm", "portal", "my", "login", "auth", "sso", "account", "dev", "test", "staging", "stage", "beta",
+    "demo", "old", "new", "m", "mobile", "blog", "shop", "store", "news", "forum", "wiki", "docs", "help", "support",
+    "status", "monitor", "cdn", "static", "assets", "img", "images", "media", "video", "files", "download", "cloud",
+    "git", "gitlab", "db", "server", "host", "home", "office", "crm", "chat", "meet", "calendar",
+    "enterpriseregistration", "enterpriseenrollment", "lyncdiscover", "sip",
+];
+const COMMON_TXT: &[&str] = &["_dmarc", "_mta-sts", "_smtp._tls", "default._bimi", "_acme-challenge", "_github-pages-challenge", "_domainkey"];
+/// DKIM keys have a free name (selector); these are what mail services and servers use by default.
+const DKIM_SELECTORS: &[&str] = &[
+    "dkim", "default", "mail", "email", "google", "selector1", "selector2", "k1", "k2", "k3", "s1", "s2", "key1",
+    "key2", "smtp", "mx", "dkim1", "protonmail", "protonmail2", "protonmail3", "fm1", "fm2", "fm3", "sig1", "zoho",
+    "zmail", "mandrill", "mailjet", "resend", "x", "hetzner", "ovh", "titan1", "hostingermail1",
+];
+const COMMON_SRV: &[&str] = &[
+    "_autodiscover._tcp", "_imaps._tcp", "_imap._tcp", "_submission._tcp", "_submissions._tcp", "_pop3s._tcp",
+    "_caldavs._tcp", "_carddavs._tcp", "_sip._tcp", "_sip._udp", "_sips._tcp", "_sip._tls", "_sipfederationtls._tcp",
+    "_xmpp-client._tcp", "_xmpp-server._tcp", "_ldap._tcp", "_kerberos._tcp", "_minecraft._tcp", "_matrix._tcp",
+];
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommonNames {
+    server: String,
+    elapsed_ms: f64,
+    /// How many names were asked about, and how many of them got no proper answer.
+    checked: usize,
+    failed: usize,
+    /// The domain answers for any name (a "*" record): hosts that only repeat it are left out.
+    wildcard: bool,
+    records: Vec<DnsRecord>,
+}
+
+/// The records of exactly this name; Err when the server gave no proper answer.
+/// `exists` is false when the server says that there is no such name at all.
+async fn own_records(resolver: &TokioAsyncResolver, fqdn: &str, rtype: RecordType, label: &str) -> Result<(Vec<DnsRecord>, bool), String> {
+    match resolver.lookup(fqdn, rtype).await {
+        // An answer through an alias also has the records of its target: those are not this name's.
+        Ok(l) => Ok((l.record_iter().filter(|r| r.name().to_string().eq_ignore_ascii_case(fqdn)).map(to_record).collect(), true)),
+        Err(e) => {
+            let gone = matches!(e.kind(), ResolveErrorKind::NoRecordsFound { response_code: ResponseCode::NXDomain, .. });
+            match no_records(&e, label)? {
+                Some(why) => Err(why),
+                None => Ok((Vec::new(), !gone)),
+            }
+        }
+    }
+}
+
+/// Everything found under one name: the asked types, or the alias that stands there instead.
+async fn name_records(resolver: &TokioAsyncResolver, fqdn: &str, types: &[RecordType], label: &str) -> Result<Vec<DnsRecord>, String> {
+    // The alias first: a name that has one has nothing else, and its target may be on another server.
+    let (alias, exists) = own_records(resolver, fqdn, RecordType::CNAME, label).await?;
+    if !alias.is_empty() || !exists {
+        return Ok(alias);
+    }
+    let mut found = Vec::new();
+    for t in types {
+        found.extend(own_records(resolver, fqdn, *t, label).await?.0);
+    }
+    Ok(found)
+}
+
+/// Ask about the names that domains often have, and return only what exists.
+#[tauri::command]
+pub async fn dns_common_names(name: String, server: String, tcp: bool) -> Result<CommonNames, String> {
+    use futures_util::StreamExt;
+    let domain = crate::clean_host(&name);
+    if domain.is_empty() || domain.parse::<IpAddr>().is_ok() {
+        return Err("Enter a domain name".into());
+    }
+    let (cfg, opts, label) = server_config(&server, tcp).await?;
+    let resolver = TokioAsyncResolver::tokio(cfg, opts);
+    let start = Instant::now();
+
+    const HOST: &[RecordType] = &[RecordType::A, RecordType::AAAA];
+    const TXT: &[RecordType] = &[RecordType::TXT];
+    const SRV: &[RecordType] = &[RecordType::SRV];
+    // A name that nobody has: an answer means a "*" record. A server that does not answer or refuses
+    // stops here, instead of failing a hundred times.
+    let nobody = format!("exo-{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64));
+    let mut any: Vec<(String, String)> = Vec::new();
+    for t in [RecordType::CNAME, RecordType::A, RecordType::AAAA, RecordType::TXT, RecordType::SRV] {
+        let (records, exists) = own_records(&resolver, &format!("{nobody}.{domain}."), t, &label).await?;
+        any.extend(records.into_iter().map(|r| (r.record_type, r.data)));
+        if !exists {
+            break;
+        }
+    }
+
+    let names = COMMON_HOSTS
+        .iter()
+        .map(|n| (n.to_string(), HOST))
+        .chain(COMMON_TXT.iter().map(|n| (n.to_string(), TXT)))
+        .chain(DKIM_SELECTORS.iter().map(|n| (format!("{n}._domainkey"), TXT)))
+        .chain(COMMON_SRV.iter().map(|n| (n.to_string(), SRV)));
+    let mut questions = Vec::new();
+    for (n, types) in names {
+        let (resolver, label, fqdn) = (resolver.clone(), label.clone(), format!("{n}.{domain}."));
+        questions.push(async move { name_records(&resolver, &fqdn, types, &label).await });
+    }
+    let checked = questions.len();
+    // In order, and not too many at once: a home router's DNS drops bursts.
+    let answers: Vec<_> = futures_util::stream::iter(questions).buffered(16).collect().await;
+    let failed = answers.iter().filter(|a| a.is_err()).count();
+    let records = answers
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|r| !any.iter().any(|(t, d)| *t == r.record_type && *d == r.data))
+        .collect();
+    Ok(CommonNames { server: label, elapsed_ms: start.elapsed().as_secs_f64() * 1000.0, checked, failed, wildcard: !any.is_empty(), records })
+}
+
 /// The server answered, but without records: Ok(None) when there simply are none, Ok(Some(why)) when it
 /// refused or failed. Err: it did not answer at all.
 fn no_records(e: &ResolveError, label: &str) -> Result<Option<String>, String> {

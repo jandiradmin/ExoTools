@@ -37,6 +37,15 @@ export const uk: Record<string, string> = {
   "All common": "Усі основні",
   "Copy as dig": "Копіювати як dig",
   "No records of this type.": "Записів цього типу немає.",
+  "Check common names": "Перевірити поширені імена",
+  "Common names": "Поширені імена",
+  "Checking common names…": "Перевіряю поширені імена…",
+  "{found} found, {checked} checked": "знайдено {found}, перевірено {checked}",
+  "None of the common names exist.": "Жодного з поширених імен немає.",
+  "Also asks about www, mail, _dmarc, usual DKIM keys and other names that domains often have. DNS gives no full list.": "Також питає про www, mail, _dmarc, звичні ключі DKIM та інші імена, які часто є в доменах. Повного списку DNS не дає.",
+  "This domain answers for any name (a * record); names that only repeat that answer are not shown.": "Цей домен відповідає на будь-яке ім'я (запис *); імена, що лише повторюють цю відповідь, не показано.",
+  "No answer for {n} names: try again.": "Немає відповіді для імен: {n}. Спробуйте ще раз.",
+  "Other names may exist too: only the DNS provider's panel has the full list.": "Можуть бути й інші імена: повний список є лише в панелі DNS-провайдера.",
 
   // NSLookup
   "Name or IP": "Ім'я або IP",
@@ -103,6 +112,15 @@ export const ru: Record<string, string> = {
   "All common": "Все основные",
   "Copy as dig": "Копировать как dig",
   "No records of this type.": "Записей этого типа нет.",
+  "Check common names": "Проверить частые имена",
+  "Common names": "Частые имена",
+  "Checking common names…": "Проверяю частые имена…",
+  "{found} found, {checked} checked": "найдено {found}, проверено {checked}",
+  "None of the common names exist.": "Ни одного из частых имён нет.",
+  "Also asks about www, mail, _dmarc, usual DKIM keys and other names that domains often have. DNS gives no full list.": "Ещё спрашивает про www, mail, _dmarc, обычные ключи DKIM и другие имена, которые часто есть у доменов. Полного списка DNS не даёт.",
+  "This domain answers for any name (a * record); names that only repeat that answer are not shown.": "Этот домен отвечает на любое имя (запись *); имена, которые только повторяют этот ответ, не показаны.",
+  "No answer for {n} names: try again.": "Нет ответа для имён: {n}. Попробуйте ещё раз.",
+  "Other names may exist too: only the DNS provider's panel has the full list.": "Могут быть и другие имена: полный список есть только в панели DNS-провайдера.",
 
   // NSLookup
   "Name or IP": "Имя или IP",
@@ -169,6 +187,15 @@ export const fr: Record<string, string> = {
   "All common": "Tous les courants",
   "Copy as dig": "Copier au format dig",
   "No records of this type.": "Aucun enregistrement de ce type.",
+  "Check common names": "Vérifier les noms courants",
+  "Common names": "Noms courants",
+  "Checking common names…": "Vérification des noms courants…",
+  "{found} found, {checked} checked": "{found} trouvés sur {checked} vérifiés",
+  "None of the common names exist.": "Aucun des noms courants n’existe.",
+  "Also asks about www, mail, _dmarc, usual DKIM keys and other names that domains often have. DNS gives no full list.": "Interroge aussi www, mail, _dmarc, les clés DKIM habituelles et d’autres noms fréquents. Le DNS ne donne pas de liste complète.",
+  "This domain answers for any name (a * record); names that only repeat that answer are not shown.": "Ce domaine répond pour n’importe quel nom (enregistrement *) ; les noms qui ne font que répéter cette réponse sont masqués.",
+  "No answer for {n} names: try again.": "Noms sans réponse : {n}. Réessayez.",
+  "Other names may exist too: only the DNS provider's panel has the full list.": "D’autres noms peuvent exister : seul le panneau du fournisseur DNS a la liste complète.",
 
   // NSLookup
   "Name or IP": "Nom ou IP",

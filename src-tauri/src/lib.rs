@@ -242,6 +242,7 @@ pub fn run() {
             snmp::snmp_ports,
             snmp::snmp_blink,
             dns::dns_lookup,
+            dns::dns_common_names,
             whois::whois,
             trace::trace,
             speedtest::speedtest,
