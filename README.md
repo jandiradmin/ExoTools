@@ -12,6 +12,9 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**1.21.0**
+- **DNS (dig): Check common names** asks about 141 names that domains often have (www, mail, autodiscover, _dmarc, usual DKIM keys, SIP and others) and shows only those that exist. DNS itself gives no full list of a domain's records.
+
 **1.20.0**
 - **Your own DNS server** in Ping, Traceroute, MTR, Geo MTR, Port scan, LED Ping, NSLookup and DNS: type 1.1.1.1 or the name server of your registrar. Empty means the DNS server of the system.
 - DNS (dig) says when a server refuses to answer for a domain (it said "No records of this type"), and shows the alias (CNAME) when its target is on another server.
