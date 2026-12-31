@@ -51,7 +51,8 @@ pub struct Known<'a> {
     pub services: &'a [String],
 }
 
-const PORTS: [u16; 7] = [22, 80, 135, 445, 3389, 8291, 62078];
+/// 443, 8080 and 8443 say nothing about the system: they are for the list's "Web" button.
+const PORTS: [u16; 10] = [22, 80, 443, 8080, 8443, 135, 445, 3389, 8291, 62078];
 const CONNECT: Duration = Duration::from_millis(1200);
 const READ: Duration = Duration::from_millis(1500);
 
@@ -319,6 +320,13 @@ mod tests {
 
     fn name(s: &Signs, k: &Known) -> Option<(String, bool)> {
         guess(s, k).map(|o| (o.name, o.sure))
+    }
+
+    #[tokio::test]
+    async fn finds_an_open_port() {
+        // Taken by another program: then it is open as well.
+        let _l = tokio::net::TcpListener::bind("127.0.0.1:8443").await;
+        assert!(probe(Ipv4Addr::LOCALHOST).await.open.contains(&8443));
     }
 
     #[test]

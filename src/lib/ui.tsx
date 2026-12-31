@@ -1,5 +1,6 @@
 import { Fragment, InputHTMLAttributes, KeyboardEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { addrKind, cleanDnsServer, cleanHost, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, openInBrowser, openLink, openTool, shareBox } from "./api";
+import { createPortal } from "react-dom";
+import { addrKind, cleanDnsServer, cleanHost, copy, HAS_CHAT, HIDDEN_ON_MOBILE, Job, MOBILE, isLocalAddr, openLink, openSsh, openTool, shareBox, webUrl } from "./api";
 import { t } from "./i18n";
 import { linkify } from "./linkify";
 
@@ -240,6 +241,8 @@ export interface MenuItem {
   label: string;
   run: () => void;
   bad?: boolean;
+  /** A green dot: the device answers on this port. */
+  on?: boolean;
 }
 /** A small menu at a point of the window; closes by Esc, a click elsewhere or scrolling. */
 export function PopMenu({ at, head, items, children, onClose }: { at: { x: number; y: number }; head?: ReactNode; items: MenuItem[]; children?: ReactNode; onClose: () => void }) {
@@ -262,7 +265,8 @@ export function PopMenu({ at, head, items, children, onClose }: { at: { x: numbe
     types.forEach((n) => window.addEventListener(n, close, true));
     return () => types.forEach((n) => window.removeEventListener(n, close, true));
   }, []);
-  return (
+  // In the body: inside a table cell it would be cut off, or lie under the next cells.
+  return createPortal(
     <div ref={box} className="act-menu" role="menu" style={{ left: pos.x, top: pos.y }} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
       {head ? <div className="act-head mono">{head}</div> : null}
       {children}
@@ -278,26 +282,31 @@ export function PopMenu({ at, head, items, children, onClose }: { at: { x: numbe
           }}
         >
           {a.label}
+          {a.on ? <i className="port-dot" /> : null}
         </button>
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
+export const WEB_PORTS = [80, 443, 8080, 8443];
+
 /** What can be done with an address: a list of tools at a point of the window. `web`: the page to open, if not just http://address/. */
-function AddressMenu({ value, web, at, onClose, children }: { value: string; web?: string; at: { x: number; y: number }; onClose: () => void; children?: ReactNode }) {
+function AddressMenu({ value, web, ports = [], copyFirst, at, onClose, children }: { value: string; web?: string; ports?: number[]; copyFirst?: () => void; at: { x: number; y: number }; onClose: () => void; children?: ReactNode }) {
   return (
     <PopMenu
       at={at}
       head={value}
       onClose={onClose}
-      items={actionsFor(value).map((a) => ({
-        label: a.label,
-        run: () => {
-          if (a.tool === "web") (web ? openLink(web) : openInBrowser(value)).catch(() => {});
-          else openTool(a.tool, value);
-        },
-      }))}
+      items={[
+        ...(copyFirst ? [{ label: t("Copy"), run: copyFirst }] : []),
+        ...actionsFor(value).flatMap((a) => {
+          if (a.tool !== "web") return [{ label: a.label, run: () => openTool(a.tool, value) }];
+          const page = { label: a.label, on: ports.some((p) => WEB_PORTS.includes(p)), run: () => void openLink(web ?? webUrl(value, ports)).catch(() => {}) };
+          return ports.includes(22) ? [page, { label: "SSH", on: true, run: () => void openSsh(value) }] : [page];
+        }),
+      ]}
     >
       {children}
     </PopMenu>
@@ -375,7 +384,7 @@ export function LinkedText({ text, show = (s) => s }: { text: string; show?: (s:
 }
 
 /** "Open in…" menu: send an address to another tool and run it there. `dots`: a button that is always in sight. */
-export function ActionMenu({ value, dots, details }: { value: string; dots?: boolean; details?: (string | null | undefined)[] }) {
+export function ActionMenu({ value, dots, ports, details }: { value: string; dots?: boolean; ports?: number[]; details?: (string | null | undefined)[] }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   if (!actionsFor(value).length) return null;
@@ -396,15 +405,17 @@ export function ActionMenu({ value, dots, details }: { value: string; dots?: boo
         }}
       >
         {dots ? (
-          "⋯"
+          <>
+            ⋯{ports?.some((p) => p === 22 || WEB_PORTS.includes(p)) ? <i className="port-dot" /> : null}
+          </>
         ) : (
-          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
             <path d="M9 3h4v4M13 3L7 9M11 9.5V12.5A1.5 1.5 0 0 1 9.5 14h-6A1.5 1.5 0 0 1 2 12.5v-6A1.5 1.5 0 0 1 3.5 5H6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         )}
       </button>
       {at ? (
-        <AddressMenu value={value} at={at} onClose={() => setAt(null)}>
+        <AddressMenu value={value} ports={ports} at={at} onClose={() => setAt(null)}>
           {details?.some(Boolean) ? (
             <div className="act-details">
               {details.filter(Boolean).map((d) => (
@@ -419,34 +430,49 @@ export function ActionMenu({ value, dots, details }: { value: string; dots?: boo
 }
 
 /**
- * A value with small icons next to it (shown on hover): copy it to the clipboard, and — for IPs,
- * host names and ASNs — open it in another tool (Ping, Port scan, Whois…).
+ * A value that can be used with one click: an IP, host name or ASN opens a menu (copy, Ping, Port scan,
+ * Whois…), anything else is copied. The icons next to it (shown on hover) do the same.
  */
 export function Copyable({ value, children, className }: { value?: string | null; children?: ReactNode; className?: string }) {
   const [done, setDone] = useState(false);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   if (!value) return <>{children ?? null}</>;
+  const copyIt = async () => {
+    await copy(value);
+    setDone(true);
+    setTimeout(() => setDone(false), 1200);
+  };
   return (
-    <span className={"copyable" + (className ? " " + className : "")}>
+    <span
+      className={"copyable" + (className ? " " + className : "")}
+      onClick={(e) => {
+        e.stopPropagation();
+        // The end of a selection with the mouse is not a click.
+        if (getSelection()?.toString()) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        if (actionsFor(value).length) setAt({ x: r.left, y: r.bottom + 4 });
+        else void copyIt();
+      }}
+    >
       {children ?? value}
+      {at ? <AddressMenu value={value} copyFirst={copyIt} at={at} onClose={() => setAt(null)} /> : null}
       <ActionMenu value={value} />
       <button
         type="button"
         className={"copy-ico" + (done ? " done" : "")}
         title={done ? t("Copied") : t("Copy {value}", { value })}
         aria-label={t("Copy {value}", { value })}
-        onClick={async (e) => {
+        onClick={(e) => {
           e.stopPropagation();
-          await copy(value);
-          setDone(true);
-          setTimeout(() => setDone(false), 1200);
+          void copyIt();
         }}
       >
         {done ? (
-          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
             <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         ) : (
-          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
             <rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
             <path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" strokeWidth="1.5" />
           </svg>

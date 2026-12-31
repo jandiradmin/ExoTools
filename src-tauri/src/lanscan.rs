@@ -66,6 +66,8 @@ pub struct Host {
     pub is_new: bool,
     /// Operating system, None = unknown.
     pub os: Option<crate::osguess::Os>,
+    /// Which of a few usual TCP ports are open (22, 80, 443…).
+    pub ports: Vec<u16>,
     #[serde(skip)]
     pub signs: crate::osguess::Signs,
 }
@@ -630,6 +632,9 @@ pub async fn scan(
                     if h.model.is_none() {
                         h.model = id.model;
                     }
+                    h.ports.extend(&id.signs.open);
+                    h.ports.sort_unstable();
+                    h.ports.dedup();
                     // The TTL comes from the ping, the rest from the questions above.
                     h.signs = crate::osguess::Signs { ttl: h.signs.ttl, ..id.signs };
                     for s in id.services {

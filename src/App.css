@@ -810,7 +810,7 @@ textarea.mono {
   color: var(--accent);
 }
 .chip-star {
-  padding: 3px 0 3px 8px;
+  padding: 5px 2px 5px 9px;
   color: var(--muted) !important;
   font-size: 13px !important;
   line-height: 1;
@@ -832,7 +832,7 @@ textarea.mono {
   margin: 0 4px;
 }
 .chip-x {
-  padding: 3px 9px 3px 4px;
+  padding: 5px 10px 5px 6px;
   color: var(--muted) !important;
 }
 .chip-x:hover {
@@ -870,6 +870,12 @@ textarea.mono {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+/* Easier to hit than it looks. */
+.clear-x::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
 }
 .clear-x:hover {
   background: var(--muted);
@@ -1346,10 +1352,20 @@ tr.fresh > td:first-child {
 .copyable {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   max-width: 100%;
   min-width: 0;
   vertical-align: baseline;
+  cursor: pointer;
+}
+/* Above the next cells, or the mouse would leave the address on its way to the icons. */
+.copyable:hover {
+  position: relative;
+  z-index: 2;
+}
+@media (hover: hover) {
+  .copyable:hover {
+    color: var(--accent);
+  }
 }
 .copyable > .ellip {
   min-width: 0;
@@ -1358,8 +1374,8 @@ tr.fresh > td:first-child {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 5px;
@@ -1495,6 +1511,7 @@ tr:hover .copy-ico,
   /* Touch: copy icons are always visible (there is no hover). */
   .copy-ico {
     opacity: 0.6;
+    width: 24px;
   }
 }
 
@@ -1650,11 +1667,11 @@ td .lan-name .pill {
   }
   /* The buttons of an address lie over what follows it, and only while the mouse is on the address. */
   .table.lan .copyable {
-    margin-right: -24px;
+    margin-right: -26px;
   }
   /* An address has two buttons, a plain name only one. */
   .table.lan .copyable:has(> .act-ico) {
-    margin-right: -48px;
+    margin-right: -52px;
   }
   .table.lan .copy-ico {
     opacity: 0;
@@ -1687,7 +1704,7 @@ td .lan-name .pill {
     max-width: var(--col-max, 240px);
   }
 }
-@media (min-width: 1750px) {
+@media (min-width: 1820px) {
   .acts-col .row-acts {
     display: inline-flex;
   }
@@ -1700,13 +1717,28 @@ td .lan-name .pill {
   display: inline-flex;
   gap: 4px;
 }
+/* Web and SSH: as wide without the dot, so that the buttons stand in columns. */
+.row-acts button:nth-child(-n + 2) {
+  min-width: 58px;
+}
+/* The device answers on this port. */
+.port-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--good);
+  vertical-align: 1px;
+}
 .row-acts button {
   border: 1px solid var(--border);
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 11px;
-  padding: 3px 8px;
+  line-height: 16px;
+  padding: 3px 9px;
   border-radius: 6px;
   cursor: pointer;
 }
@@ -3030,4 +3062,32 @@ button.enter {
   .check-steps li {
     grid-template-columns: 22px 130px 1fr;
   }
+}
+
+/* Small texts that are buttons: easier to hit than they look. */
+:is(.th-sort, .upd-link, .hint-mark, .linklike, button.link) {
+  position: relative;
+}
+:is(.th-sort, .upd-link, .hint-mark, .linklike, button.link)::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.th-sort::before {
+  inset: -9px 0;
+}
+.sidebar-foot.upd {
+  gap: 10px;
+}
+.hint-mark::before {
+  inset: -6px;
+}
+.act-dots {
+  position: relative;
+}
+.act-dots .port-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  margin: 0;
 }

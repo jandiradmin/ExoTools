@@ -49,6 +49,7 @@ const lanHost = ([ip, name, vendor, logo, os, model, ms, services, fresh]: (type
   friendly: name,
   model: model || null,
   services,
+  ports: [...(services.includes("SSH") || !i ? [22] : []), ...(services.includes("HTTP") || !i ? [80] : [])],
   rttMs: ms,
   isSelf: ip.endsWith(".23"),
   isGateway: !i,

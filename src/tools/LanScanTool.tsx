@@ -1,9 +1,9 @@
 import { FormEvent, useEffect, useState } from "react";
-import { api, errText, keepAwake, MOBILE, HIDDEN_ON_MOBILE, LanEvent, LanHost, mapBox, openTool, openInBrowser } from "../lib/api";
+import { api, errText, keepAwake, MOBILE, HIDDEN_ON_MOBILE, LanEvent, LanHost, MAC, mapBox, openLink, openSsh, openTool, webUrl } from "../lib/api";
 import { t } from "../lib/i18n";
 import { OsLogo } from "../lib/oslogo";
 import { learn, Names, recall, sortHosts, SortKey } from "../lib/lanlist";
-import { ActionMenu, ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, useColumns, useJob, Stat, Copyable, thisDevice } from "../lib/ui";
+import { ActionMenu, ClearableInput, CopyButton, ErrorBox, Field, NumInput, RunButton, useColumns, useJob, Stat, Copyable, thisDevice, WEB_PORTS } from "../lib/ui";
 
 const NAMES_KEY = "exotools.lan.names";
 const savedNames = (): Names => {
@@ -45,6 +45,7 @@ function merge(a: LanHost | undefined, b: LanHost): LanHost {
     friendly: b.friendly ?? a.friendly,
     model: b.model ?? a.model,
     services: b.services?.length ? b.services : a.services,
+    ports: b.ports?.length ? b.ports : a.ports,
     rttMs: b.rttMs ?? a.rttMs,
     isSelf: a.isSelf || b.isSelf,
     isGateway: a.isGateway || b.isGateway,
@@ -342,11 +343,12 @@ export function LanScanTool() {
                   {h.isSelf ? <span className="muted">—</span> : h.rttMs != null ? `${h.rttMs.toFixed(1)} ms` : <span className="muted" title={t("Answers ARP but not ping")}>{t("no reply")}</span>}
                 </td>
                 <td className="nowrap acts-col">
-                  <RowActions ip={h.ip} />
+                  <RowActions ip={h.ip} ports={h.ports} />
                   <ActionMenu
                     value={h.ip}
                     dots
-                    details={[h.hostname, h.friendly, h.model, (h.services ?? []).join(", "), h.os ? h.os.name + (h.os.sure ? "" : ` (${t("probably")})`) : "", [h.mac, vendorText(h, true)].filter(Boolean).join(" · ")]}
+                    ports={h.ports}
+                    details={[h.hostname, h.friendly, h.model, (h.services ?? []).join(", "), h.ports?.length ? `${t("Open ports")}: ${h.ports.join(", ")}` : "", h.os ? h.os.name + (h.os.sure ? "" : ` (${t("probably")})`) : "", [h.mac, vendorText(h, true)].filter(Boolean).join(" · ")]}
                   />
                 </td>
                 <td className="fill" aria-hidden="true" />
@@ -386,12 +388,25 @@ function OsCell({ h }: { h: LanHost }) {
   );
 }
 
-/** Quick actions for one device: its web page, ping, traceroute, port scan. */
-export function RowActions({ ip }: { ip: string }) {
+/** Quick actions for one device: its web page, SSH, ping, traceroute, port scan. A green dot: that port is open. */
+export function RowActions({ ip, ports = [] }: { ip: string; ports?: number[] }) {
+  const [copied, setCopied] = useState(false);
+  const url = webUrl(ip, ports);
+  const web = ports.filter((p) => WEB_PORTS.includes(p));
+  const found = (list: number[]) => (list.length ? `\n${t("Open ports")}: ${list.join(", ")}` : "");
+  const ssh = async () => {
+    if (!(await openSsh(ip))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1200);
+  };
   return (
     <div className="row-acts">
-      <button type="button" title={t("Open http://{ip} in the browser", { ip })} onClick={() => openInBrowser(ip)}>
-        Web
+      <button type="button" title={t("Open {url} in the browser", { url }) + found(web)} onClick={() => void openLink(url).catch(() => {})}>
+        Web{web.length ? <i className="port-dot" /> : null}
+      </button>
+      <button type="button" title={(MAC ? t("Connect to {ip} by SSH in Terminal", { ip }) : t("Copy {value}", { value: `ssh ${ip}` })) + found(ports.filter((p) => p === 22))} onClick={ssh}>
+        {copied ? t("Copied") : "SSH"}
+        {ports.includes(22) ? <i className="port-dot" /> : null}
       </button>
       <button type="button" title={t("Ping {ip}", { ip })} onClick={() => openTool("ping", ip)}>
         Ping

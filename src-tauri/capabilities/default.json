@@ -8,6 +8,10 @@
   "permissions": [
     "core:default",
     "opener:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "ssh://*" }]
+    },
     "core:webview:allow-set-webview-zoom",
     "core:window:allow-set-theme",
     "core:window:allow-set-size"

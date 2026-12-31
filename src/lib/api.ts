@@ -210,6 +210,8 @@ export interface LanHost {
   friendly?: string | null;
   model?: string | null;
   services: string[];
+  /** Open ones among a few usual TCP ports (22, 80, 443…). */
+  ports?: number[];
   rttMs?: number | null;
   isSelf: boolean;
   isGateway: boolean;
@@ -490,6 +492,25 @@ export async function openInBrowser(addr: string) {
   const host = addr.includes(":") && !addr.startsWith("[") ? `[${addr}]` : addr;
   await openLink(`http://${host}/`);
 }
+/** The web page of a device with these open ports: http if it has one, else https. */
+export function webUrl(addr: string, ports: number[] = []): string {
+  const host = addr.includes(":") && !addr.startsWith("[") ? `[${addr}]` : addr;
+  const port = [80, 443, 8080, 8443].find((p) => ports.includes(p)) ?? 80;
+  return `http${port % 1000 === 443 ? "s" : ""}://${host}${port > 1000 ? ":" + port : ""}/`;
+}
+/** Mac: opens Terminal with an SSH connection. Elsewhere nothing may be set up for that: the command is copied. Returns true when copied. */
+export async function openSsh(ip: string): Promise<boolean> {
+  if (MAC && addrKind(ip) === "ip4") {
+    try {
+      await openLink(`ssh://${ip}`);
+      return false;
+    } catch {
+      /* no program for ssh:// */
+    }
+  }
+  await copy(`ssh ${ip}`);
+  return true;
+}
 export async function openLink(url: string) {
   const { openUrl } = await import("@tauri-apps/plugin-opener");
   await openUrl(url);
@@ -509,6 +530,7 @@ export const ANDROID = /Android/.test(navigator.userAgent);
 export const HIDDEN_ON_MOBILE = ANDROID ? ["traceroute", "mtr", "geomtr", "netmon"] : ["netmon"];
 /** Wi-Fi channels: iOS gives apps no list of networks. Not in the Mac App Store build: its sandbox needs its own check. */
 export const HAS_WIFI = (ANDROID || (!MOBILE && /Macintosh|Windows/.test(navigator.userAgent))) && !import.meta.env.VITE_APPSTORE;
+export const MAC = !MOBILE && /Macintosh/.test(navigator.userAgent);
 export const WINDOWS = /Windows/.test(navigator.userAgent);
 /** A build for Apple's stores: iPhone/iPad, and Mac via VITE_APPSTORE. */
 export const STORE = (MOBILE && !ANDROID) || !!import.meta.env.VITE_APPSTORE;
