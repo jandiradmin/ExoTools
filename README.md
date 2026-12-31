@@ -12,6 +12,10 @@ or `brew install --cask jandiradmin/tap/exotools`. **iPhone and iPad:** [App Sto
 
 ## What's new
 
+**1.22.0**
+- **Click an address** (IP, host name, AS number) in any table to copy it or open it in another tool; other values, such as a MAC, are copied at once. The small buttons are bigger and no longer vanish on the way to them.
+- **LAN scan: SSH button and green dots.** A dot next to Web or SSH means that the port is open (80, 443, 8080, 8443; 22). Web opens the port that answers. On a Mac, SSH opens Terminal; elsewhere it copies the command.
+
 **1.21.1**
 - **Stray characters are removed from addresses**: spaces, quotes, brackets, slashes and other signs that cannot be in a name (`"example.com\\` becomes `example.com`), in every tool that asks for a host and in the DNS server field.
 - iPhone and iPad: DNS (dig), NSLookup and the names in traceroute work with an empty DNS server field; the DNS server of the system was not found before.
